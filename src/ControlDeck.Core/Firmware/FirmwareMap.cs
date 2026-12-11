@@ -20,6 +20,10 @@ public static class FirmwareMap
     // GPU switch, from MSI's own code. Read-only in Control Deck so far.
     public const byte GpuSwitchRequestAddress = 0xD1; // MSI sets bit 0 here to request a switch
     public const byte GpuSwitchWakeAddress = 0xBE;    // MSI writes 2 here so the laptop powers back on
+    public const byte GpuSwitchIdle = 0x00;           // read on this unit
+    public const byte GpuSwitchRequested = 0x01;      // MSI: clear bits 0-1 of the status byte, set bit 0
+    public const byte GpuSwitchWakeOff = 0x00;        // read on this unit
+    public const byte GpuSwitchWakeOn = 0x02;
 
     public const byte CoolerBoostBit = 0x80;
 

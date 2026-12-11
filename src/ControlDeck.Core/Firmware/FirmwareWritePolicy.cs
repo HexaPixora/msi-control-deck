@@ -18,6 +18,10 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
         [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftHighest, FirmwareMap.ShiftLowPower],
         [FirmwareMap.FanModeAddress] = [FirmwareMap.FanAuto],
         [FirmwareMap.SuperBatteryAddress] = [FirmwareMap.SuperBatteryOff, FirmwareMap.SuperBatteryOn],
+
+        // Resting values read on this unit; only used to undo a GPU switch request.
+        [FirmwareMap.GpuSwitchRequestAddress] = [FirmwareMap.GpuSwitchIdle],
+        [FirmwareMap.GpuSwitchWakeAddress] = [FirmwareMap.GpuSwitchWakeOff],
     };
 
     /// <summary>
@@ -27,6 +31,10 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
     private static readonly IReadOnlyDictionary<byte, byte[]> VendorDefined = new Dictionary<byte, byte[]>
     {
         [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftMiddle],
+
+        // The two GPU switch writes MSI's software makes (read from its code, 2026-12-11).
+        [FirmwareMap.GpuSwitchRequestAddress] = [FirmwareMap.GpuSwitchRequested],
+        [FirmwareMap.GpuSwitchWakeAddress] = [FirmwareMap.GpuSwitchWakeOn],
     };
 
     private static readonly IReadOnlyDictionary<byte, byte[]> DocumentedOnly = new Dictionary<byte, byte[]>

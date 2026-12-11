@@ -104,7 +104,23 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
     "get-settings": { settings: JSON.parse(localStorage.getItem("cd-settings") ?? "{}"), autostart: localStorage.getItem("cd-autostart") !== "off" },
     "set-settings": command !== "set-settings" ? null : (localStorage.setItem("cd-settings", _arg ?? "{}"), true),
     autostart: command !== "autostart" ? null : (localStorage.setItem("cd-autostart", _arg ?? "on"), { applied: true, message: "" }),
-    "gpu-switch": { available: true, error: null, switchSupported: true, integratedSupported: true, discreteSupported: false, currentMode: 0 },
+    "gpu-switch": {
+      available: true,
+      error: null,
+      switchSupported: true,
+      integratedSupported: true,
+      discreteSupported: false,
+      currentMode: 0,
+      requestedMode: Number(sessionStorage.getItem("cd-gpu") ?? 0),
+    },
+    "gpu-switch-set":
+      command !== "gpu-switch-set"
+        ? null
+        : (sessionStorage.setItem("cd-gpu", _arg === "integrated" ? "2" : "0"),
+          _arg === "integrated"
+            ? { applied: true, shutdownNeeded: true, message: "Shut down to finish. The laptop turns itself back on in the new graphics mode." }
+            : { applied: true, shutdownNeeded: false, message: "The pending graphics switch was withdrawn." }),
+    "shut-down": true,
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
   };
