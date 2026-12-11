@@ -128,6 +128,32 @@ export interface StopResult {
 }
 
 /** Game Mode as the tray app sees it. */
+/** The tray app's Fn key listener (host command "fn-keys-status"). */
+export interface FnKeyStatus {
+  listening: boolean;
+  error: string | null;
+  /** MSI's broker (microphone key, popups) is running. */
+  msiBroker: boolean;
+  /** MSI Center's service (mode key) is running. */
+  msiCenter: boolean;
+  lastKey: string | null;
+  lastKeyAt: string | null;
+  lightsProblem: string | null;
+}
+
+/** Agent command "fn-keys": the keyboard registers, read only. */
+export interface FnKeyRegisters {
+  available: boolean;
+  error: string | null;
+  fnLock: boolean | null;
+  msiFlag: boolean | null;
+  micLight: boolean | null;
+  speakerLight: boolean | null;
+  keyFlagsRaw: number | null;
+  micLightRaw: number | null;
+  speakerLightRaw: number | null;
+}
+
 export interface GameModeStatus {
   enabled: boolean;
   active: boolean;
@@ -141,4 +167,26 @@ export interface GameModeStatus {
   message: string | null;
   /** Something did not take; shown as a warning. */
   warn: boolean;
+}
+
+/** One reading for the live graphs (agent `history`). Null: not read at that moment. */
+export interface HistorySample {
+  at: string;
+  cpuTemperatureC: number | null;
+  gpuTemperatureC: number | null;
+  cpuSpeedGhz: number | null;
+  fanRpm: number | null;
+  /** From nvidia-smi, read only while the graphs are on screen. */
+  gpuPowerW: number | null;
+  cpuLoadPercent: number | null;
+  gpuLoadPercent: number | null;
+}
+
+export interface HistoryReport {
+  intervalSeconds: number;
+  /** How many samples the agent keeps: capacity × interval is the window. */
+  capacity: number;
+  /** Oldest first, at most about 150. */
+  samples: HistorySample[];
+  gpuError: string | null;
 }

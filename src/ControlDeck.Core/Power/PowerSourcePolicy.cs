@@ -1,5 +1,7 @@
 using System.Text.Json;
+using ControlDeck.Core.Firmware;
 using ControlDeck.Core.GameMode;
+using ControlDeck.Core.Ipc;
 
 namespace ControlDeck.Core.Power;
 
@@ -116,8 +118,25 @@ public static class PowerSourcePolicy
     }
 
     /// <summary>The agent commands that apply a profile now: the same steps as <c>applyProfile</c> in the panel.</summary>
-    public static IReadOnlyList<AgentStep> Steps(MachineState now, GameProfile profile, bool pairWindowsPowerMode) =>
-        GameModePlanner.Start(now, profile, boostAtStart: false, pairWindowsPowerMode);
+    /// <remarks>
+    /// The mode is sent even when the firmware already reports it. The agent keeps
+    /// the last mode it was sent and puts it back after a wake: without this, a plug
+    /// that happened during sleep could be followed by the old source's mode. The
+    /// agent does not write the firmware again for a mode already in place.
+    /// </remarks>
+    public static IReadOnlyList<AgentStep> Steps(MachineState now, GameProfile profile, bool pairWindowsPowerMode)
+    {
+        var steps = GameModePlanner.Start(now, profile, boostAtStart: false, pairWindowsPowerMode);
+        if (!now.FirmwareAvailable ||
+            now.Mode == PerformanceMode.Unknown ||
+            GameModePlanner.ModeFromArg(profile.Mode) == PerformanceMode.Unknown ||
+            steps.Any(step => step.Command == AgentProtocol.PerformanceMode))
+        {
+            return steps;
+        }
+
+        return [new AgentStep(AgentProtocol.PerformanceMode, pairWindowsPowerMode ? profile.Mode : profile.Mode + ";firmware-only"), .. steps];
+    }
 
     /// <summary>"Plugged in" or "Unplugged", for change messages.</summary>
     public static string EventName(PowerSource source) => source == PowerSource.PluggedIn ? "Plugged in" : "Unplugged";

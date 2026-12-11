@@ -12,6 +12,8 @@ public partial class App : Application
     private Forms.NotifyIcon? _tray;
     private PanelWindow? _panel;
     private GameModeService? _gameMode;
+    private FnKeyService? _fnKeys;
+    private TemperatureAlertService? _tempAlert;
     private PowerSourceService? _powerSource;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -36,8 +38,9 @@ public partial class App : Application
         }
 
         _gameMode = new GameModeService();
+        _fnKeys = new FnKeyService(Dispatcher);
         _powerSource = new PowerSourceService(_gameMode);
-        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode, PowerSource = _powerSource };
+        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode, FnKeys = _fnKeys, PowerSource = _powerSource };
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
@@ -59,6 +62,17 @@ public partial class App : Application
                 var text = status.Active ? $"Control Deck · Game Mode: {status.Game}" : "Control Deck";
                 _tray.Text = text.Length > 63 ? text[..63] : text;
             }
+        });
+        _tempAlert = new TemperatureAlertService();
+        _tempAlert.Fired += message => Dispatcher.BeginInvoke(() =>
+        {
+            // Open panel: a change message there. Hidden: a Windows notification.
+            if (_panel.IsVisible && _panel.PostEvent("temp-alert", message))
+            {
+                return;
+            }
+
+            _tray?.ShowBalloonTip(10_000, "CPU running hot", message, Forms.ToolTipIcon.Warning);
         });
         _tray.MouseClick += (_, args) =>
         {
@@ -92,6 +106,8 @@ public partial class App : Application
         // A game still running: put the earlier profile back before the watcher goes away.
         _gameMode?.Shutdown(TimeSpan.FromSeconds(10));
         _gameMode?.Dispose();
+        _fnKeys?.Dispose();
+        _tempAlert?.Dispose();
 
         if (_tray is not null)
         {

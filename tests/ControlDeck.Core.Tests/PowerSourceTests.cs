@@ -150,11 +150,20 @@ public class PowerSourcePolicyTests
     }
 
     [Fact]
-    public void Applying_a_profile_already_in_place_sends_nothing()
+    public void Applying_a_profile_already_in_place_only_names_the_mode_so_the_agent_keeps_it()
     {
         var quiet = new MachineState(true, PerformanceMode.LowPower, false, RuleOff, false, "80");
 
-        Assert.Empty(PowerSourcePolicy.Steps(quiet, Quiet, pairWindowsPowerMode: true));
+        Assert.Equal(["performance-mode low-power"], Commands(PowerSourcePolicy.Steps(quiet, Quiet, pairWindowsPowerMode: true)));
+        Assert.Equal(["performance-mode low-power;firmware-only"], Commands(PowerSourcePolicy.Steps(quiet, Quiet, pairWindowsPowerMode: false)));
+    }
+
+    [Fact]
+    public void Without_firmware_the_mode_is_not_sent()
+    {
+        var none = new MachineState(false, PerformanceMode.Unknown, false, null, false, "80");
+
+        Assert.Empty(PowerSourcePolicy.Steps(none, Quiet, pairWindowsPowerMode: true));
     }
 
     [Fact]

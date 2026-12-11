@@ -1,4 +1,5 @@
 import { BatteryCharging, BatteryMedium, Check, Cpu, Fan, LoaderCircle, MonitorCog, Pencil, Zap } from "lucide-react";
+import { requestGraph, type GraphKind } from "@/History";
 import { useElapsed, type LagDetective } from "@/LagReport";
 import type { BatteryNow } from "@/lib/battery";
 import { clock } from "@/lib/lag";
@@ -88,7 +89,10 @@ export function StatusStrip({ status, battery, onOpen }: { status: StatusReport 
   const state = status?.firmware.state ?? null;
   const speed = status?.cpu?.speedMhz;
   const ghz = speed != null ? (speed / 1000).toFixed(1) : "—";
-  const perf = () => onOpen("performance");
+  const graph = (kind: GraphKind) => () => {
+    onOpen("performance");
+    requestGraph(kind);
+  };
 
   return (
     <div className="grid grid-cols-5 gap-1.5 px-3" aria-label="Status">
@@ -98,8 +102,8 @@ export function StatusStrip({ status, battery, onOpen }: { status: StatusReport 
         value={state ? String(state.cpuTemperatureC) : "—"}
         unit="°C"
         tone={state ? tempTone(state.cpuTemperatureC) : undefined}
-        title={state ? `CPU ${state.cpuTemperatureC} °C. Open Performance.` : "CPU temperature unavailable. Open Performance."}
-        onClick={perf}
+        title={state ? `CPU ${state.cpuTemperatureC} °C. Open its history.` : "CPU temperature unavailable. Open its history."}
+        onClick={graph("temp")}
       />
       <Tile
         icon={<MonitorCog />}
@@ -107,18 +111,18 @@ export function StatusStrip({ status, battery, onOpen }: { status: StatusReport 
         value={state ? String(state.gpuTemperatureC) : "—"}
         unit="°C"
         tone={state ? tempTone(state.gpuTemperatureC) : undefined}
-        title={state ? `GPU ${state.gpuTemperatureC} °C. Open Performance.` : "GPU temperature unavailable. Open Performance."}
-        onClick={perf}
+        title={state ? `GPU ${state.gpuTemperatureC} °C. Open its history.` : "GPU temperature unavailable. Open its history."}
+        onClick={graph("temp")}
       />
       <Tile
         icon={<Fan className={cn(state?.coolerBoost && "animate-spin")} />}
         label="Fan"
         value={state ? String(state.fanRpm) : "—"}
         unit="rpm"
-        title={state ? `Fan ${state.fanRpm} RPM${state.coolerBoost ? ", Cooler Boost on" : ""}. Open Performance.` : "Fan speed unavailable. Open Performance."}
-        onClick={perf}
+        title={state ? `Fan ${state.fanRpm} RPM${state.coolerBoost ? ", Cooler Boost on" : ""}. Open its history.` : "Fan speed unavailable. Open its history."}
+        onClick={graph("fan")}
       />
-      <Tile icon={<Zap />} label="Speed" value={ghz} unit="GHz" title={speed != null ? `CPU running at ${ghz} GHz. Open Performance.` : "CPU speed unknown. Open Performance."} onClick={perf} />
+      <Tile icon={<Zap />} label="Speed" value={ghz} unit="GHz" title={speed != null ? `CPU running at ${ghz} GHz. Open its history.` : "CPU speed unknown. Open its history."} onClick={graph("speed")} />
       <Tile
         icon={battery?.charging ? <BatteryCharging /> : <BatteryMedium />}
         label="Battery"

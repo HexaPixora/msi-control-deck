@@ -2,6 +2,7 @@ import { Cpu, Fan, Gauge } from "lucide-react";
 import { Section, Segmented } from "@/components/ui";
 import { CoolingThresholds } from "@/Cooling";
 import { CpuSpeed } from "@/CpuSpeed";
+import { LiveGraphs } from "@/History";
 import { FirmwareMissing, UnverifiedNotice } from "@/Home";
 import { Diagnostics, type CoolingCheck, type DiagnosticsGroup, type LagDetective } from "@/LagReport";
 import type { Run } from "@/lib/controls";
@@ -41,7 +42,12 @@ export function Performance({
   onChanged,
   ...diag
 }: { status: StatusReport; settings: Settings; busy: string | null; run: Run; onChanged: () => void } & DiagnosticsProps) {
-  const diagnostics = <Diagnostics lag={diag.lag} cooling={diag.cooling} open={diag.diagnostics} onOpen={diag.onDiagnostics} onGames={diag.onGames} />;
+  const diagnostics = (
+    <>
+      <LiveGraphs />
+      <Diagnostics lag={diag.lag} cooling={diag.cooling} open={diag.diagnostics} onOpen={diag.onDiagnostics} onGames={diag.onGames} />
+    </>
+  );
 
   const state = status.firmware.state;
   // The lag detective reads Windows and the graphics card, so it stays usable without the firmware.

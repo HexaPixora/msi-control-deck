@@ -90,8 +90,25 @@ public static class AgentProtocol
     /// <summary>Argument: JSON array of game executable names that start a recording on their own.</summary>
     public const string LagGamesSet = "lag-games-set";
 
+    /// <summary>Read-only: the keyboard registers (Fn lock and MSI's flag at 0xD9, the mute lights at 0x2C and 0x2D).</summary>
+    public const string FnKeys = "fn-keys";
+
+    /// <summary>
+    /// Argument: "mic-on", "mic-off", "speaker-on" or "speaker-off". Lights or
+    /// clears the F5 or F1 mute light: bit 1 of 0x2C or 0x2D, nothing else.
+    /// </summary>
+    public const string MuteLight = "mute-light";
+
+    /// <summary>
+    /// Read-only: the last ten minutes of temperatures, CPU speed, fan, GPU
+    /// power and load for the live graphs. Argument "latest" returns only the
+    /// newest sample; otherwise the graphs are taken to be open, and the GPU's
+    /// power and load are read for a little while.
+    /// </summary>
+    public const string History = "history";
+
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, History };
 
     /// <summary>
     /// Commands that change the system or the agent's saved state. Only the tray
@@ -99,7 +116,7 @@ public static class AgentProtocol
     /// they write files beside the agent, so they are kept to the tray app too.
     /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
