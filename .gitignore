@@ -491,3 +491,7 @@ ui/dist/
 webview-data/
 .claude/
 
+
+# Built setup files
+/dist/
+
