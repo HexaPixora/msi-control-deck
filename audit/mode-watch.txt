@@ -1,0 +1,15 @@
+﻿=== watch started 2026-12-11 17:38:04
+17:38:07  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=2 ModeCH=1  | fan 2651 RPM, CPU 91 C
+=== watch started 2026-12-11 17:42:59
+17:42:59  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=2 ModeCH=1  | fan 2651 RPM, CPU 90 C
+17:43:15  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=4 ModeCH=1  | fan 2711 RPM, CPU 90 C
+17:43:16  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=4 ModeCH=1  | fan 2711 RPM, CPU 90 C
+17:43:21  D2=C2 EB=0F D4=0D 98=06 | windows AC=BestEfficiency | msi Mode=4 ModeCH=1  | fan 2711 RPM, CPU 90 C
+17:43:21  D2=C2 EB=0F D4=0D 98=06 | windows AC=BestEfficiency | msi Mode=4 ModeCH=1  | fan 2711 RPM, CPU 90 C
+17:44:15  D2=C2 EB=0F D4=0D 98=06 | windows AC=BestEfficiency | msi Mode=1 ModeCH=1  | fan 2711 RPM, CPU 91 C
+17:44:15  D2=C2 EB=0F D4=0D 98=06 | windows AC=BestEfficiency | msi Mode=1 ModeCH=1  | fan 2711 RPM, CPU 91 C
+17:44:21  D2=C2 EB=0F D4=0D 98=06 | windows AC=BestPerformance | msi Mode=1 ModeCH=1  | fan 2651 RPM, CPU 90 C
+17:44:21  D2=C2 EB=0F D4=0D 98=06 | windows AC=BestPerformance | msi Mode=1 ModeCH=1  | fan 2651 RPM, CPU 90 C
+17:45:26  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=2 ModeCH=1  | fan 2651 RPM, CPU 90 C
+17:45:26  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=2 ModeCH=1  | fan 2651 RPM, CPU 90 C
+=== watch ended 17:46:08

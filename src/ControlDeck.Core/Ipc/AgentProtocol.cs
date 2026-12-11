@@ -34,7 +34,7 @@ public static class AgentProtocol
     /// <summary>Argument: "on" or "off". The only firmware write exposed; no address or value crosses the pipe.</summary>
     public const string CoolerBoost = "cooler-boost";
 
-    /// <summary>Argument: "highest" or "low-power".</summary>
+    /// <summary>Argument: "highest", "balanced" or "low-power". Also sets the matching Windows power mode.</summary>
     public const string PerformanceMode = "performance-mode";
 
     public static readonly IReadOnlySet<string> ReadCommands =

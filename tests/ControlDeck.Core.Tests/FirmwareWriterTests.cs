@@ -93,9 +93,20 @@ public class FirmwareWriterTests
         var transport = new WritableTransport(RecordedTransport.Extreme());
 
         Assert.True(Writer(transport).SetPerformanceMode(PerformanceMode.Highest).Applied);
-        Assert.False(Writer(transport).SetPerformanceMode(PerformanceMode.Middle).Applied);
         Assert.False(Writer(transport).SetPerformanceMode(PerformanceMode.Unknown).Applied);
         Assert.Empty(transport.Writes);
+    }
+
+    [Fact]
+    public void Balanced_writes_C1_to_D2()
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme());
+
+        var result = Writer(transport).SetPerformanceMode(PerformanceMode.Middle);
+
+        Assert.True(result.Applied);
+        Assert.Equal(PerformanceMode.Middle, result.State!.PerformanceMode);
+        Assert.Equal(new byte[] { 0xD2, 0xC1 }, Assert.Single(transport.Writes)[..2]);
     }
 
     [Fact]

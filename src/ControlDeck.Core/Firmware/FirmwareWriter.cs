@@ -64,6 +64,7 @@ public sealed class FirmwareWriter(
         switch (mode)
         {
             case PerformanceMode.Highest: value = FirmwareMap.ShiftHighest; break;
+            case PerformanceMode.Middle: value = FirmwareMap.ShiftMiddle; break;
             case PerformanceMode.LowPower: value = FirmwareMap.ShiftLowPower; break;
             default: return new FirmwareWriteResult(false, $"Performance mode {mode} is not available on this laptop.", null);
         }
