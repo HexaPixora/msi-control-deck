@@ -1,6 +1,6 @@
 # Control Deck
 
-A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**. It sets the performance mode, cooling, CPU cap, battery charge limit and graphics mode, and it shows what is using your memory and lets you stop it. It opens as a panel above the taskbar.
+A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**. It sets the performance mode, cooling, CPU speed, battery charge limit and graphics mode, handles the Fn keys, and shows what is using your memory and lets you stop it. It opens as a panel above the taskbar.
 
 [![CI](https://github.com/HexaPixora/msi-control-deck/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/HexaPixora/msi-control-deck/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -9,17 +9,31 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 ## Features
 
+**Always in view**
+
+- **Status strip:** CPU and GPU temperature, fan speed, CPU speed and battery, read from the laptop's firmware and Windows.
+- **Profiles:** one click sets performance mode, cooling and CPU speed together. Three are built in (Performance, Balanced, Quiet), and you can add up to six of your own.
+
 **Home**
 
-- **Temperatures and fan:** CPU and GPU temperature and fan speed, read from the laptop's firmware.
-- **Profiles:** one click sets performance mode, cooling and CPU cap together. Three are built in (Performance, Balanced, Quiet), and you can add up to six of your own.
+- **Right now:** the mode, cooling, CPU speed, power source, charge limit and graphics mode in use, each one click from its setting.
+- **Memory:** RAM in use, and a Free RAM button that trims process memory and clears the standby list. Nothing is closed.
+- **Storage:** each internal drive with Windows' own health verdict and the free space on its volumes.
+
+**Performance**
+
 - **Performance mode:** Extreme, Balanced or Silent, the same firmware modes MSI Center uses. Each can also set the matching Windows power mode.
 - **Cooling:** Normal, Max (Cooler Boost on), or Auto, which turns Cooler Boost on above a temperature you choose and off again once the last minute averages below a lower one.
-- **CPU cap:** Turbo, No turbo, 80% or 60%, through the Windows "Maximum processor state" setting. A live line shows the current speed and whether heat or power is holding the CPU back.
+- **CPU speed:** Turbo, a steady 4.2, 3.8 or 3.4 GHz, or Base (no turbo), with 80% and 60% of base under More. All go through the Windows power plan. A live line shows the current speed and whether heat or power is holding the CPU back.
+- **History:** graphs of the last ten minutes of temperature, CPU speed, fan, GPU power and load.
+- **Lag detective:** records a game and names the likely causes of stutter, such as heat, power limits or full memory.
+- **Cooling health:** a short check of how well the laptop sheds heat.
+
+**Battery**
+
+- **Battery:** charge, wear, power in or out, and time left.
 - **Battery charge limit:** 100%, 80% or 60%, the same three limits MSI offers. A lower limit helps the battery last if the laptop is mostly plugged in.
 - **Graphics mode:** MSHybrid or Integrated only. The switch takes effect after a shutdown, and the laptop turns itself back on.
-- **Memory:** RAM in use, and a Free RAM button that trims process memory and clears the standby list. Nothing is closed.
-- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it. After start-up and sleep, the last mode and charge limit chosen in Control Deck are put back.
 
 **Apps**
 
@@ -30,7 +44,13 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 **Settings**
 
-- Theme, start with Windows, keep the panel open, ask before stopping, what Home shows, and refresh speed.
+- **Game Mode:** when a game on your list starts, it applies a gaming profile and can shut down WSL, close apps and free memory. When the game ends, your earlier settings come back.
+- **Power source:** pick a profile for plugged in and one for battery. It switches when you plug in or unplug, and is off until you turn it on.
+- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it. After start-up and sleep, the last mode and charge limit chosen in Control Deck are put back.
+- **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
+- **CPU temperature alert:** a warning when the CPU stays above a limit you choose for a minute. Off until you turn it on.
+- **About this laptop:** model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.
+- Theme, start with Windows, keep the panel open, ask before stopping, what is shown, and refresh speed.
 - **Updates:** checks GitHub Releases by itself once a week, or when you click Check. It downloads the new setup file, checks its SHA-256 against GitHub's record, and installs it after one Windows permission prompt.
 
 ## Supported hardware
