@@ -38,6 +38,7 @@ public partial class App : Application
             return;
         }
 
+        PanelLog.Write($"Control Deck {Updater.CurrentVersion} started{(e.Args.Length > 0 ? " with " + string.Join(' ', e.Args) : "")}");
         _gameMode = new GameModeService();
         _fnKeys = new FnKeyService(Dispatcher);
         _powerSource = new PowerSourceService(_gameMode);
@@ -54,6 +55,8 @@ public partial class App : Application
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
+        // If the panel ever stays blank, this starts its page again without quitting.
+        menu.Items.Add("Reload panel", null, (_, _) => _panel.ReloadPanel());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Shutdown());
 

@@ -12,7 +12,7 @@ import { ProfileChips, RecordingBadge, RunningBadges, StatusStrip } from "@/Stat
 import { Splash, StatusSkeleton } from "@/Loading";
 import { Badge, Button, Card, NavBar } from "@/components/ui";
 import { batteryNow, useBattery } from "@/lib/battery";
-import { isHosted, onHostEvent, request } from "@/lib/bridge";
+import { announceReady, isHosted, onHostEvent, request } from "@/lib/bridge";
 import { useControls } from "@/lib/controls";
 import { NotifyProvider, useNotify } from "@/lib/notify";
 import { applyTheme, defaultSettings, intervals, loadSettings, saveSettings, type Settings } from "@/lib/settings";
@@ -68,6 +68,8 @@ function Deck() {
 
   // The tray app watches the CPU temperature; while the panel is open its warning shows here.
   useEffect(() => onHostEvent("temp-alert", (message) => notify(message, "warn")), [notify]);
+
+  useEffect(() => announceReady(), []);
 
   useEffect(() => {
     void loadSettings().then((loaded) => {

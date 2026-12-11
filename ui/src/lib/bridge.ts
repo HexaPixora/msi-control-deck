@@ -59,3 +59,8 @@ export function request<T>(command: string, arg?: string, timeoutMs = 15000): Pr
     }, timeoutMs);
   });
 }
+
+/** Tells the host the page has drawn its first screen (written to its log). */
+export function announceReady() {
+  webview?.postMessage({ id: "ready", command: "ready" });
+}
