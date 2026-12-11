@@ -37,7 +37,7 @@ const status: StatusReport = {
   agentVersion: "sample",
   elevated: true,
   autoBoost: { settings: { enabled: false, onAtC: 88, offBelowC: 75 }, active: false, paused: false },
-  cpu: { maxStateAcPercent: 99, maxStateDcPercent: 99, speedMhz: 2294, baseMhz: 2400, limitPercent: 100, error: null },
+  cpu: { maxStateAcPercent: 99, maxStateDcPercent: 99, speedMhz: 2294, baseMhz: 2400, limitPercent: 100, error: null, choice: "99", clockCapAcMhz: 0, clockCapDcMhz: 0 },
   battery: {
     present: true,
     chemistry: "LION",
@@ -135,7 +135,19 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       cpu.maxStateAcPercent = cpu.maxStateDcPercent = Number(_arg);
       cpu.speedMhz = _arg === "100" ? 3900 : Math.round(2400 * Math.min(1, Number(_arg) / 100) * 0.95);
       cpu.limitPercent = _arg === "100" ? 100 : Number(_arg);
+      cpu.choice = _arg;
+      cpu.clockCapAcMhz = cpu.clockCapDcMhz = 0;
       return { applied: true, message: _arg === "100" ? "Turbo Boost is on." : _arg === "99" ? "Turbo Boost is off." : `The CPU is capped at ${_arg}%.` };
+    })(),
+    "cpu-clock": command !== "cpu-clock" ? null : (() => {
+      const cpu = status.cpu!;
+      const mhz = Number(_arg);
+      cpu.maxStateAcPercent = cpu.maxStateDcPercent = 100;
+      cpu.clockCapAcMhz = cpu.clockCapDcMhz = mhz;
+      cpu.choice = mhz === 0 ? "100" : _arg;
+      cpu.speedMhz = mhz === 0 ? 3900 : Math.round(mhz * 0.97);
+      cpu.limitPercent = 100;
+      return { applied: true, message: mhz === 0 ? "Turbo Boost is on, with no clock cap." : `The CPU now stays at or below ${(mhz / 1000).toFixed(1)} GHz.` };
     })(),
     "gpu-switch": {
       available: true,

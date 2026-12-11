@@ -36,6 +36,11 @@ export interface CpuStatus {
   /** Below 100: heat, power or the cap is holding the CPU back. */
   limitPercent: number | null;
   error: string | null;
+  /** The offered choice the plan matches ("100", "99", "80", "60", "4200", "3800", "3400"), or null when none. Missing from older agents. */
+  choice?: string | null;
+  /** "Maximum processor frequency" of the P-cores in MHz; 0 is no cap. */
+  clockCapAcMhz?: number | null;
+  clockCapDcMhz?: number | null;
 }
 
 /** Battery health and power, read-only from Windows. Null: Windows does not report it. */

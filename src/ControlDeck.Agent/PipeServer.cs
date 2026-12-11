@@ -170,6 +170,9 @@ public sealed class PipeServer(
                 AgentProtocol.CpuLimit => ProcessorLimit.Parse(request.Arg) is { } cap
                     ? AgentResponse.Success(request.Id, SetCpuLimit(cap))
                     : AgentResponse.Failure(request.Id, "argument must be 100, 99, 80 or 60"),
+                AgentProtocol.CpuClock => ProcessorLimit.ParseClock(request.Arg) is { } mhz
+                    ? AgentResponse.Success(request.Id, SetCpuClock(mhz))
+                    : AgentResponse.Failure(request.Id, "argument must be 4200, 3800, 3400 or 0"),
                 AgentProtocol.Autostart => request.Arg is "on" or "off"
                     ? AgentResponse.Success(request.Id, SetAutostart(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
@@ -203,29 +206,59 @@ public sealed class PipeServer(
 
     private CpuStatus ReadCpu()
     {
-        var (ac, dc, planError) = ProcessorPower.Read();
+        var (plan, planError) = ProcessorPower.Read();
         var (speed, limit, meterError) = cpuMeter.Sample();
-        return new CpuStatus(ac, dc, speed, cpuMeter.BaseMhz, limit, planError ?? meterError);
+        return new CpuStatus(
+            plan?.MaxState1.Ac,
+            plan?.MaxState1.Dc,
+            speed,
+            cpuMeter.BaseMhz,
+            limit,
+            planError ?? meterError,
+            plan?.Choice,
+            plan?.MaxFrequency1.Ac,
+            plan?.MaxFrequency1.Dc);
     }
 
-    private ActionResult SetCpuLimit(int percent)
+    private ActionResult SetCpuLimit(int percent) => SetCpuPlan(
+        ProcessorPower.SetMaxState(percent),
+        ProcessorPlan.ForPercent(percent),
+        $"limit {percent}%",
+        percent switch
+        {
+            ProcessorLimit.Turbo => "Turbo Boost is on.",
+            ProcessorLimit.NoTurbo => "Turbo Boost is off.",
+            _ => $"The CPU is capped at {percent}%.",
+        });
+
+    private ActionResult SetCpuClock(int mhz) => SetCpuPlan(
+        ProcessorPower.SetClock(mhz),
+        ProcessorPlan.ForClock(mhz),
+        $"clock {mhz} MHz",
+        mhz == ProcessorLimit.NoClockCap
+            ? "Turbo Boost is on, with no clock cap."
+            : $"The CPU now stays at or below {mhz / 1000.0:0.0} GHz.");
+
+    /// <summary>Reads the plan back after a write: the change counts only if Windows now holds exactly what was asked.</summary>
+    private ActionResult SetCpuPlan(string? problem, ProcessorPlan wanted, string what, string doneMessage)
     {
-        var problem = ProcessorPower.SetMaxState(percent);
-        var (ac, dc, _) = ProcessorPower.Read();
-        logger.LogInformation("CPU limit {Percent}%: {Outcome}; plan now reads AC {Ac}, DC {Dc}.", percent, problem ?? "set", ac, dc);
+        var (plan, readError) = ProcessorPower.Read();
+        logger.LogInformation("CPU {What}: {Outcome}; plan now reads {Plan}.", what, problem ?? "set", (object?)plan ?? readError);
         if (problem is not null)
         {
-            return new ActionResult(false, $"The CPU limit was not changed: {problem}.");
+            return new ActionResult(false, $"The CPU setting was not changed: {problem}.");
         }
 
-        return ac == percent && dc == percent
-            ? new ActionResult(true, percent switch
-            {
-                ProcessorLimit.Turbo => "Turbo Boost is on.",
-                ProcessorLimit.NoTurbo => "Turbo Boost is off.",
-                _ => $"The CPU is capped at {percent}%.",
-            })
-            : new ActionResult(false, $"Windows reads {ac}% on mains and {dc}% on battery, not {percent}%.");
+        if (plan is null)
+        {
+            return new ActionResult(false, $"The CPU setting was written but could not be read back: {readError}.");
+        }
+
+        return plan == wanted
+            ? new ActionResult(true, doneMessage)
+            : new ActionResult(false,
+                $"Windows reads processor state {plan.MaxState1.Ac}% / {plan.MaxState1.Dc}% and clock cap " +
+                $"{plan.MaxFrequency1.Ac} / {plan.MaxFrequency1.Dc} MHz (mains / battery), not what was asked.");
     }
 
     private object SetAutoBoost(string? json)

@@ -60,9 +60,17 @@ public static class AgentProtocol
 
     /// <summary>
     /// Argument: "100", "99", "80" or "60". Sets the Windows "Maximum processor
-    /// state" of the active power plan, mains and battery. 99 switches Turbo Boost off.
+    /// state" of the active power plan for both core classes, mains and battery,
+    /// and removes any clock cap. 99 switches Turbo Boost off.
     /// </summary>
     public const string CpuLimit = "cpu-limit";
+
+    /// <summary>
+    /// Argument: "4200", "3800", "3400", or "0" for no cap. Sets the Windows
+    /// "Maximum processor frequency" in MHz of the active power plan for both
+    /// core classes, mains and battery, with the processor state at 100.
+    /// </summary>
+    public const string CpuClock = "cpu-clock";
 
     /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
     public const string Autostart = "autostart";
@@ -72,7 +80,7 @@ public static class AgentProtocol
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
