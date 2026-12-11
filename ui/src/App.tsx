@@ -1,8 +1,8 @@
-import { ChevronRight, Cpu, Fan, LoaderCircle, Lock, MonitorCog, RefreshCw, Search, ShieldAlert, Square } from "lucide-react";
+import { ChevronRight, Cpu, Eraser, Fan, LoaderCircle, Lock, MonitorCog, RefreshCw, Search, ShieldAlert, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Button, Card, Input, Progress, Tabs } from "@/components/ui";
 import { isHosted, request } from "@/lib/bridge";
-import type { AppInfo, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
+import type { AppInfo, FreeMemoryResult, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 type Tab = "apps" | "services";
@@ -114,19 +114,43 @@ function Sensors({ status }: { status: StatusReport }) {
   );
 }
 
-function Memory({ status }: { status: StatusReport }) {
+function Memory({ status, onChanged }: { status: StatusReport; onChanged: () => void }) {
   const { usedBytes, totalBytes, commitUsedBytes, commitLimitBytes, systemCacheBytes } = status.memory;
   const percent = (usedBytes / totalBytes) * 100;
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<FreeMemoryResult | null>(null);
+
+  const free = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      setResult(await request<FreeMemoryResult>("free-memory"));
+    } catch (e) {
+      setResult({ freed: false, message: e instanceof Error ? e.message : String(e), freedBytes: 0, failures: [] });
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
 
   return (
     <Card className="px-3 py-2.5">
-      <div className="flex items-baseline justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-muted-foreground text-[11px]">Memory</span>
-        <span className="tabular-nums">
+        <span className="flex-1 text-right tabular-nums">
           <span className="font-semibold">{formatBytes(usedBytes)}</span>
           <span className="text-muted-foreground"> of {formatBytes(totalBytes)}</span>
         </span>
+        <Button variant="outline" className="h-6 px-2 text-[11px]" disabled={busy} onClick={() => void free()} title="Trim process memory and clear the standby list. Nothing is closed.">
+          {busy ? <LoaderCircle className="size-3 animate-spin" /> : <Eraser className="size-3" />}
+          Free RAM
+        </Button>
       </div>
+      {result && (
+        <div role="status" className={cn("mt-1.5 text-[11px]", result.freed ? "text-ok" : "text-warn")}>
+          {result.message}
+        </div>
+      )}
       <div className="mt-2">
         <Progress value={percent} tone={percent >= 90 ? "destructive" : percent >= 75 ? "warn" : "default"} />
       </div>
@@ -324,7 +348,7 @@ export default function App() {
         {status.data ? (
           <>
             <Sensors status={status.data} />
-            <Memory status={status.data} />
+            <Memory status={status.data} onChanged={refresh} />
           </>
         ) : (
           <Card className="text-muted-foreground px-3 py-6 text-center text-xs">

@@ -28,12 +28,15 @@ public static class AgentProtocol
     /// <summary>Argument: the service name from <see cref="Services"/>.</summary>
     public const string StopService = "stop-service";
 
+    /// <summary>No argument. Trims process working sets and clears the standby list.</summary>
+    public const string FreeMemory = "free-memory";
+
     public static readonly IReadOnlySet<string> ReadCommands =
         new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services };
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
