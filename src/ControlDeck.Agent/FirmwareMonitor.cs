@@ -9,8 +9,37 @@ namespace ControlDeck.Agent;
 /// server. When the firmware cannot be reached, for example because the agent
 /// is not elevated, it reports that and retries slowly.
 /// </summary>
-public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : BackgroundService
+public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostStore autoBoost) : BackgroundService
 {
+    private readonly AutoBoostRule _autoBoostRule = new();
+
+    public AutoBoostStatus AutoBoost => new(autoBoost.Current, _autoBoostRule.Active, _autoBoostRule.Paused);
+
+    /// <summary>One step of the automatic Cooler Boost rule, on the sample just read.</summary>
+    private void RunAutoBoost()
+    {
+        if (_latest.State is not { } state)
+        {
+            return;
+        }
+
+        var action = _autoBoostRule.Evaluate(
+            autoBoost.Current, state.CpuTemperatureC, state.GpuTemperatureC, state.CoolerBoost, DateTimeOffset.Now);
+        if (action == AutoBoostAction.None)
+        {
+            return;
+        }
+
+        var on = action == AutoBoostAction.TurnOn;
+        var result = Write(
+            $"Automatic Cooler Boost {(on ? "on" : "off")} at CPU {state.CpuTemperatureC} C, GPU {state.GpuTemperatureC} C",
+            writer => writer.SetCoolerBoost(on));
+        if (!result.Applied)
+        {
+            _autoBoostRule.WriteFailed(action);
+        }
+    }
+
     private static readonly TimeSpan SensorInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(60);
     private const int FullReadEvery = 6; // full state every 30 s, sensors in between
@@ -124,6 +153,8 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : Backgroun
                                     _latest.State with { CpuTemperatureC = cpu, GpuTemperatureC = gpu, FanRpm = rpm },
                                     DateTimeOffset.Now);
                             }
+
+                            RunAutoBoost();
                         }
 
                         await Task.Delay(SensorInterval, stoppingToken);

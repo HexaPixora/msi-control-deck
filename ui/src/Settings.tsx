@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui";
+import { CoolingSection } from "@/Cooling";
 import { GraphicsSection } from "@/Graphics";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
@@ -71,7 +72,9 @@ export function SettingsView({
   autostart,
   onAutostart,
   status,
+  onRefresh,
 }: {
+  onRefresh: () => void;
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   autostart: boolean;
@@ -130,6 +133,8 @@ export function SettingsView({
           <Switch label="Show protected apps" checked={settings.showProtected} onChange={(showProtected) => onChange({ showProtected })} />
         </Row>
       </Section>
+
+      <CoolingSection status={status?.autoBoost} onChanged={onRefresh} />
 
       <GraphicsSection />
 

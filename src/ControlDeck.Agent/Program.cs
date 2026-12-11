@@ -7,6 +7,7 @@ builder.Services.AddWindowsService(options => options.ServiceName = "ControlDeck
 builder.Services.AddSingleton<SystemInspector>();
 builder.Services.AddSingleton<ControlDeck.Windows.Control.ProcessStopper>();
 builder.Services.AddSingleton<ControlDeck.Windows.Control.MemoryCleaner>();
+builder.Services.AddSingleton<AutoBoostStore>();
 builder.Services.AddSingleton<FirmwareMonitor>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
 builder.Services.AddHostedService<PipeServer>();

@@ -163,6 +163,7 @@ function Sensors({ status, onChanged, pairPower }: { status: StatusReport; onCha
           <Badge variant={state.coolerBoost ? "ok" : "outline"} className="hover:bg-accent cursor-pointer">
             {busy && <LoaderCircle className="size-3 animate-spin" />}
             Cooler Boost {state.coolerBoost ? "on" : "off"}
+            {state.coolerBoost && status.autoBoost?.active && " · auto"}
           </Badge>
         </button>
         {!state.isVerifiedController && <Badge variant="destructive">Unverified firmware {state.controllerVersion}</Badge>}
@@ -493,7 +494,7 @@ export default function App() {
       </header>
 
       {view === "settings" && (
-        <SettingsView settings={settings} onChange={changeSettings} autostart={autostart} onAutostart={changeAutostart} status={status.data} />
+        <SettingsView settings={settings} onChange={changeSettings} autostart={autostart} onAutostart={changeAutostart} status={status.data} onRefresh={refresh} />
       )}
       {view === "main" && (
         <div className="enter flex min-h-0 flex-1 flex-col">

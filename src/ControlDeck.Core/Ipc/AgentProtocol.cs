@@ -52,6 +52,9 @@ public static class AgentProtocol
     /// </summary>
     public const string GpuSwitchSet = "gpu-switch-set";
 
+    /// <summary>Argument: JSON {"enabled", "onAtC", "offBelowC"}. The current values come with the status report.</summary>
+    public const string AutoBoostSet = "auto-boost-set";
+
     /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
     public const string Autostart = "autostart";
 
@@ -60,7 +63,7 @@ public static class AgentProtocol
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);

@@ -36,6 +36,7 @@ const status: StatusReport = {
   processCount: 328,
   agentVersion: "sample",
   elevated: true,
+  autoBoost: { settings: { enabled: false, onAtC: 88, offBelowC: 75 }, active: false, paused: false },
 };
 
 const app = (name: string, publisher: string, mb: number, procs: number, extra: Partial<AppInfo> = {}): AppInfo => ({
@@ -93,6 +94,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
         ? { stopped: false, needsForce: true, message: "Slack was asked to close but is still running. It may be waiting for you to save, or it keeps running in the background." }
         : { stopped: true, message: `${_arg} stopped.` },
     "force-stop-app": { stopped: true, message: `${_arg} stopped.` },
+    "auto-boost-set": command !== "auto-boost-set" ? null : (() => {
+      status.autoBoost!.settings = JSON.parse(_arg ?? "{}");
+      return { applied: true, message: "Saved." };
+    })(),
     "cooler-boost": command !== "cooler-boost" ? null : (() => {
       status.firmware.state!.coolerBoost = _arg === "on";
       return { applied: true, message: `Cooler Boost is ${_arg}.` };

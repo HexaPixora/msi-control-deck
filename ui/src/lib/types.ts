@@ -13,7 +13,22 @@ export interface FirmwareState {
   isVerifiedController: boolean;
 }
 
+export interface AutoBoostSettings {
+  enabled: boolean;
+  onAtC: number;
+  offBelowC: number;
+}
+
+export interface AutoBoostStatus {
+  settings: AutoBoostSettings;
+  /** Cooler Boost is on because the rule turned it on. */
+  active: boolean;
+  /** The user switched it off by hand; the rule waits until the laptop is cool. */
+  paused: boolean;
+}
+
 export interface StatusReport {
+  autoBoost?: AutoBoostStatus | null;
   firmware: { available: boolean; error: string | null; state: FirmwareState | null; readAt: string | null };
   memory: {
     totalBytes: number;
