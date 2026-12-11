@@ -16,16 +16,41 @@ interface UpdateInstallResult {
   message: string;
 }
 
+const savedKey = "cd-update-check";
+const autoCheckEveryMs = 7 * 24 * 60 * 60 * 1000;
+
+function readSaved(): { status: UpdateStatus; at: number } | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(savedKey) ?? "null");
+    return value && typeof value.at === "number" && value.status ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function ago(at: number) {
+  const hours = Math.floor((Date.now() - at) / 3_600_000);
+  if (hours < 1) return "just now";
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+
 export function UpdatesSection() {
-  const [status, setStatus] = useState<UpdateStatus | null>(null);
-  const [busy, setBusy] = useState<"checking" | "installing" | null>("checking");
+  const saved = readSaved();
+  const [status, setStatus] = useState<UpdateStatus | null>(saved?.status ?? null);
+  const [checkedAt, setCheckedAt] = useState<number | null>(saved?.at ?? null);
+  const [busy, setBusy] = useState<"checking" | "installing" | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const check = useCallback(async () => {
     setBusy("checking");
     setNote(null);
     try {
-      setStatus(await request<UpdateStatus>("update-check", undefined, 70000));
+      const next = await request<UpdateStatus>("update-check", undefined, 70000);
+      setStatus(next);
+      setCheckedAt(Date.now());
+      localStorage.setItem(savedKey, JSON.stringify({ status: next, at: Date.now() }));
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
     } finally {
@@ -33,7 +58,11 @@ export function UpdatesSection() {
     }
   }, []);
 
-  useEffect(() => void check(), [check]);
+  // Releases are rare, so the app asks by itself at most once a week. The Check button asks now.
+  useEffect(() => {
+    if (!saved || Date.now() - saved.at > autoCheckEveryMs) void check();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const install = async () => {
     setBusy("installing");
@@ -58,7 +87,7 @@ export function UpdatesSection() {
           : status?.error
             ? status.error
             : status
-              ? "You have the newest version."
+              ? `You have the newest version. Checked ${checkedAt ? ago(checkedAt) : "just now"}.`
               : "Not checked yet.";
 
   return (

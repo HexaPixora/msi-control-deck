@@ -78,7 +78,24 @@ internal sealed class Updater
         }
     }
 
+    // GitHub allows few anonymous requests per hour for a whole network address,
+    // so an answer is reused for a while instead of asking again on every click.
+    private static readonly TimeSpan ReuseFor = TimeSpan.FromHours(1);
+    private static (UpdateInfo? Info, string? Error, DateTimeOffset At)? _lastAnswer;
+
     private static async Task<(UpdateInfo? Info, string? Error)> FetchAsync()
+    {
+        if (_lastAnswer is { } last && DateTimeOffset.Now - last.At < ReuseFor)
+        {
+            return (last.Info, last.Error);
+        }
+
+        var answer = await FetchFromServerAsync();
+        _lastAnswer = (answer.Info, answer.Error, DateTimeOffset.Now);
+        return answer;
+    }
+
+    private static async Task<(UpdateInfo? Info, string? Error)> FetchFromServerAsync()
     {
         try
         {
@@ -86,6 +103,11 @@ internal sealed class Updater
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 return (null, "No published version was found.");
+            }
+
+            if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
+            {
+                return (null, "The update server is limiting checks from this network. Try again in an hour.");
             }
 
             if (!response.IsSuccessStatusCode)
