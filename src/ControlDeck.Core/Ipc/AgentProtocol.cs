@@ -22,6 +22,9 @@ public static class AgentProtocol
     public const string Apps = "apps";
     public const string Services = "services";
 
+    /// <summary>Read-only: what the BIOS reports about the GPU switch.</summary>
+    public const string GpuSwitch = "gpu-switch";
+
     /// <summary>Argument: the app key from <see cref="Apps"/>. Ends its processes and stops its own services.</summary>
     public const string StopApp = "stop-app";
 
@@ -38,7 +41,7 @@ public static class AgentProtocol
     public const string PerformanceMode = "performance-mode";
 
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch };
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =

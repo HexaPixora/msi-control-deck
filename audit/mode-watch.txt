@@ -13,3 +13,5 @@
 17:45:26  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=2 ModeCH=1  | fan 2651 RPM, CPU 90 C
 17:45:26  D2=C2 EB=0F D4=0D 98=06 | windows AC=Balanced | msi Mode=2 ModeCH=1  | fan 2651 RPM, CPU 90 C
 === watch ended 17:46:08
+17:51:05  D2=C4 EB=00 D4=0D 98=06 | windows AC=Balanced | msi Mode=2 ModeCH=1  | fan 3076 RPM, CPU 93 C
+=== watch ended 17:52:04

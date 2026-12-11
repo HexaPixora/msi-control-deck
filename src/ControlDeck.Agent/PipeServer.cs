@@ -138,7 +138,8 @@ public sealed class PipeServer(
                 AgentProtocol.Status => AgentResponse.Success(request.Id, BuildStatus()),
                 AgentProtocol.Apps => AgentResponse.Success(request.Id, BuildApps()),
                 AgentProtocol.Services => AgentResponse.Success(request.Id, BuildServices()),
-                AgentProtocol.StopApp => AgentResponse.Success(request.Id, StopApp(request.Arg)),
+                AgentProtocol.GpuSwitch => AgentResponse.Success(request.Id, ControlDeck.Windows.Firmware.GpuSwitchReader.Read()),
+                AgentProtocol.StopApp =>AgentResponse.Success(request.Id, StopApp(request.Arg)),
                 AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
                 AgentProtocol.FreeMemory => AgentResponse.Success(request.Id, FreeMemory()),
                 AgentProtocol.CoolerBoost => request.Arg is "on" or "off"
