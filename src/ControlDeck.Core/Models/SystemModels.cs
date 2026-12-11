@@ -78,4 +78,5 @@ public sealed record StatusReport(
     MemoryOverview Memory,
     int ProcessCount,
     string AgentVersion,
-    bool Elevated);
+    bool Elevated,
+    ControlDeck.Core.Firmware.AutoBoostStatus? AutoBoost = null);

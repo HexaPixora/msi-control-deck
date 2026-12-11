@@ -1,11 +1,12 @@
-import { ArrowLeft, ChevronRight, Cpu, Eraser, Fan, LoaderCircle, Lock, MonitorCog, RefreshCw, Search, Settings as SettingsIcon, ShieldAlert, Square } from "lucide-react";
+import { ChevronRight, LoaderCircle, Lock, RefreshCw, Search, Square } from "lucide-react";
+import { Home } from "@/Home";
 import { SettingsView } from "@/Settings";
 import { ListSkeleton, Splash, StatusSkeleton } from "@/Loading";
 import { applyTheme, defaultSettings, intervals, loadSettings, saveSettings, type Settings } from "@/lib/settings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, Card, Input, Progress, Tabs } from "@/components/ui";
+import { Badge, Button, Card, Input, Tabs } from "@/components/ui";
 import { isHosted, request } from "@/lib/bridge";
-import type { AppInfo, FirmwareWriteResult, FreeMemoryResult, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
+import type { AppInfo, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 type Tab = "apps" | "services";
@@ -57,172 +58,6 @@ function AppIcon({ path, name }: { path: string | null; name: string }) {
     <div className="bg-secondary text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-semibold">
       {name.charAt(0).toUpperCase()}
     </div>
-  );
-}
-
-function tempTone(celsius: number) {
-  if (celsius >= 90) return "text-destructive";
-  if (celsius >= 80) return "text-warn";
-  return "text-foreground";
-}
-
-function Stat({ icon, label, value, unit, tone }: { icon: React.ReactNode; label: string; value: string; unit: string; tone?: string }) {
-  return (
-    <Card className="flex-1 px-3 py-2.5">
-      <div className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
-        {icon}
-        {label}
-      </div>
-      <div className={cn("mt-1 text-xl leading-none font-semibold tabular-nums", tone)}>
-        {value}
-        <span className="text-muted-foreground ml-1 text-[11px] font-normal">{unit}</span>
-      </div>
-    </Card>
-  );
-}
-
-function Sensors({ status, onChanged, pairPower }: { status: StatusReport; onChanged: () => void; pairPower: boolean }) {
-  const state = status.firmware.state;
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-
-  const toggleBoost = (on: boolean) => write("cooler-boost", on ? "on" : "off");
-
-  const write = async (command: string, arg: string) => {
-    setBusy(true);
-    setNote(null);
-    try {
-      const result = await request<FirmwareWriteResult>(command, arg);
-      if (!result.applied) setNote(result.message);
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      onChanged();
-    }
-  };
-
-  if (!state) {
-    return (
-      <Card className="border-warn/30 flex items-start gap-2.5 px-3 py-2.5">
-        <ShieldAlert className="text-warn mt-0.5 size-4 shrink-0" />
-        <div>
-          <div className="font-medium">Temperatures and fan are unavailable</div>
-          <div className="text-muted-foreground mt-0.5 text-xs">
-            {status.elevated
-              ? status.firmware.error
-              : "The agent is running without Administrator rights, so it cannot read the firmware."}
-          </div>
-        </div>
-      </Card>
-    );
-  }
-
-  return (
-    <>
-      <div className="flex gap-2">
-        <Stat icon={<Cpu className="size-3.5" />} label="CPU" value={String(state.cpuTemperatureC)} unit="°C" tone={tempTone(state.cpuTemperatureC)} />
-        <Stat icon={<MonitorCog className="size-3.5" />} label="GPU" value={String(state.gpuTemperatureC)} unit="°C" tone={tempTone(state.gpuTemperatureC)} />
-        <Stat icon={<Fan className="size-3.5" />} label="Fan" value={state.fanRpm.toLocaleString()} unit="RPM" />
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        <div role="radiogroup" aria-label="Performance mode" className="bg-muted inline-flex items-center rounded-md p-[2px] text-[11px] font-medium">
-          {(
-            [
-              ["Highest", "highest", "Extreme", "Full performance, Windows power mode Best performance"],
-              ["Middle", "balanced", "Balanced", "Middle performance, Windows power mode Balanced"],
-              ["LowPower", "low-power", "Silent", "Low power and quieter, Windows power mode Best power efficiency"],
-            ] as const
-          ).map(([mode, arg, label, hint]) => (
-            <button
-              key={mode}
-              role="radio"
-              aria-checked={state.performanceMode === mode}
-              disabled={busy}
-              onClick={() => state.performanceMode !== mode && void write("performance-mode", pairPower ? arg : `${arg};firmware-only`)}
-              title={hint}
-              className={cn(
-                "focus-visible:ring-ring/50 rounded px-2 py-0.5 whitespace-nowrap outline-none focus-visible:ring-[3px] disabled:opacity-60",
-                state.performanceMode === mode ? "bg-background text-foreground dark:bg-input/60 shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {state.performanceMode === "Unknown" && <Badge variant="warn">Mode unknown</Badge>}
-        <Badge>Fan: {state.fanMode}</Badge>
-        <button
-          role="switch"
-          aria-checked={state.coolerBoost}
-          disabled={busy}
-          onClick={() => void toggleBoost(!state.coolerBoost)}
-          title={state.coolerBoost ? "Turn Cooler Boost off" : "Turn Cooler Boost on (fans at full speed)"}
-          className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-[3px] disabled:opacity-60"
-        >
-          <Badge variant={state.coolerBoost ? "ok" : "outline"} className="hover:bg-accent cursor-pointer">
-            {busy && <LoaderCircle className="size-3 animate-spin" />}
-            Cooler Boost {state.coolerBoost ? "on" : "off"}
-          </Badge>
-        </button>
-        {!state.isVerifiedController && <Badge variant="destructive">Unverified firmware {state.controllerVersion}</Badge>}
-      </div>
-      {note && (
-        <div role="status" className="text-warn text-[11px]">
-          {note}
-        </div>
-      )}
-    </>
-  );
-}
-
-function Memory({ status, onChanged }: { status: StatusReport; onChanged: () => void }) {
-  const { usedBytes, totalBytes, commitUsedBytes, commitLimitBytes, systemCacheBytes } = status.memory;
-  const percent = (usedBytes / totalBytes) * 100;
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<FreeMemoryResult | null>(null);
-
-  const free = async () => {
-    setBusy(true);
-    setResult(null);
-    try {
-      setResult(await request<FreeMemoryResult>("free-memory"));
-    } catch (e) {
-      setResult({ freed: false, message: e instanceof Error ? e.message : String(e), freedBytes: 0, failures: [] });
-    } finally {
-      setBusy(false);
-      onChanged();
-    }
-  };
-
-  return (
-    <Card className="px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground text-[11px]">Memory</span>
-        <span className="flex-1 text-right tabular-nums">
-          <span className="font-semibold">{formatBytes(usedBytes)}</span>
-          <span className="text-muted-foreground"> of {formatBytes(totalBytes)}</span>
-        </span>
-        <Button variant="outline" className="h-6 px-2 text-[11px]" disabled={busy} onClick={() => void free()} title="Trim process memory and clear the standby list. Nothing is closed.">
-          {busy ? <LoaderCircle className="size-3 animate-spin" /> : <Eraser className="size-3" />}
-          Free RAM
-        </Button>
-      </div>
-      {result && (
-        <div role="status" className={cn("mt-1.5 text-[11px]", result.freed ? "text-ok" : "text-warn")}>
-          {result.message}
-        </div>
-      )}
-      <div className="mt-2">
-        <Progress value={percent} tone={percent >= 90 ? "destructive" : percent >= 75 ? "warn" : "default"} />
-      </div>
-      <div className="text-muted-foreground mt-2 flex justify-between text-[11px] tabular-nums">
-        <span>
-          Committed {formatBytes(commitUsedBytes)} / {formatBytes(commitLimitBytes)}
-        </span>
-        <span>Cache {formatBytes(systemCacheBytes)}</span>
-      </div>
-    </Card>
   );
 }
 
@@ -320,7 +155,7 @@ function AppRow({ app, share, onChanged, confirm }: { app: AppInfo; share: numbe
           <div className="text-muted-foreground truncate text-[11px]">
             {[app.publisher, `${app.processCount} ${app.processCount === 1 ? "process" : "processes"}`, app.services.length > 0 && `${app.services.length} ${app.services.length === 1 ? "service" : "services"}`]
               .filter(Boolean)
-              .join(" · ")}
+              .join(" Â· ")}
           </div>
         </div>
         <div className="w-20 shrink-0 text-right">
@@ -389,7 +224,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("apps");
   const [query, setQuery] = useState("");
 
-  const [view, setView] = useState<"main" | "settings">("main");
+  const [view, setView] = useState<"home" | "apps" | "settings">("home");
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [autostart, setAutostart] = useState(true);
   const latestSettings = useRef<Settings>(defaultSettings);
@@ -432,7 +267,7 @@ export default function App() {
   const every = intervals(settings.refresh);
   const status = usePolled<StatusReport>("status", every.status);
   const apps = usePolled<AppInfo[]>("apps", every.apps);
-  const services = usePolled<ServiceInfo[]>("services", every.services, tab === "services");
+  const services = usePolled<ServiceInfo[]>("services", every.services, view === "apps" && tab === "services");
 
   const needle = query.trim().toLowerCase();
   const visibleApps = useMemo(
@@ -476,67 +311,68 @@ export default function App() {
         {!isHosted && <Badge variant="warn">Sample data</Badge>}
         {status.error && <Badge variant="destructive">Agent offline</Badge>}
         <div className="flex-1" />
-        <Button
-          aria-label={view === "settings" ? "Back" : "Settings"}
-          title={view === "settings" ? "Back" : "Settings"}
-          onClick={() => setView(view === "settings" ? "main" : "settings")}
-        >
-          {view === "settings" ? <ArrowLeft className="size-3.5" /> : <SettingsIcon className="size-3.5" />}
-        </Button>
-        <Button
-          aria-label="Refresh"
-          aria-busy={refreshing}
-          onClick={() => void refreshByHand()}
-        >
+        <Button aria-label="Refresh" aria-busy={refreshing} onClick={() => void refreshByHand()}>
           <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
         </Button>
       </header>
 
+      <nav className="px-3 pb-2" aria-label="Sections">
+        <Tabs
+          value={view}
+          onChange={setView}
+          items={[
+            { value: "home", label: "Home" },
+            { value: "apps", label: "Apps", count: apps.data?.length },
+            { value: "settings", label: "Settings" },
+          ]}
+        />
+      </nav>
+
+      {view === "home" && (
+        <div className="enter min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          {status.data ? (
+            <Home status={status.data} settings={settings} onChanged={refresh} onEditProfiles={() => setView("settings")} />
+          ) : status.error ? (
+            <Card className="text-muted-foreground px-3 py-6 text-center text-xs">Cannot reach the agent: {status.error}</Card>
+          ) : (
+            <StatusSkeleton sensors={settings.showSensors} memory={settings.showMemory} />
+          )}
+        </div>
+      )}
+
       {view === "settings" && (
         <SettingsView settings={settings} onChange={changeSettings} autostart={autostart} onAutostart={changeAutostart} status={status.data} />
       )}
-      {view === "main" && (
+
+      {view === "apps" && (
         <div className="enter flex min-h-0 flex-1 flex-col">
-      <div className="space-y-2 px-3">
-        {status.data ? (
-          <div className="enter space-y-2">
-            {settings.showSensors && <Sensors status={status.data} onChanged={refresh} pairPower={settings.pairWindowsPowerMode} />}
-            {settings.showMemory && <Memory status={status.data} onChanged={refresh} />}
+          <div className="flex items-center gap-2 px-3">
+            <div className="w-44 shrink-0">
+              <Tabs
+                value={tab}
+                onChange={setTab}
+                items={[
+                  { value: "apps", label: "Apps", count: apps.data?.length },
+                  { value: "services", label: "Services", count: services.data?.length },
+                ]}
+              />
+            </div>
+            <div className="relative flex-1">
+              <Search className="text-muted-foreground pointer-events-none absolute top-2 left-2 size-3.5" />
+              <Input className="pl-7" placeholder="Filter" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter list" />
+            </div>
           </div>
-        ) : status.error ? (
-          <Card className="text-muted-foreground enter px-3 py-6 text-center text-xs">Cannot reach the agent: {status.error}</Card>
-        ) : (
-          <StatusSkeleton sensors={settings.showSensors} memory={settings.showMemory} />
-        )}
-      </div>
 
-      <div className="mt-3 flex items-center gap-2 px-3">
-        <div className="w-44 shrink-0">
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            items={[
-              { value: "apps", label: "Apps", count: apps.data?.length },
-              { value: "services", label: "Services", count: services.data?.length },
-            ]}
-          />
-        </div>
-        <div className="relative flex-1">
-          <Search className="text-muted-foreground pointer-events-none absolute top-2 left-2 size-3.5" />
-          <Input className="pl-7" placeholder="Filter" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter list" />
-        </div>
-      </div>
-
-      <Card className="m-3 mt-2 min-h-0 flex-1 overflow-hidden">
-        <ul key={tab} className="enter h-full overflow-y-auto">
-          {tab === "apps" && visibleApps.map((app) => <AppRow key={app.key} app={app} share={app.privateBytes / largest} onChanged={refresh} confirm={settings.confirmStop} />)}
-          {tab === "services" && visibleServices.map((service) => <ServiceRow key={service.name} service={service} onChanged={refresh} confirm={settings.confirmStop} />)}
-          {((tab === "apps" && apps.data && visibleApps.length === 0) || (tab === "services" && services.data && visibleServices.length === 0)) && (
-            <li className="text-muted-foreground px-3 py-6 text-center text-xs">Nothing matches "{query}".</li>
-          )}
-          {((tab === "apps" && !apps.data) || (tab === "services" && !services.data)) && <ListSkeleton />}
-        </ul>
-      </Card>
+          <Card className="m-3 mt-2 min-h-0 flex-1 overflow-hidden">
+            <ul key={tab} className="enter h-full overflow-y-auto">
+              {tab === "apps" && visibleApps.map((app) => <AppRow key={app.key} app={app} share={app.privateBytes / largest} onChanged={refresh} confirm={settings.confirmStop} />)}
+              {tab === "services" && visibleServices.map((service) => <ServiceRow key={service.name} service={service} onChanged={refresh} confirm={settings.confirmStop} />)}
+              {((tab === "apps" && apps.data && visibleApps.length === 0) || (tab === "services" && services.data && visibleServices.length === 0)) && (
+                <li className="text-muted-foreground px-3 py-6 text-center text-xs">Nothing matches "{query}".</li>
+              )}
+              {((tab === "apps" && !apps.data) || (tab === "services" && !services.data)) && <ListSkeleton />}
+            </ul>
+          </Card>
         </div>
       )}
     </div>

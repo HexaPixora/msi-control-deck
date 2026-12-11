@@ -21,6 +21,7 @@ public sealed class PipeServer(
     SystemInspector inspector,
     ProcessStopper stopper,
     MemoryCleaner memoryCleaner,
+    AutoBoostStore autoBoost,
     ILogger<PipeServer> logger)
     : BackgroundService
 {
@@ -159,6 +160,7 @@ public sealed class PipeServer(
                     "integrated" => AgentResponse.Success(request.Id, firmware.SwitchGpu(ControlDeck.Core.Firmware.GpuMode.Integrated, new ControlDeck.Windows.Firmware.GpuSwitchVariable())),
                     _ => AgentResponse.Failure(request.Id, "argument must be hybrid or integrated"),
                 },
+                AgentProtocol.AutoBoostSet => AgentResponse.Success(request.Id, SetAutoBoost(request.Arg)),
                 AgentProtocol.Autostart => request.Arg is "on" or "off"
                     ? AgentResponse.Success(request.Id, SetAutostart(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
@@ -177,7 +179,20 @@ public sealed class PipeServer(
         inspector.SampleMemory(),
         System.Diagnostics.Process.GetProcesses().Length,
         Version,
-        SystemInspector.IsElevated());
+        SystemInspector.IsElevated(),
+        firmware.AutoBoost);
+
+    private object SetAutoBoost(string? json)
+    {
+        if (AutoBoostStore.Parse(json) is not { } settings)
+        {
+            return new ActionResult(false, "The settings could not be read.");
+        }
+
+        var problem = autoBoost.Save(settings);
+        logger.LogInformation("Automatic Cooler Boost settings {Settings}: {Outcome}", settings, problem ?? "saved");
+        return new ActionResult(problem is null, problem ?? "Saved.");
+    }
 
     private IReadOnlyList<AppInfo> BuildApps() => AppGrouper.Group(
         inspector.SampleProcesses(),

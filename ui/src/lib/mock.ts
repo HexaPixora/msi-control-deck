@@ -36,6 +36,7 @@ const status: StatusReport = {
   processCount: 328,
   agentVersion: "sample",
   elevated: true,
+  autoBoost: { settings: { enabled: false, onAtC: 88, offBelowC: 75 }, active: false, paused: false },
 };
 
 const app = (name: string, publisher: string, mb: number, procs: number, extra: Partial<AppInfo> = {}): AppInfo => ({
@@ -93,6 +94,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
         ? { stopped: false, needsForce: true, message: "Slack was asked to close but is still running. It may be waiting for you to save, or it keeps running in the background." }
         : { stopped: true, message: `${_arg} stopped.` },
     "force-stop-app": { stopped: true, message: `${_arg} stopped.` },
+    "auto-boost-set": command !== "auto-boost-set" ? null : (() => {
+      status.autoBoost!.settings = JSON.parse(_arg ?? "{}");
+      return { applied: true, message: "Saved." };
+    })(),
     "cooler-boost": command !== "cooler-boost" ? null : (() => {
       status.firmware.state!.coolerBoost = _arg === "on";
       return { applied: true, message: `Cooler Boost is ${_arg}.` };
@@ -121,6 +126,8 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
             ? { applied: true, shutdownNeeded: true, message: "Shut down to finish. The laptop turns itself back on in the new graphics mode." }
             : { applied: true, shutdownNeeded: false, message: "The pending graphics switch was withdrawn." }),
     "shut-down": true,
+    "update-check": { current: "0.7.1", latest: "0.8.0", available: true, notes: null, error: null },
+    "update-install": { started: true, message: "Installing 0.8.0. Control Deck will reopen when it is done." },
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
   };
