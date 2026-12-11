@@ -83,7 +83,7 @@ export function SettingsView({
   const firmware = status?.firmware.state;
 
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
+    <div className="enter min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
       <Section title="Behavior">
         <Row title="Start with Windows" hint="Show the tray icon when you sign in.">
           <Switch

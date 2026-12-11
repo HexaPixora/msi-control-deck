@@ -1,0 +1,19 @@
+﻿GPU switch round trip on the Cyborg 15 A13VE, 2026-12-11, done from Control Deck 0.6.0.
+All values read back from the machine; nothing here is assumed.
+
+                         before      Integrated (boot 20:19)   MSHybrid again (boot 20:29)
+BIOS MsiDCVarData[5]     0x70        0x7A                      0x70
+  current / requested    0 / 0       2 / 2                     0 / 0
+Firmware 0xD1            0x00        0x00                      0x00
+Firmware 0xBE            0x00        0x00                      0x00
+Get_AP status byte       0x00        0x00                      0x00
+Windows video adapters   -           Intel Iris Xe only        Intel Iris Xe + RTX 4050, both OK
+RTX 4050 PnP device      -           not present               present, no problem
+nvidia-smi               -           needs Administrator       RTX 4050, 6141 MiB
+MSI Center GPUswitchST   0           2                         0
+
+Findings
+- Mode numbers: 0 = MSHybrid, 2 = Integrated (1 = Discrete, reported unsupported by this BIOS, never written).
+- The firmware armed after 0xD1 = 0x01 and the laptop powered itself back on after 0xBE = 0x02.
+- A normal shutdown is enough; MSI Center's forced shutdown is not needed.
+- The firmware clears 0xD1 and 0xBE by itself during the switch.

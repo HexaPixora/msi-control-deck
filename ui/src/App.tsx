@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronRight, Cpu, Eraser, Fan, LoaderCircle, Lock, MonitorCog, RefreshCw, Search, Settings as SettingsIcon, ShieldAlert, Square } from "lucide-react";
 import { SettingsView } from "@/Settings";
+import { ListSkeleton, Splash, StatusSkeleton } from "@/Loading";
 import { applyTheme, defaultSettings, intervals, loadSettings, saveSettings, type Settings } from "@/lib/settings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card, Input, Progress, Tabs } from "@/components/ui";
@@ -456,8 +457,20 @@ export default function App() {
     void reloadServices();
   }, [reloadStatus, reloadApps, reloadServices]);
 
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshByHand = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    // The data is shown as soon as it arrives; only the icon keeps turning for one full spin.
+    await Promise.all([reloadStatus(), reloadApps(), reloadServices(), new Promise((done) => setTimeout(done, 500))]);
+    setRefreshing(false);
+  };
+
+  const started = status.data !== null || status.error !== null;
+
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
+      <Splash done={started} />
       <header className="flex items-center gap-2 px-3 pt-3 pb-2">
         <h1 className="text-sm font-semibold">Control Deck</h1>
         {!isHosted && <Badge variant="warn">Sample data</Badge>}
@@ -472,9 +485,10 @@ export default function App() {
         </Button>
         <Button
           aria-label="Refresh"
-          onClick={refresh}
+          aria-busy={refreshing}
+          onClick={() => void refreshByHand()}
         >
-          <RefreshCw className="size-3.5" />
+          <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
         </Button>
       </header>
 
@@ -482,17 +496,17 @@ export default function App() {
         <SettingsView settings={settings} onChange={changeSettings} autostart={autostart} onAutostart={changeAutostart} status={status.data} />
       )}
       {view === "main" && (
-        <>
+        <div className="enter flex min-h-0 flex-1 flex-col">
       <div className="space-y-2 px-3">
         {status.data ? (
-          <>
+          <div className="enter space-y-2">
             {settings.showSensors && <Sensors status={status.data} onChanged={refresh} pairPower={settings.pairWindowsPowerMode} />}
             {settings.showMemory && <Memory status={status.data} onChanged={refresh} />}
-          </>
+          </div>
+        ) : status.error ? (
+          <Card className="text-muted-foreground enter px-3 py-6 text-center text-xs">Cannot reach the agent: {status.error}</Card>
         ) : (
-          <Card className="text-muted-foreground px-3 py-6 text-center text-xs">
-            {status.error ? `Cannot reach the agent: ${status.error}` : "Connecting to the agent…"}
-          </Card>
+          <StatusSkeleton sensors={settings.showSensors} memory={settings.showMemory} />
         )}
       </div>
 
@@ -514,18 +528,16 @@ export default function App() {
       </div>
 
       <Card className="m-3 mt-2 min-h-0 flex-1 overflow-hidden">
-        <ul className="h-full overflow-y-auto">
+        <ul key={tab} className="enter h-full overflow-y-auto">
           {tab === "apps" && visibleApps.map((app) => <AppRow key={app.key} app={app} share={app.privateBytes / largest} onChanged={refresh} confirm={settings.confirmStop} />)}
           {tab === "services" && visibleServices.map((service) => <ServiceRow key={service.name} service={service} onChanged={refresh} confirm={settings.confirmStop} />)}
           {((tab === "apps" && apps.data && visibleApps.length === 0) || (tab === "services" && services.data && visibleServices.length === 0)) && (
             <li className="text-muted-foreground px-3 py-6 text-center text-xs">Nothing matches "{query}".</li>
           )}
-          {((tab === "apps" && !apps.data) || (tab === "services" && !services.data)) && (
-            <li className="text-muted-foreground px-3 py-6 text-center text-xs">Loading…</li>
-          )}
+          {((tab === "apps" && !apps.data) || (tab === "services" && !services.data)) && <ListSkeleton />}
         </ul>
       </Card>
-        </>
+        </div>
       )}
     </div>
   );
