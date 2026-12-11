@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 // The lag detective: records why games slow down (heat, power caps, memory,
 // background apps) and shows a short report, plus the idle cooling check. Reads
-// only; the agent does the recording, so it keeps going while the panel is closed.
+// only; the agent does the recording, so it keeps going while the window is closed.
 
 const severityVariant = { high: "destructive", medium: "warn", low: "secondary" } as const;
 const causeLabel: Record<string, string> = { cpu: "CPU heat or limit", gpu: "GPU cap", memory: "memory", none: "" };
@@ -20,7 +20,7 @@ function message(e: unknown) {
 /**
  * The lag detective's state, polled from the agent: every 3 s while recording,
  * otherwise every 15 s to notice a game starting it. Held by the app, so the
- * status strip, the Performance tab and Settings › Games share one copy. Each
+ * header, the Performance page and the Games page share one copy. Each
  * start and each report is shown once as a change message.
  */
 export function useLagDetective() {
@@ -144,8 +144,8 @@ export type CoolingCheck = ReturnType<typeof useCoolingCheck>;
 function ShareRow({ label, share, detail }: { label: string; share: number; detail?: string | null }) {
   const tone = share >= 0.3 ? "destructive" : share >= 0.1 ? "warn" : "default";
   return (
-    <div className="px-3 py-1.5">
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px]">
+    <div className="px-4 py-1.5">
+      <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground tabular-nums">
           {detail && <span className="mr-2">{detail}</span>}
@@ -170,10 +170,10 @@ function Report({ report, live }: { report: LagReport; live: boolean }) {
 
   return (
     <div>
-      <div className="flex items-center gap-2 border-b px-3 py-2">
+      <div className="flex items-center gap-2 border-b px-4 py-2">
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{live ? "So far" : report.game ? report.game : "Last session"}</div>
-          <div className="text-muted-foreground text-[11px]">
+          <div className="text-muted-foreground text-xs">
             {duration(report.totalSeconds)}
             {!live && ` · ${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`}
             {report.trimmed && " · last 2 hours only"}
@@ -191,12 +191,12 @@ function Report({ report, live }: { report: LagReport; live: boolean }) {
       {report.findings.length > 0 && (
         <ul className="border-t">
           {report.findings.map((finding, i) => (
-            <li key={`${finding.cause}-${i}`} className="border-b px-3 py-2 last:border-b-0">
+            <li key={`${finding.cause}-${i}`} className="border-b px-4 py-2 last:border-b-0">
               <div className="flex items-start gap-2">
                 <Circle className={cn("mt-1 size-2 shrink-0 fill-current", finding.severity === "high" ? "text-destructive" : finding.severity === "medium" ? "text-warn" : "text-muted-foreground")} />
                 <div className="min-w-0">
-                  <div className="text-[12px]">{finding.message}</div>
-                  <div className="text-muted-foreground mt-0.5 text-[11px]">{finding.tip}</div>
+                  <div className="text-[13px]">{finding.message}</div>
+                  <div className="text-muted-foreground mt-0.5 text-xs">{finding.tip}</div>
                 </div>
               </div>
             </li>
@@ -205,7 +205,7 @@ function Report({ report, live }: { report: LagReport; live: boolean }) {
       )}
 
       {(report.worstMinutes.length > 0 || report.topBackground.length > 0) && (
-        <div className="text-muted-foreground space-y-1 border-t px-3 py-2 text-[11px]">
+        <div className="text-muted-foreground space-y-1 border-t px-4 py-2 text-xs">
           {report.worstMinutes.length > 0 && (
             <div>
               <span className="text-foreground font-medium">Worst minutes: </span>
@@ -259,8 +259,8 @@ function LagBody({ lag, onGames }: { lag: LagDetective; onGames: () => void }) {
 
   return (
     <div className="divide-y">
-      <div className="flex items-center gap-3 px-3 py-2.5">
-        <div className="text-muted-foreground min-w-0 flex-1 text-[11px]">
+      <div className="flex items-center gap-3 px-4 py-2.5">
+        <div className="text-muted-foreground min-w-0 flex-1 text-xs">
           {hint}
           {recording && !report && " The first readings arrive in a few seconds."}
         </div>
@@ -279,7 +279,7 @@ function LagBody({ lag, onGames }: { lag: LagDetective; onGames: () => void }) {
       </div>
 
       {(status?.gpuError || error) && (
-        <div className="text-warn space-y-1 px-3 py-2 text-[11px]">
+        <div className="text-warn space-y-1 px-4 py-2 text-xs">
           {status?.gpuError && <div>Graphics card readings are missing: {status.gpuError}.</div>}
           {error && <div>Cannot reach the agent: {error}</div>}
         </div>
@@ -288,8 +288,8 @@ function LagBody({ lag, onGames }: { lag: LagDetective; onGames: () => void }) {
       {report && <Report report={report} live={recording} />}
 
       {status && (
-        <button onClick={onGames} className="focus-inset hover:bg-accent/40 flex w-full items-center gap-2 px-3 py-2 text-left transition-colors">
-          <span className="text-muted-foreground min-w-0 flex-1 text-[11px]">
+        <button onClick={onGames} className="focus-inset hover:bg-accent/40 flex w-full items-center gap-2 px-4 py-2 text-left transition-colors">
+          <span className="text-muted-foreground min-w-0 flex-1 text-xs">
             {games.length > 0 ? (
               <>
                 Records on its own while {gameNames(games)} runs
@@ -298,7 +298,7 @@ function LagBody({ lag, onGames }: { lag: LagDetective; onGames: () => void }) {
               "Add your games to record them on their own"
             )}
           </span>
-          <span className="text-brand inline-flex shrink-0 items-center text-[11.5px] font-medium">
+          <span className="text-brand inline-flex shrink-0 items-center text-xs font-medium">
             Games
             <ChevronRight className="size-3.5" aria-hidden />
           </span>
@@ -330,21 +330,21 @@ function CoolingBody({ cooling }: { cooling: CoolingCheck }) {
 
   return (
     <div className="divide-y">
-      <div className="flex items-center gap-3 px-3 py-2.5">
-        <div className="text-muted-foreground min-w-0 flex-1 text-[11px]">Shows whether the fans and thermal paste need service. Close games and heavy apps first; it takes a few seconds.</div>
+      <div className="flex items-center gap-3 px-4 py-2.5">
+        <div className="text-muted-foreground min-w-0 flex-1 text-xs">Shows whether the fans and thermal paste need service. Close games and heavy apps first; it takes a few seconds.</div>
         <Button variant="outline" className="h-7 px-2.5" disabled={checking} onClick={() => void cooling.check()}>
           {checking && <LoaderCircle className="size-3.5 animate-spin" />}
           {checking ? "Checking" : result ? "Check again" : "Check"}
         </Button>
       </div>
       {result && (
-        <div className="space-y-1 px-3 py-2.5">
+        <div className="space-y-1 px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={variant}>{verdictLabel[result.verdict]}</Badge>
-            <span className="text-muted-foreground text-[11px] tabular-nums">{coolingReadings(result)}</span>
+            <span className="text-muted-foreground text-xs tabular-nums">{coolingReadings(result)}</span>
           </div>
-          <div className="text-[12px]">{result.message}</div>
-          {result.tip && <div className="text-muted-foreground text-[11px]">{result.tip}</div>}
+          <div className="text-[13px]">{result.message}</div>
+          {result.tip && <div className="text-muted-foreground text-xs">{result.tip}</div>}
         </div>
       )}
     </div>
@@ -376,7 +376,7 @@ function coolingSummary(cooling: CoolingCheck): React.ReactNode {
 
 export type DiagnosticsGroup = "lag" | "cooling";
 
-/** The lag detective and the cooling check, folded at the end of the Performance tab. */
+/** The lag detective and the cooling check, folded at the end of the Performance page. */
 export function Diagnostics({
   lag,
   cooling,
@@ -398,7 +398,6 @@ export function Diagnostics({
 
   return (
     <>
-      <h2 className="text-muted-foreground mt-1 -mb-1 px-1 text-[11px] font-medium tracking-wide uppercase">Diagnostics</h2>
       <Collapsible id="lag-detective" icon={<Activity />} title="Lag detective" summary={lagSummary(lag, elapsed)} {...group("lag")}>
         <LagBody lag={lag} onGames={onGames} />
       </Collapsible>

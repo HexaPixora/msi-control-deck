@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-// A short message above the section bar after each change, so the user sees it took.
+// A short message in the corner after each change, so the user sees it took.
 // Problems stay longer than confirmations and can be dismissed by hand.
 
 export type Tone = "ok" | "warn";
@@ -34,11 +34,11 @@ export function NotifyProvider({ children }: { children: React.ReactNode }) {
   return (
     <NotifyContext.Provider value={notify}>
       {children}
-      <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-3 bottom-[62px] z-40">
+      <div role="status" aria-live="polite" className="pointer-events-none absolute right-6 bottom-5 z-40 w-[400px]">
         {message && (
           <div
             key={message.id}
-            className="toast-in bg-foreground text-background pointer-events-auto flex items-start gap-2 rounded-lg py-2 pr-1.5 pl-2.5 text-xs font-medium shadow-lg"
+            className="toast-in bg-foreground text-background pointer-events-auto flex items-start gap-2 rounded-lg py-2.5 pr-2 pl-3 text-[13px] font-medium shadow-lg"
           >
             {message.tone === "ok" ? (
               <CircleCheck className="mt-px size-4 shrink-0 text-green-500 dark:text-green-700" aria-hidden />

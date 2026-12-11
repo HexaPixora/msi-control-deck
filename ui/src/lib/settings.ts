@@ -61,13 +61,10 @@ export type ScreenColour = "default" | "warm";
 
 export interface Settings {
   theme: "dark" | "light" | "system";
-  /** Panel stays open when another window is clicked. */
-  keepOpen: boolean;
   /** Ask before stopping an app or service. */
   confirmStop: boolean;
   /** Switching mode also sets the matching Windows power mode. */
   pairWindowsPowerMode: boolean;
-  showSensors: boolean;
   showMemory: boolean;
   /** List Windows and security components (they can never be stopped). */
   showProtected: boolean;
@@ -92,10 +89,8 @@ export const defaultTempAlert: TempAlertSettings = { enabled: false, limitC: 95 
 
 export const defaultSettings: Settings = {
   theme: "dark",
-  keepOpen: false,
   confirmStop: false,
   pairWindowsPowerMode: true,
-  showSensors: true,
   showMemory: true,
   showProtected: true,
   refresh: "normal",

@@ -18,11 +18,6 @@ interface ScreenColourStatus {
 
 const names: Record<ScreenColour, string> = { default: "Default", warm: "Warm" };
 
-/** The closed group's one-line summary. */
-export function screenSummary(value: ScreenColour) {
-  return value === "warm" ? "Warm colours on the built-in screen" : "Default colours";
-}
-
 export function ScreenColourBlock({ value, onChange }: { value: ScreenColour; onChange: (value: ScreenColour) => void }) {
   const notify = useNotify();
   const [status, setStatus] = useState<ScreenColourStatus | null>(null);
@@ -53,11 +48,11 @@ export function ScreenColourBlock({ value, onChange }: { value: ScreenColour; on
 
   return (
     <>
-      <div className="space-y-2 border-b px-3 py-2.5">
+      <div className="space-y-2 border-b px-4 py-2.5">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="font-medium">Screen colour</div>
-            <div className="text-muted-foreground mt-0.5 text-[11px]">Warm cuts blue light on the built-in screen. Default puts its own colours back.</div>
+            <div className="text-muted-foreground mt-0.5 text-xs">Warm cuts blue light on the built-in screen. Default puts its own colours back.</div>
           </div>
           <div className="w-36 shrink-0">
             <Segmented
@@ -72,10 +67,10 @@ export function ScreenColourBlock({ value, onChange }: { value: ScreenColour; on
             />
           </div>
         </div>
-        {note && <div className="text-warn text-[11px]">{note}</div>}
+        {note && <div className="text-warn text-xs">{note}</div>}
       </div>
-      <div className="flex items-center gap-3 px-3 py-2.5">
-        <div className="text-muted-foreground min-w-0 flex-1 text-[11px]">
+      <div className="flex items-center gap-3 px-4 py-2.5">
+        <div className="text-muted-foreground min-w-0 flex-1 text-xs">
           For a schedule or a stronger tint, use Windows Night light. Turn Warm off while Night light is on.
         </div>
         <Button variant="outline" className="shrink-0" onClick={() => void request("open-night-light").catch(() => notify("Night light settings did not open", "warn"))}>

@@ -1,27 +1,23 @@
 import { useState } from "react";
-import { Gamepad2, Info, Keyboard, LayoutDashboard, MonitorCog, PlugZap, RefreshCw, SlidersHorizontal, SunMedium, UserRound } from "lucide-react";
-import { AboutBody, useAboutSummary } from "@/About";
-import { Collapsible, Segmented, Switch } from "@/components/ui";
-import { FnKeysSettingsBlock, fnKeysSummary } from "@/FnKeys";
-import { defaultTempAlert } from "@/lib/settings";
-import { GameModeSettingsBlock, GamePickers, gamesGroupSummary } from "@/GameMode";
-import { GamesList } from "@/Games";
-import type { LagDetective } from "@/LagReport";
-import { PowerSourceSettingsBlock, powerSourceSummary } from "@/PowerSource";
+import { Info, Keyboard, RefreshCw, SlidersHorizontal, SunMedium, UserRound } from "lucide-react";
+import { AboutBody } from "@/About";
+import { NavButton, Section, Segmented, Switch } from "@/components/ui";
+import { FnKeysSettingsBlock } from "@/FnKeys";
 import { ProfilesEditor } from "@/Profiles";
-import { ScreenColourBlock, screenSummary } from "@/Screen";
-import { UpdatesBody, updatesSummary, useUpdates } from "@/Updates";
+import { ScreenColourBlock } from "@/Screen";
+import { StorageSection } from "@/Storage";
+import { UpdatesBody, type Updates } from "@/Updates";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
 
-export type SettingsGroup = "profiles" | "games" | "power" | "fnkeys" | "screen" | "panel" | "home" | "behavior" | "updates" | "about";
+export type SettingsGroup = "general" | "profiles" | "fnkeys" | "screen" | "updates" | "about";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
+    <div className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
-        {hint && <div className="text-muted-foreground mt-0.5 text-[11px]">{hint}</div>}
+        {hint && <div className="text-muted-foreground mt-0.5 text-xs">{hint}</div>}
       </div>
       {children}
     </div>
@@ -30,15 +26,15 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 
 const alertLimits = [85, 90, 95, 100];
 
-/** The temperature alert: a change message here, or a Windows notification while the panel is closed. */
-function TempAlertRow({ value, onChange }: { value: Settings["tempAlert"]; onChange: (value: Settings["tempAlert"]) => void }) {
+/** The temperature alert: a change message here, or a Windows notification while another window is in use. Shown on the Performance page. */
+export function TempAlertRow({ value, onChange }: { value: Settings["tempAlert"]; onChange: (value: Settings["tempAlert"]) => void }) {
   return (
-    <div className="border-b px-3 py-2.5 last:border-b-0">
+    <div className="border-b px-4 py-2.5 last:border-b-0">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="font-medium">Warn when the CPU runs hot</div>
-          <div className="text-muted-foreground mt-0.5 text-[11px]">
-            After a minute above the limit. At most once every 10 minutes, as a Windows notification while the panel is closed.
+          <div className="text-muted-foreground mt-0.5 text-xs">
+            After a minute above the limit. At most once every 10 minutes, as a Windows notification while you use another window.
           </div>
         </div>
         <Switch label="Warn when the CPU runs hot" checked={value.enabled} onChange={(enabled) => onChange({ ...value, enabled })} />
@@ -57,138 +53,119 @@ function TempAlertRow({ value, onChange }: { value: Settings["tempAlert"]; onCha
   );
 }
 
-const themeName = { dark: "Dark", light: "Light", system: "System" } as const;
+const groups: { value: SettingsGroup; label: string; icon: React.ReactNode }[] = [
+  { value: "general", label: "General", icon: <SlidersHorizontal /> },
+  { value: "profiles", label: "Profiles", icon: <UserRound /> },
+  { value: "fnkeys", label: "Fn keys", icon: <Keyboard /> },
+  { value: "screen", label: "Screen", icon: <SunMedium /> },
+  { value: "updates", label: "Updates", icon: <RefreshCw /> },
+  { value: "about", label: "This laptop", icon: <Info /> },
+];
 
-/** Things set once and left alone, in groups that fold away. Everyday controls live on the other tabs. */
+function GeneralBody({
+  settings,
+  onChange,
+  autostart,
+  onAutostart,
+}: {
+  settings: Settings;
+  onChange: (patch: Partial<Settings>) => void;
+  autostart: boolean;
+  onAutostart: (on: boolean) => Promise<string | null>;
+}) {
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <>
+      <Row title="Start with Windows" hint="Show the tray icon when you sign in. Closing the window also leaves it there.">
+        <Switch label="Start with Windows" checked={autostart} onChange={async (on) => setNote(await onAutostart(on))} />
+      </Row>
+      {note && <div className="text-warn border-b px-4 py-2 text-xs">{note}</div>}
+      <Row title="Theme">
+        <div className="w-56">
+          <Segmented
+            label="Theme"
+            value={settings.theme}
+            onChange={(theme) => onChange({ theme })}
+            options={[
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Light" },
+              { value: "system", label: "System" },
+            ]}
+          />
+        </div>
+      </Row>
+      <Row title="Update speed" hint="Slow uses less power; numbers refresh less often.">
+        <div className="w-40">
+          <Segmented
+            label="Update speed"
+            value={settings.refresh}
+            onChange={(refresh) => onChange({ refresh })}
+            options={[
+              { value: "normal", label: "Normal" },
+              { value: "slow", label: "Slow" },
+            ]}
+          />
+        </div>
+      </Row>
+      <Row title="Set Windows power mode with each mode" hint="Extreme: Best performance. Balanced: Balanced. Super Battery: Best power efficiency.">
+        <Switch label="Set Windows power mode with each mode" checked={settings.pairWindowsPowerMode} onChange={(pairWindowsPowerMode) => onChange({ pairWindowsPowerMode })} />
+      </Row>
+      <Row title="Ask before stopping" hint="Confirm before an app or service is stopped.">
+        <Switch label="Ask before stopping" checked={settings.confirmStop} onChange={(confirmStop) => onChange({ confirmStop })} />
+      </Row>
+      <Row title="Show protected apps" hint="Windows and security components. They can never be stopped.">
+        <Switch label="Show protected apps" checked={settings.showProtected} onChange={(showProtected) => onChange({ showProtected })} />
+      </Row>
+      <Row title="Show memory on Home" hint="The memory bar and the Free RAM button.">
+        <Switch label="Show memory on Home" checked={settings.showMemory} onChange={(showMemory) => onChange({ showMemory })} />
+      </Row>
+    </>
+  );
+}
+
+/** Things set once and left alone: the groups on the left, the chosen one on the right. Everyday controls live on the other pages. */
 export function SettingsView({
   settings,
   onChange,
   autostart,
   onAutostart,
   status,
-  open,
-  onOpen,
-  lag,
+  group,
+  onGroup,
+  updates,
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   autostart: boolean;
   onAutostart: (on: boolean) => Promise<string | null>;
   status: StatusReport | null;
-  open: SettingsGroup[];
-  onOpen: (open: SettingsGroup[]) => void;
-  lag: LagDetective;
+  group: SettingsGroup;
+  onGroup: (group: SettingsGroup) => void;
+  updates: Updates;
 }) {
-  const [autostartNote, setAutostartNote] = useState<string | null>(null);
-  const updates = useUpdates();
-  const aboutSummary = useAboutSummary(status);
-  const own = settings.profiles.length;
-  const shown = [settings.showSensors && "Status strip", settings.showMemory && "Memory"].filter(Boolean);
-
-  const group = (id: SettingsGroup) => ({
-    open: open.includes(id),
-    onToggle: () => onOpen(open.includes(id) ? open.filter((g) => g !== id) : [...open, id]),
-  });
+  const current = groups.find((g) => g.value === group) ?? groups[0];
+  const body = {
+    general: () => <GeneralBody settings={settings} onChange={onChange} autostart={autostart} onAutostart={onAutostart} />,
+    profiles: () => <ProfilesEditor profiles={settings.profiles} onChange={(profiles) => onChange({ profiles })} />,
+    fnkeys: () => <FnKeysSettingsBlock value={settings.fnKeys} onChange={(fnKeys) => onChange({ fnKeys })} />,
+    screen: () => <ScreenColourBlock value={settings.screenColour} onChange={(screenColour) => onChange({ screenColour })} />,
+    updates: () => <UpdatesBody updates={updates} />,
+    about: () => <AboutBody status={status} />,
+  }[current.value];
 
   return (
-    <>
-      <Collapsible icon={<UserRound />} title="Profiles" summary={`3 built in${own ? `, ${own} of your own` : ""}`} {...group("profiles")}>
-        <ProfilesEditor profiles={settings.profiles} onChange={(profiles) => onChange({ profiles })} />
-      </Collapsible>
-
-      <Collapsible icon={<Gamepad2 />} title="Games" summary={gamesGroupSummary(lag, settings.gameMode)} {...group("games")}>
-        <GamesList lag={lag} more={<GamePickers lag={lag} />} />
-        <GameModeSettingsBlock value={settings.gameMode} profiles={settings.profiles} onChange={(gameMode) => onChange({ gameMode })} lag={lag} />
-      </Collapsible>
-
-      <Collapsible icon={<PlugZap />} title="Power source" summary={powerSourceSummary(settings.powerSource, settings.profiles)} {...group("power")}>
-        <PowerSourceSettingsBlock value={settings.powerSource} profiles={settings.profiles} onChange={(powerSource) => onChange({ powerSource })} />
-      </Collapsible>
-
-      <Collapsible icon={<Keyboard />} title="Fn keys" summary={fnKeysSummary(settings.fnKeys)} {...group("fnkeys")}>
-        {open.includes("fnkeys") && <FnKeysSettingsBlock value={settings.fnKeys} onChange={(fnKeys) => onChange({ fnKeys })} />}
-      </Collapsible>
-
-      <Collapsible icon={<SunMedium />} title="Screen" summary={screenSummary(settings.screenColour)} {...group("screen")}>
-        <ScreenColourBlock value={settings.screenColour} onChange={(screenColour) => onChange({ screenColour })} />
-      </Collapsible>
-
-      <Collapsible
-        icon={<MonitorCog />}
-        title="Panel"
-        summary={`${autostart ? "Starts with Windows" : "Starts by hand"} · ${themeName[settings.theme]} theme · ${settings.refresh === "slow" ? "slow" : "normal"} updates`}
-        {...group("panel")}
-      >
-        <Row title="Start with Windows" hint="Show the tray icon when you sign in.">
-          <Switch label="Start with Windows" checked={autostart} onChange={async (on) => setAutostartNote(await onAutostart(on))} />
-        </Row>
-        {autostartNote && <div className="text-warn border-b px-3 py-2 text-[11px]">{autostartNote}</div>}
-        <Row title="Keep panel open" hint="Do not hide the panel when you click another window.">
-          <Switch label="Keep panel open" checked={settings.keepOpen} onChange={(keepOpen) => onChange({ keepOpen })} />
-        </Row>
-        <Row title="Theme">
-          <div className="w-44">
-            <Segmented
-              label="Theme"
-              value={settings.theme}
-              onChange={(theme) => onChange({ theme })}
-              options={[
-                { value: "dark", label: "Dark" },
-                { value: "light", label: "Light" },
-                { value: "system", label: "System" },
-              ]}
-            />
-          </div>
-        </Row>
-        <Row title="Update speed" hint="Slow uses less power; numbers refresh less often.">
-          <div className="w-32">
-            <Segmented
-              label="Update speed"
-              value={settings.refresh}
-              onChange={(refresh) => onChange({ refresh })}
-              options={[
-                { value: "normal", label: "Normal" },
-                { value: "slow", label: "Slow" },
-              ]}
-            />
-          </div>
-        </Row>
-      </Collapsible>
-
-      <Collapsible
-        icon={<LayoutDashboard />}
-        title="Status and memory"
-        summary={shown.length ? `${shown.join(" and ")} shown` : "Both hidden"}
-        {...group("home")}
-      >
-        <Row title="Status strip" hint="CPU and GPU temperature, fan, speed and battery, at the top of every tab.">
-          <Switch label="Show status strip" checked={settings.showSensors} onChange={(showSensors) => onChange({ showSensors })} />
-        </Row>
-        <Row title="Memory" hint="Memory bar and Free RAM on Home.">
-          <Switch label="Show memory" checked={settings.showMemory} onChange={(showMemory) => onChange({ showMemory })} />
-        </Row>
-      </Collapsible>
-
-      <Collapsible icon={<SlidersHorizontal />} title="Behavior" summary="Windows power mode, stopping apps" {...group("behavior")}>
-        <Row title="Set Windows power mode with each mode" hint="Extreme: Best performance. Balanced: Balanced. Super Battery: Best power efficiency.">
-          <Switch label="Set Windows power mode with each mode" checked={settings.pairWindowsPowerMode} onChange={(pairWindowsPowerMode) => onChange({ pairWindowsPowerMode })} />
-        </Row>
-        <Row title="Ask before stopping" hint="Confirm before an app or service is stopped.">
-          <Switch label="Ask before stopping" checked={settings.confirmStop} onChange={(confirmStop) => onChange({ confirmStop })} />
-        </Row>
-        <Row title="Show protected apps" hint="Windows and security components. They can never be stopped.">
-          <Switch label="Show protected apps" checked={settings.showProtected} onChange={(showProtected) => onChange({ showProtected })} />
-        </Row>
-        <TempAlertRow value={settings.tempAlert ?? defaultTempAlert} onChange={(tempAlert) => onChange({ tempAlert })} />
-      </Collapsible>
-
-      <Collapsible icon={<RefreshCw />} title="Updates" summary={updatesSummary(updates)} {...group("updates")}>
-        <UpdatesBody updates={updates} />
-      </Collapsible>
-
-      <Collapsible icon={<Info />} title="About this laptop" summary={aboutSummary} {...group("about")}>
-        <AboutBody status={status} />
-      </Collapsible>
-    </>
+    <div className="grid grid-cols-[190px_minmax(0,760px)] items-start gap-5">
+      <nav aria-label="Settings" className="sticky top-0 flex flex-col gap-0.5">
+        {groups.map((g) => (
+          <NavButton key={g.value} item={{ ...g, note: g.value === "updates" && updates.status?.available ? "New" : undefined }} active={g.value === current.value} onClick={onGroup} />
+        ))}
+      </nav>
+      <div key={current.value} className="enter flex min-w-0 flex-col gap-3">
+        {current.value === "about" && <StorageSection />}
+        <Section icon={current.icon} title={current.value === "about" ? "Details" : current.label} flush>
+          <div className="border-t">{body()}</div>
+        </Section>
+      </div>
+    </div>
   );
 }

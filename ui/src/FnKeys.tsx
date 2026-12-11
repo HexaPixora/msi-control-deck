@@ -20,20 +20,14 @@ const keyNames: Record<string, string> = {
 
 function Row({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
+    <div className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
-        {hint && <div className="text-muted-foreground mt-0.5 text-[11px]">{hint}</div>}
+        {hint && <div className="text-muted-foreground mt-0.5 text-xs">{hint}</div>}
       </div>
       {children}
     </div>
   );
-}
-
-/** The group's closed summary. */
-export function fnKeysSummary(value: FnKeySettings) {
-  if (!value.enabled) return "Off";
-  return [value.popups ? "Popups" : "No popups", value.muteLights && "mute lights"].filter(Boolean).join(" · ");
 }
 
 /** The tray app's key listener, polled while the group is open. */
@@ -85,9 +79,9 @@ export function FnKeysSettingsBlock({ value, onChange }: { value: FnKeySettings;
 
   return (
     <>
-      {status && !status.listening && <div className="text-warn border-b px-3 py-2 text-[11px]">{status.error ?? "The keyboard events are not being received."}</div>}
+      {status && !status.listening && <div className="text-warn border-b px-4 py-2 text-xs">{status.error ?? "The keyboard events are not being received."}</div>}
       {msiRunning && value.enabled && !value.evenWithMsi && (
-        <div className="text-muted-foreground border-b px-3 py-2 text-[11px]">
+        <div className="text-muted-foreground border-b px-4 py-2 text-xs">
           MSI's own key handler is running, so it keeps {status.msiBroker && status.msiCenter ? "the microphone and mode keys and its popups" : status.msiBroker ? "the microphone key and its popups" : "the mode key"}.
           Control Deck takes over once MSI's services are stopped.
         </div>
@@ -130,7 +124,7 @@ export function FnKeysSettingsBlock({ value, onChange }: { value: FnKeySettings;
         <Switch label="Also while MSI runs" checked={value.evenWithMsi} disabled={!value.enabled} onChange={(evenWithMsi) => set({ evenWithMsi })} />
       </Row>
 
-      <div className="text-muted-foreground flex items-center gap-2 px-3 py-2 text-[11px]">
+      <div className="text-muted-foreground flex items-center gap-2 px-4 py-2 text-xs">
         <div className="min-w-0 flex-1">
           {registers === null
             ? "Reading the keyboard registers…"

@@ -12,9 +12,9 @@ export function formatMinutes(minutes: number): string {
 export function Figure({ label, value, detail, title, tone }: { label: string; value: string; detail?: string; title?: string; tone?: string }) {
   return (
     <div className="min-w-0" title={title}>
-      <div className="text-muted-foreground truncate text-[10px]">{label}</div>
+      <div className="text-muted-foreground truncate text-[11px]">{label}</div>
       <div className={cn("truncate text-[13px] font-semibold tabular-nums", tone)}>{value}</div>
-      {detail && <div className="text-muted-foreground truncate text-[10px] tabular-nums">{detail}</div>}
+      {detail && <div className="text-muted-foreground truncate text-[11px] tabular-nums">{detail}</div>}
     </div>
   );
 }
@@ -22,7 +22,7 @@ export function Figure({ label, value, detail, title, tone }: { label: string; v
 /** Wear, cycles, power and time left, as Windows reports them. Read-only. */
 export function BatteryHealth({ battery, chargeLimitPercent }: { battery: BatteryReport; chargeLimitPercent?: number | null }) {
   if (!battery.present) {
-    return <div className="text-muted-foreground mt-1.5 px-1 text-[11px]">{battery.error ?? "Windows reports no battery."}</div>;
+    return <div className="text-muted-foreground mt-1.5 px-1 text-xs">{battery.error ?? "Windows reports no battery."}</div>;
   }
 
   const { wearPercent: wear, fullChargeCapacityWh: full, designCapacityWh: design, rateWatts: rate } = battery;

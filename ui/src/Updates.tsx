@@ -36,7 +36,7 @@ function ago(at: number) {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-/** Update state for the Settings tab. Checks by itself at most once a week. */
+/** Update state for the sidebar and Settings. Checks by itself at most once a week. */
 export function useUpdates() {
   const saved = readSaved();
   const [status, setStatus] = useState<UpdateStatus | null>(saved?.status ?? null);
@@ -96,20 +96,14 @@ export function useUpdates() {
 
 export type Updates = ReturnType<typeof useUpdates>;
 
-export function updatesSummary({ status, busy }: Updates) {
-  if (busy === "checking") return "Checking…";
-  if (status?.available) return `Version ${status.latest} is available`;
-  return status?.current ? `Version ${status.current}` : "Not checked yet";
-}
-
 export function UpdatesBody({ updates }: { updates: Updates }) {
   const { status, busy, note, line, check, install } = updates;
   return (
     <>
-      <div className="flex items-center gap-3 px-3 py-2.5">
+      <div className="flex items-center gap-3 px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="font-medium">Control Deck {status?.current ?? ""}</div>
-          <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-[11px]" aria-live="polite">
+          <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs" aria-live="polite">
             {busy && <LoaderCircle className="size-3 animate-spin" />}
             {line}
           </div>
@@ -125,11 +119,11 @@ export function UpdatesBody({ updates }: { updates: Updates }) {
         )}
       </div>
       {status?.available && !note && (
-        <div className="text-muted-foreground border-t px-3 py-2 text-[11px]">
-          Windows will ask for approval once. The panel closes during the update and reopens by itself.
+        <div className="text-muted-foreground border-t px-4 py-2 text-xs">
+          Windows will ask for approval once. The window closes during the update and reopens by itself.
         </div>
       )}
-      {note && <div className="border-t px-3 py-2 text-[11px]">{note}</div>}
+      {note && <div className="border-t px-4 py-2 text-xs">{note}</div>}
     </>
   );
 }

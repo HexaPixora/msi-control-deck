@@ -4,7 +4,7 @@ using Forms = System.Windows.Forms;
 
 namespace ControlDeck.App;
 
-/// <summary>Tray application: an icon in the notification area and a panel above the taskbar.</summary>
+/// <summary>Tray application: an icon in the notification area and the main window it opens.</summary>
 public partial class App : Application
 {
     private Mutex? _singleInstance;
@@ -28,7 +28,7 @@ public partial class App : Application
         if (!isFirst)
         {
             // Already running (for example started with Windows): opening the
-            // Start Menu shortcut again just brings up the existing panel.
+            // Start Menu shortcut again just brings up the existing window.
             if (!e.Args.Contains("--background"))
             {
                 _showRequest.Set();
@@ -46,7 +46,6 @@ public partial class App : Application
         _screenColour.ApplySaved();
         _panel = new PanelWindow
         {
-            Pinned = e.Args.Contains("--pin"),
             GameMode = _gameMode,
             FnKeys = _fnKeys,
             PowerSource = _powerSource,
@@ -55,10 +54,10 @@ public partial class App : Application
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
-        // If the panel ever stays blank, this starts its page again without quitting.
-        menu.Items.Add("Reload panel", null, (_, _) => _panel.ReloadPanel());
+        // If the window ever stays blank, this starts its page again without quitting.
+        menu.Items.Add("Reload window", null, (_, _) => _panel.ReloadPanel());
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Shutdown());
+        menu.Items.Add("Exit", null, (_, _) => Quit());
 
         _tray = new Forms.NotifyIcon
         {
@@ -79,19 +78,21 @@ public partial class App : Application
         _tempAlert = new TemperatureAlertService();
         _tempAlert.Fired += message => Dispatcher.BeginInvoke(() =>
         {
-            // Open panel: a change message there. Hidden: a Windows notification.
-            if (_panel.IsVisible && _panel.PostEvent("temp-alert", message))
+            // Window in use: a change message there. Hidden or behind others, such as a game: a Windows notification.
+            if (_panel.IsActive && _panel.PostEvent("temp-alert", message))
             {
                 return;
             }
 
             _tray?.ShowBalloonTip(10_000, "CPU running hot", message, Forms.ToolTipIcon.Warning);
         });
+        _panel.HiddenToTray += () => _tray?.ShowBalloonTip(
+            6_000, "Control Deck is still running", "It stays in the notification area. Right-click the icon there to quit.", Forms.ToolTipIcon.Info);
         _tray.MouseClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left)
             {
-                _panel.TogglePanel();
+                _panel.ShowPanel();
             }
         };
 
@@ -110,6 +111,18 @@ public partial class App : Application
         {
             _panel.ShowPanel();
         }
+    }
+
+    private void Quit()
+    {
+        _panel?.PrepareToQuit();
+        Shutdown();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _panel?.PrepareToQuit();
+        base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)

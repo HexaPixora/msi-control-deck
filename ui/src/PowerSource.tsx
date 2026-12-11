@@ -11,7 +11,7 @@ import type { GameModeStatus, StatusReport } from "@/lib/types";
 // anything, so a change made by hand stays until the next one. While Game Mode
 // runs, the new source's profile is what the end of the game puts back.
 
-/** What the tray app reports. `seq` goes up with each change it makes, so the panel shows `message` once. */
+/** What the tray app reports. `seq` goes up with each change it makes, so the window shows `message` once. */
 export interface PowerSourceStatus {
   source: "pluggedIn" | "battery" | null;
   seq: number;
@@ -19,7 +19,7 @@ export interface PowerSourceStatus {
   warn: boolean;
 }
 
-/** Shows each switch the tray app makes as a change message; one made before the panel opened is not shown. */
+/** Shows each switch the tray app makes as a change message; one made before the window opened is not shown. */
 export function usePowerSourceStatus() {
   const [status, setStatus] = useState<PowerSourceStatus | null>(null);
   const seen = useRef<number | null>(null);
@@ -56,14 +56,8 @@ function profileFor(value: PowerSourceSettings, which: "pluggedIn" | "battery", 
   return [...builtInProfiles, ...profiles].find((p) => p.id === value[which]) ?? fallback[which];
 }
 
-/** The group's closed summary. */
-export function powerSourceSummary(value: PowerSourceSettings, profiles: Profile[]) {
-  if (value.mode !== "switch") return "Keep the same on both";
-  return `Plugged in: ${profileFor(value, "pluggedIn", profiles).name} · Battery: ${profileFor(value, "battery", profiles).name}`;
-}
-
 /**
- * The Home overview's value: the source, and with switching on, the profile in
+ * The value on Home: the source, and with switching on, the profile in
  * place for it ("On battery · Quiet"), "Game Mode", or "changed by hand".
  */
 export function powerSourceValue(status: StatusReport, settings: Settings, gameMode: GameModeStatus | null | undefined) {
@@ -78,10 +72,10 @@ export function powerSourceValue(status: StatusReport, settings: Settings, gameM
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
+    <div className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
-        {hint && <div className="text-muted-foreground mt-0.5 text-[11px]">{hint}</div>}
+        {hint && <div className="text-muted-foreground mt-0.5 text-xs">{hint}</div>}
       </div>
       {children}
     </div>
@@ -105,7 +99,7 @@ function ProfileSelect({ label, value, profiles, onChange }: { label: string; va
   );
 }
 
-/** Settings › Power source. */
+/** Power source, on the Battery page. */
 export function PowerSourceSettingsBlock({
   value,
   profiles,
@@ -126,7 +120,7 @@ export function PowerSourceSettingsBlock({
         title="When I plug in or unplug"
         hint={switching ? "Applies at the next plug or unplug. A change you make by hand stays until then." : "Nothing changes when the charger goes in or out."}
       >
-        <div className="w-44">
+        <div className="w-52 shrink-0">
           <Segmented
             label="When I plug in or unplug"
             value={value.mode}
@@ -146,7 +140,7 @@ export function PowerSourceSettingsBlock({
           <Row title="On battery" hint={describe(battery)}>
             <ProfileSelect label="Profile on battery" value={battery} profiles={profiles} onChange={(battery) => set({ battery })} />
           </Row>
-          <div className="text-muted-foreground px-3 py-2 text-[11px]">While Game Mode runs it stays in charge; the profile for the new source applies when the game ends.</div>
+          <div className="text-muted-foreground px-4 py-2 text-xs">While Game Mode runs it stays in charge; the profile for the new source applies when the game ends.</div>
         </div>
       )}
     </>

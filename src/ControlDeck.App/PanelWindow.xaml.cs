@@ -2,7 +2,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
-using System.Windows.Interop;
 using ControlDeck.Core.Ipc;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -10,21 +9,21 @@ using Microsoft.Web.WebView2.Wpf;
 namespace ControlDeck.App;
 
 /// <summary>
-/// The panel above the taskbar. It hosts the React UI in WebView2 and relays
-/// its requests to the agent. Only commands on the agent's fixed list, plus
-/// the local "icon" lookup, are accepted from the page.
+/// The app's window. It hosts the React UI in WebView2 and relays
+/// its requests to the agent. Closing it leaves the tray icon running. Only
+/// commands on the agent's fixed list, plus the app's own below, are accepted
+/// from the page.
 /// </summary>
 public partial class PanelWindow : Window
 {
     private const string VirtualHost = "app.controldeck";
-    private const double EdgeMargin = 12;
 
-    // Chromium stops drawing a window it believes is covered by others. A panel
+    // Chromium stops drawing a window it believes is covered by others. A window
     // that is hidden and shown again can be left marked as covered and stay
-    // black, so that check is off: this window is only shown to be looked at.
+    // black, so that check is off. Minimising hides the page instead.
     private const string BrowserArguments = "--disable-features=CalculateNativeWinOcclusion";
 
-    // The window's own background. A panel that is nothing but this colour has drawn nothing.
+    // The window's own background. A page that is nothing but this colour has drawn nothing.
     private static readonly System.Drawing.Color Blank = System.Drawing.Color.FromArgb(9, 9, 11);
 
     private readonly AgentClient _agent = new();
@@ -35,32 +34,35 @@ public partial class PanelWindow : Window
     private DateTime _navigationStartedAt = DateTime.MinValue;
     private DateTime _navigatedAt = DateTime.MinValue;
     private int _showCount;
-    private bool _keepOpen = SettingsStore.KeepOpen;
-    private DateTime _hiddenAt = DateTime.MinValue;
-    private bool _dialogOpen;
+    private readonly WindowPlace _place = WindowPlace.Load();
+    private bool _minimized;
+    private bool _quitting;
 
     public PanelWindow()
     {
         InitializeComponent();
         _web = CreateWebView();
         Frame.Child = _web;
-        Deactivated += (_, _) =>
-        {
-            if (!Pinned && !_keepOpen && !_dialogOpen)
-            {
-                HidePanel();
-            }
-        };
+        _place.ApplyTo(this);
+        SourceInitialized += (_, _) => TitleBar.Paint(this, SettingsStore.Theme);
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnWindowsPreferenceChanged;
+        StateChanged += (_, _) => OnStateChanged();
         Closing += (_, e) =>
         {
+            if (_quitting)
+            {
+                return;
+            }
+
             // Closing the window only hides it; Exit in the tray menu quits.
             e.Cancel = true;
             HidePanel();
         };
+        Closed += (_, _) => Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
     }
 
-    /// <summary>When set, the panel stays open after losing focus (development aid, "--pin").</summary>
-    public bool Pinned { get; init; }
+    /// <summary>The first time the window is closed to the tray, so the user can be told the app is still there.</summary>
+    public event Action? HiddenToTray;
 
     /// <summary>Watches for listed games; the panel only reads its state.</summary>
     internal GameModeService? GameMode { get; init; }
@@ -71,26 +73,15 @@ public partial class PanelWindow : Window
     /// <summary>The built-in screen's colour choice.</summary>
     internal ScreenColourService? ScreenColour { get; init; }
 
-    public void TogglePanel()
-    {
-        // A tray click while the panel is open first deactivates (and hides) it;
-        // without this check the same click would immediately reopen it.
-        if (IsVisible || DateTime.UtcNow - _hiddenAt < TimeSpan.FromMilliseconds(250))
-        {
-            HidePanel();
-            return;
-        }
-
-        ShowPanel();
-    }
-
+    /// <summary>Opens the window, or brings it back from the taskbar or from behind other windows.</summary>
     public async void ShowPanel()
     {
-        var area = SystemParameters.WorkArea;
-        Left = area.Right - Width - EdgeMargin;
-        Top = area.Bottom - Height - EdgeMargin;
-
         Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            SystemCommands.RestoreWindow(this);
+        }
+
         Activate();
 
         var show = ++_showCount;
@@ -120,14 +111,59 @@ public partial class PanelWindow : Window
 
     private void HidePanel()
     {
-        if (IsVisible)
+        if (!IsVisible)
         {
-            _hiddenAt = DateTime.UtcNow;
-            Hide();
+            return;
+        }
+
+        _place.TakeFrom(this);
+        var first = !_place.TrayExplained;
+        _place.TrayExplained = true;
+        _place.Save();
+        Hide();
+        if (first)
+        {
+            HiddenToTray?.Invoke();
         }
     }
 
-    private static WebView2 CreateWebView() => new() { DefaultBackgroundColor = Blank };
+    /// <summary>Lets the window really close, and remembers its size and place if it is open.</summary>
+    public void PrepareToQuit()
+    {
+        _quitting = true;
+        if (IsVisible)
+        {
+            _place.TakeFrom(this);
+            _place.Save();
+        }
+    }
+
+    /// <summary>A minimised page is hidden, so it stops asking for readings, and is checked when it comes back.</summary>
+    private void OnStateChanged()
+    {
+        var minimized = WindowState == WindowState.Minimized;
+        if (minimized == _minimized)
+        {
+            return;
+        }
+
+        _minimized = minimized;
+        _web.Visibility = minimized ? Visibility.Hidden : Visibility.Visible;
+        if (!minimized && IsVisible)
+        {
+            _ = CheckPageAsync(++_showCount);
+        }
+    }
+
+    private void OnWindowsPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == Microsoft.Win32.UserPreferenceCategory.General)
+        {
+            Dispatcher.BeginInvoke(() => TitleBar.Paint(this, SettingsStore.Theme));
+        }
+    }
+
+    private WebView2 CreateWebView() => new() { DefaultBackgroundColor = Blank, Visibility = _minimized ? Visibility.Hidden : Visibility.Visible };
 
     /// <summary>The running web view, or null when it has not started or its browser has stopped (then the property throws).</summary>
     private static CoreWebView2? CoreOf(WebView2 web)
@@ -174,7 +210,7 @@ public partial class PanelWindow : Window
                 if (web == _web)
                 {
                     _starting = null;
-                    MessageBox.Show(this, $"The panel could not start its web view.\n\n{ex.Message}", "Control Deck");
+                    MessageBox.Show(this, $"The window could not start its web view.\n\n{ex.Message}", "Control Deck");
                 }
 
                 return;
@@ -295,7 +331,7 @@ public partial class PanelWindow : Window
             await Task.Delay(settle > TimeSpan.FromMilliseconds(600) ? settle : TimeSpan.FromMilliseconds(600));
         }
 
-        if (web != _web || show != _showCount || !IsVisible)
+        if (web != _web || show != _showCount || !IsVisible || _minimized)
         {
             return;
         }
@@ -322,7 +358,7 @@ public partial class PanelWindow : Window
         {
             await RebuildWebAsync(answer is null ? "the page did not answer" : "the page was empty");
         }
-        else if (IsVisible && show == _showCount && LooksBlank())
+        else if (IsVisible && !_minimized && show == _showCount && LooksBlank())
         {
             await RebuildWebAsync("the page answered but nothing was drawn");
         }
@@ -359,19 +395,17 @@ public partial class PanelWindow : Window
         old.Dispose();
     }
 
-    /// <summary>True when the panel on screen shows nothing but its own background colour.</summary>
+    /// <summary>True when the page on screen shows nothing but its own background colour.</summary>
     private bool LooksBlank()
     {
         try
         {
-            var handle = new WindowInteropHelper(this).Handle;
-            if (handle == IntPtr.Zero || !GetWindowRect(handle, out var r))
-            {
-                return false;
-            }
-
-            var width = r.Right - r.Left;
-            var height = r.Bottom - r.Top;
+            // The page's own area: the title bar above it is drawn by Windows either way.
+            var topLeft = Frame.PointToScreen(new Point(0, 0));
+            var bottomRight = Frame.PointToScreen(new Point(Frame.ActualWidth, Frame.ActualHeight));
+            var (left, top) = ((int)topLeft.X, (int)topLeft.Y);
+            var width = (int)bottomRight.X - left;
+            var height = (int)bottomRight.Y - top;
             if (width < 64 || height < 64)
             {
                 return false;
@@ -380,7 +414,7 @@ public partial class PanelWindow : Window
             using var bitmap = new System.Drawing.Bitmap(width, height);
             using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
             {
-                graphics.CopyFromScreen(r.Left, r.Top, 0, 0, bitmap.Size);
+                graphics.CopyFromScreen(left, top, 0, 0, bitmap.Size);
             }
 
             // Even the start-up screen has its logo, and every view has text.
@@ -399,24 +433,11 @@ public partial class PanelWindow : Window
 
             return true;
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or ExternalException or ArgumentException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or ExternalException or ArgumentException or InvalidOperationException)
         {
             return false; // the screen cannot be read, for example while it is locked
         }
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Rect
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-    }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowRect(IntPtr window, out Rect rect);
 
     private async void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
@@ -480,7 +501,7 @@ public partial class PanelWindow : Window
             if (command == "set-settings")
             {
                 var saved = SettingsStore.Save(arg);
-                _keepOpen = SettingsStore.KeepOpen;
+                TitleBar.Paint(this, SettingsStore.Theme);
                 FnKeys?.SettingsChanged();
                 Reply(core, new { id, ok = saved, data = saved, error = saved ? null : "settings could not be saved" });
                 return;
@@ -601,19 +622,9 @@ public partial class PanelWindow : Window
             DereferenceLinks = true,
         };
 
-        // The panel hides when it loses focus; the file dialog must not close it.
-        _dialogOpen = true;
-        try
+        if (dialog.ShowDialog(this) != true || !ControlDeck.Core.GameMode.GameModeSettings.IsExecutablePath(dialog.FileName))
         {
-            if (dialog.ShowDialog(this) != true || !ControlDeck.Core.GameMode.GameModeSettings.IsExecutablePath(dialog.FileName))
-            {
-                return null;
-            }
-        }
-        finally
-        {
-            _dialogOpen = false;
-            Activate();
+            return null;
         }
 
         var path = dialog.FileName;

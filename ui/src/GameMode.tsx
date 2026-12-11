@@ -1,7 +1,6 @@
 import { FolderOpen, Gamepad2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Switch } from "@/components/ui";
-import { gamesSummary } from "@/Games";
 import type { LagDetective } from "@/LagReport";
 import { request } from "@/lib/bridge";
 import { normalizeGame } from "@/lib/lag";
@@ -14,14 +13,14 @@ import { cn } from "@/lib/utils";
 // Game Mode: when a game from the list starts, the tray app applies the gaming
 // profile, switches Cooler Boost on and runs the chosen prep steps; when the
 // game ends it puts the earlier profile and Cooler Boost setting back. The games
-// are the shared list in Settings › Games (GamesList); this block sits under it.
+// are the shared list on the Games page (GamesList); this block sits beside it.
 
 const maxGames = 40;
 const maxCloseApps = 16;
 
 /**
  * Polls Game Mode's state from the tray app. Each start and end is shown once
- * as a change message; one that happened before the panel was opened is not.
+ * as a change message; one that happened before the window was opened is not.
  */
 export function useGameModeStatus() {
   const [status, setStatus] = useState<GameModeStatus | null>(null);
@@ -53,14 +52,14 @@ export function useGameModeStatus() {
   return status;
 }
 
-/** Game Mode's badge in the row under the status strip, beside the recording badge. Opens Settings › Games. */
+/** Game Mode's badge in the page header, beside the recording badge. Opens the Games page. */
 export function GameModeBadge({ status, onOpen }: { status: GameModeStatus | null | undefined; onOpen: () => void }) {
   if (!status?.active) return null;
   return (
     <button
       onClick={onOpen}
       title={[`Game Mode is on for ${status.game}. Open its settings.`, ...status.notes].join("\n")}
-      className="border-ok/30 bg-ok/10 text-ok hover:bg-ok/15 inline-flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors"
+      className="border-ok/30 bg-ok/10 text-ok hover:bg-ok/15 inline-flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors"
     >
       <Gamepad2 className="size-3 shrink-0" aria-hidden />
       <span className="truncate">Game Mode on: {status.game}</span>
@@ -68,21 +67,12 @@ export function GameModeBadge({ status, onOpen }: { status: GameModeStatus | nul
   );
 }
 
-/** The Games group's closed summary: the shared list's, plus whether Game Mode is on. */
-export function gamesGroupSummary(lag: LagDetective, value: GameModeSettings) {
-  if (!value.enabled) return gamesSummary(lag);
-  const games = lag.status?.games;
-  if (!games) return "Game Mode on";
-  if (games.length === 0) return "No games yet · Game Mode on";
-  return `${games.length} ${games.length === 1 ? "game" : "games"} · Game Mode on`;
-}
-
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
+    <div className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
-        {hint && <div className="text-muted-foreground mt-0.5 text-[11px]">{hint}</div>}
+        {hint && <div className="text-muted-foreground mt-0.5 text-xs">{hint}</div>}
       </div>
       {children}
     </div>
@@ -116,22 +106,22 @@ function RunningPicker({
 
   return (
     <div className={cn("bg-muted/40 enter", className ?? "border-b")}>
-      <div className="flex items-center gap-2 pt-1.5 pr-1.5 pl-3 text-[11px]">
+      <div className="flex items-center gap-2 pt-1.5 pr-1.5 pl-4 text-xs">
         <span className="text-muted-foreground flex-1">Running apps</span>
         <button className="text-muted-foreground hover:text-foreground hover:bg-accent rounded-md px-1.5 py-0.5 font-medium" onClick={onClose}>
           Done
         </button>
       </div>
       <ul className="max-h-40 overflow-y-auto py-1">
-        {error && <li className="text-warn px-3 py-1 text-[11px]">{error}</li>}
-        {!apps && !error && <li className="text-muted-foreground px-3 py-1 text-[11px]">Loading…</li>}
-        {apps && choices.length === 0 && <li className="text-muted-foreground px-3 py-1 text-[11px]">Nothing else to add.</li>}
+        {error && <li className="text-warn px-4 py-1 text-xs">{error}</li>}
+        {!apps && !error && <li className="text-muted-foreground px-4 py-1 text-xs">Loading…</li>}
+        {apps && choices.length === 0 && <li className="text-muted-foreground px-4 py-1 text-xs">Nothing else to add.</li>}
         {choices.map((app) => (
           <li key={app.key}>
-            <button className="focus-inset hover:bg-accent/60 flex w-full items-center gap-2 px-3 py-1.5 text-left" onClick={() => onPick(app)}>
+            <button className="focus-inset hover:bg-accent/60 flex w-full items-center gap-2 px-4 py-1.5 text-left" onClick={() => onPick(app)}>
               <Plus className="text-muted-foreground size-3 shrink-0" />
               <span className="truncate">{app.name}</span>
-              <span className="text-muted-foreground ml-auto truncate pl-2 text-[11px]">{exeName(app.exePath!)}</span>
+              <span className="text-muted-foreground ml-auto truncate pl-2 text-xs">{exeName(app.exePath!)}</span>
             </button>
           </li>
         ))}
@@ -142,11 +132,11 @@ function RunningPicker({
 
 function ListItem({ title, detail, onRemove }: { title: string; detail?: string; onRemove: () => void }) {
   return (
-    <div className="flex items-center gap-3 border-b px-3 py-1.5">
+    <div className="flex items-center gap-3 border-b px-4 py-1.5">
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{title}</div>
         {detail && (
-          <div className="text-muted-foreground truncate text-[11px]" title={detail}>
+          <div className="text-muted-foreground truncate text-xs" title={detail}>
             {detail}
           </div>
         )}
@@ -158,9 +148,9 @@ function ListItem({ title, detail, onRemove }: { title: string; detail?: string;
   );
 }
 
-/** A small heading inside the Games group. */
-function SubHeading({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("text-muted-foreground border-b px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide uppercase", className)}>{children}</div>;
+/** A small heading inside the card. */
+function SubHeading({ children }: { children: React.ReactNode }) {
+  return <div className="text-muted-foreground border-b px-4 pt-3 pb-1 text-xs font-medium tracking-wide uppercase">{children}</div>;
 }
 
 /**
@@ -193,7 +183,7 @@ export function GamePickers({ lag }: { lag: LagDetective }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-muted-foreground mr-0.5 text-[11px]">Or add</span>
+        <span className="text-muted-foreground mr-0.5 text-xs">Or add</span>
         <Button variant="outline" className="h-7 px-2.5" aria-expanded={picking} disabled={!ready} title="Pick a game that is running now" onClick={() => setPicking(!picking)}>
           <Plus className="size-3.5" /> Running app
         </Button>
@@ -213,7 +203,7 @@ export function GamePickers({ lag }: { lag: LagDetective }) {
   );
 }
 
-/** Game Mode's controls in Settings › Games, under the shared game list. */
+/** Game Mode's controls on the Games page, beside the shared game list. */
 export function GameModeSettingsBlock({
   value,
   profiles,
@@ -233,10 +223,7 @@ export function GameModeSettingsBlock({
 
   return (
     <>
-      <SubHeading className="border-t">Game Mode</SubHeading>
-      <Row title="Turn on" hint="When a game on the list starts, get the laptop ready for it. When it ends, put everything back.">
-        <Switch label="Game Mode" checked={value.enabled} onChange={(enabled) => set({ enabled })} />
-      </Row>
+      <div className="text-muted-foreground border-y px-4 py-2.5 text-xs">When a game on the list starts, get the laptop ready for it. When it ends, put everything back.</div>
 
       <div className={cn(!value.enabled && "opacity-60")}>
         <Row title="Gaming profile" hint={describe(profile)}>
@@ -267,9 +254,9 @@ export function GameModeSettingsBlock({
         <Row title="Free RAM" hint="After the other steps, the same as Free RAM on Home.">
           <Switch label="Free RAM before playing" checked={value.freeMemory} onChange={(freeMemory) => set({ freeMemory })} />
         </Row>
-        <div className="border-b px-3 pt-2.5 pb-1.5">
+        <div className="border-b px-4 pt-2.5 pb-1.5">
           <div className="font-medium">Close these apps</div>
-          <div className="text-muted-foreground mt-0.5 text-[11px]">Asked to close the same way as the stop button. An app waiting to save is left open.</div>
+          <div className="text-muted-foreground mt-0.5 text-xs">Asked to close the same way as the stop button. An app waiting to save is left open.</div>
         </div>
         {value.closeApps.map((app) => (
           <ListItem key={app.key} title={app.name} detail={app.key} onRemove={() => set({ closeApps: value.closeApps.filter((a) => a !== app) })} />
@@ -281,7 +268,7 @@ export function GameModeSettingsBlock({
             onClose={() => setPicking(false)}
           />
         )}
-        <div className="px-3 py-2.5">
+        <div className="px-4 py-2.5">
           <Button variant="outline" className="h-7 px-2.5" aria-expanded={picking} disabled={value.closeApps.length >= maxCloseApps} onClick={() => setPicking(!picking)}>
             <Plus className="size-3.5" /> Running app
           </Button>
