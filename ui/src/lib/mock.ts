@@ -93,6 +93,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
         ? { stopped: false, needsForce: true, message: "Slack was asked to close but is still running. It may be waiting for you to save, or it keeps running in the background." }
         : { stopped: true, message: `${_arg} stopped.` },
     "force-stop-app": { stopped: true, message: `${_arg} stopped.` },
+    "cooler-boost": command !== "cooler-boost" ? null : (() => {
+      status.firmware.state!.coolerBoost = _arg === "on";
+      return { applied: true, message: `Cooler Boost is ${_arg}.` };
+    })(),
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
   };

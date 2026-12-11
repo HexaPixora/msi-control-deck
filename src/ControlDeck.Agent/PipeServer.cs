@@ -141,6 +141,9 @@ public sealed class PipeServer(
                 AgentProtocol.StopApp => AgentResponse.Success(request.Id, StopApp(request.Arg)),
                 AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
                 AgentProtocol.FreeMemory => AgentResponse.Success(request.Id, FreeMemory()),
+                AgentProtocol.CoolerBoost => request.Arg is "on" or "off"
+                    ? AgentResponse.Success(request.Id, firmware.SetCoolerBoost(request.Arg == "on"))
+                    : AgentResponse.Failure(request.Id, "argument must be on or off"),
                 _ => AgentResponse.Failure(request.Id, "unknown command"),
             };
         }
