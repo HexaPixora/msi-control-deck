@@ -1,0 +1,50 @@
+namespace ControlDeck.Core.Firmware;
+
+/// <summary>
+/// Register map for MSI board MS-15K1, controller firmware 15K1IMS1.113.
+/// Values marked "observed" were read on the target laptop on 2026-12-11 while
+/// MSI Center was switched by hand. Values marked "documented" come from the
+/// Linux msi-ec driver (CONF_G2_1) and have not been seen on this unit.
+/// </summary>
+public static class FirmwareMap
+{
+    public const string VerifiedControllerVersion = "15K1IMS1.113";
+    public const int PackageSize = 32;
+
+    public const byte ShiftModeAddress = 0xD2;
+    public const byte FanModeAddress = 0xD4;
+    public const byte CoolerBoostAddress = 0x98;
+    public const byte SuperBatteryAddress = 0xEB;
+    public const byte ChargeLimitAddress = 0xD7;
+
+    public const byte CoolerBoostBit = 0x80;
+
+    public const byte ShiftHighest = 0xC4;   // observed (MSI Center: Extreme and Balanced)
+    public const byte ShiftLowPower = 0xC2;  // observed (MSI Center: Silent)
+    public const byte ShiftMiddle = 0xC1;    // documented only
+
+    public const byte FanAuto = 0x0D;        // observed
+    public const byte FanSilent = 0x1D;      // documented only
+
+    public const byte SuperBatteryOff = 0x00; // observed
+    public const byte SuperBatteryOn = 0x0F;  // observed
+
+    /// <summary>Tachometer constant from the Linux kernel documentation for MSI_ACPI.</summary>
+    public const int TachometerDivisor = 480_000;
+}
+
+public enum PerformanceMode
+{
+    Unknown,
+    LowPower,
+    Middle,
+    Highest,
+}
+
+public enum FanMode
+{
+    Unknown,
+    Auto,
+    Silent,
+    Advanced,
+}

@@ -1,0 +1,63 @@
+namespace ControlDeck.Core.Firmware;
+
+public sealed record WriteDecision(bool Allowed, string Reason)
+{
+    public static WriteDecision Allow() => new(true, "allowed");
+
+    public static WriteDecision Deny(string reason) => new(false, reason);
+}
+
+/// <summary>
+/// Decides whether a single-byte firmware write may be sent. Nothing in the
+/// codebase writes yet; this is the gate every future write must pass.
+/// </summary>
+public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
+{
+    private static readonly IReadOnlyDictionary<byte, byte[]> Observed = new Dictionary<byte, byte[]>
+    {
+        [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftHighest, FirmwareMap.ShiftLowPower],
+        [FirmwareMap.FanModeAddress] = [FirmwareMap.FanAuto],
+        [FirmwareMap.SuperBatteryAddress] = [FirmwareMap.SuperBatteryOff, FirmwareMap.SuperBatteryOn],
+    };
+
+    private static readonly IReadOnlyDictionary<byte, byte[]> DocumentedOnly = new Dictionary<byte, byte[]>
+    {
+        [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftMiddle],
+        [FirmwareMap.FanModeAddress] = [FirmwareMap.FanSilent],
+    };
+
+    public WriteDecision Evaluate(FirmwareState current, byte address, byte value)
+    {
+        if (!current.IsVerifiedController)
+        {
+            return WriteDecision.Deny(
+                $"controller reports '{current.ControllerVersion}', verified version is '{FirmwareMap.VerifiedControllerVersion}'");
+        }
+
+        if (address == FirmwareMap.CoolerBoostAddress)
+        {
+            // Only bit 7 may differ from what the controller currently holds.
+            var changed = (byte)(current.CoolerBoostRaw ^ value);
+            return changed is 0 or FirmwareMap.CoolerBoostBit
+                ? WriteDecision.Allow()
+                : WriteDecision.Deny("cooler boost write would change bits other than bit 7");
+        }
+
+        if (Observed.TryGetValue(address, out var observed) && observed.Contains(value))
+        {
+            return WriteDecision.Allow();
+        }
+
+        if (DocumentedOnly.TryGetValue(address, out var documented) && documented.Contains(value))
+        {
+            return allowDocumentedOnlyValues
+                ? WriteDecision.Allow()
+                : WriteDecision.Deny("value is documented for this board but has not been observed on this unit");
+        }
+
+        return WriteDecision.Deny($"0x{address:X2} = 0x{value:X2} is not on the allowlist");
+    }
+
+    public static byte WithCoolerBoost(byte currentRaw, bool on) =>
+        on ? (byte)(currentRaw | FirmwareMap.CoolerBoostBit) : (byte)(currentRaw & ~FirmwareMap.CoolerBoostBit);
+}
