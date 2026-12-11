@@ -6,17 +6,38 @@ export type ModeArg = "highest" | "balanced" | "low-power";
 /** off: fans normal, rule off. auto: the temperature rule decides. max: Cooler Boost on all the time. */
 export type Cooling = "off" | "auto" | "max";
 
+/** Windows "Maximum processor state", mains and battery. 99 switches Turbo Boost off. */
+export type CpuLimit = "100" | "99" | "80" | "60";
+
+/** Battery charge ceiling in the firmware: MSI's three choices. */
+export type ChargeLimit = "100" | "80" | "60";
+
 export interface Profile {
   id: string;
   name: string;
   mode: ModeArg;
   cooling: Cooling;
+  /** Missing in profiles saved before the CPU cap existed: those leave it as it is. */
+  cpu?: CpuLimit;
 }
 
 export const builtInProfiles: Profile[] = [
-  { id: "performance", name: "Performance", mode: "highest", cooling: "auto" },
-  { id: "balanced", name: "Balanced", mode: "balanced", cooling: "auto" },
-  { id: "quiet", name: "Quiet", mode: "low-power", cooling: "off" },
+  { id: "performance", name: "Performance", mode: "highest", cooling: "auto", cpu: "100" },
+  { id: "balanced", name: "Balanced", mode: "balanced", cooling: "auto", cpu: "99" },
+  { id: "quiet", name: "Quiet", mode: "low-power", cooling: "off", cpu: "80" },
+];
+
+export const cpuOptions: { value: CpuLimit; label: string; hint: string }[] = [
+  { value: "100", label: "Turbo", hint: "No cap. The CPU may boost above its base clock. Fastest, hottest." },
+  { value: "99", label: "No turbo", hint: "Stays at or below the base clock. Much cooler and quieter, a little slower." },
+  { value: "80", label: "80%", hint: "Capped at 80% of the base clock." },
+  { value: "60", label: "60%", hint: "Capped at 60% of the base clock. Coolest, for light work." },
+];
+
+export const chargeOptions: { value: ChargeLimit; label: string; hint: string }[] = [
+  { value: "100", label: "100%", hint: "MSI: Best for Mobility. Charges to full." },
+  { value: "80", label: "80%", hint: "MSI: Balanced. Stops charging at 80%." },
+  { value: "60", label: "60%", hint: "MSI: Best for Battery. Stops at 60%, for a laptop that is nearly always plugged in." },
 ];
 
 export const modeOptions: { value: ModeArg; state: string; label: string; hint: string }[] = [
@@ -34,7 +55,32 @@ export const coolingOptions: { value: Cooling; label: string; hint: string }[] =
 export function describe(profile: Profile) {
   const mode = modeOptions.find((m) => m.value === profile.mode)?.label ?? profile.mode;
   const cooling = coolingOptions.find((c) => c.value === profile.cooling)?.label ?? profile.cooling;
-  return `${mode} · ${cooling} cooling`;
+  const cpu = cpuOptions.find((c) => c.value === profile.cpu)?.label;
+  return cpu ? `${mode} · ${cooling} cooling · ${cpu}` : `${mode} · ${cooling} cooling`;
+}
+
+/** The cap Windows holds now, when mains and battery agree on one of the offered values. */
+export function currentCpu(status: StatusReport): CpuLimit | null {
+  const ac = status.cpu?.maxStateAcPercent;
+  if (ac == null || ac !== status.cpu?.maxStateDcPercent) return null;
+  return cpuOptions.find((c) => c.value === String(ac))?.value ?? null;
+}
+
+export function currentCharge(status: StatusReport): ChargeLimit | null {
+  const percent = status.firmware.state?.chargeLimitPercent;
+  return chargeOptions.find((c) => c.value === String(percent))?.value ?? null;
+}
+
+export async function applyCpu(cpu: CpuLimit, status: StatusReport): Promise<string | null> {
+  if (currentCpu(status) === cpu) return null;
+  const result = await request<{ applied: boolean; message: string }>("cpu-limit", cpu);
+  return result.applied ? null : result.message;
+}
+
+export async function applyCharge(charge: ChargeLimit, status: StatusReport): Promise<string | null> {
+  if (currentCharge(status) === charge) return null;
+  const result = await request<FirmwareWriteResult>("charge-limit", charge);
+  return result.applied ? null : result.message;
 }
 
 export function currentMode(status: StatusReport): ModeArg | null {
@@ -49,7 +95,11 @@ export function currentCooling(status: StatusReport): Cooling | null {
 }
 
 export function isActive(profile: Profile, status: StatusReport) {
-  return currentMode(status) === profile.mode && currentCooling(status) === profile.cooling;
+  return (
+    currentMode(status) === profile.mode &&
+    currentCooling(status) === profile.cooling &&
+    (profile.cpu === undefined || currentCpu(status) === profile.cpu)
+  );
 }
 
 /** Sets the cooling choice. Returns a problem to show, or null. */
@@ -76,5 +126,9 @@ export async function applyMode(mode: ModeArg, status: StatusReport, pairPower: 
 }
 
 export async function applyProfile(profile: Profile, status: StatusReport, pairPower: boolean): Promise<string | null> {
-  return (await applyMode(profile.mode, status, pairPower)) ?? (await applyCooling(profile.cooling, status));
+  return (
+    (await applyMode(profile.mode, status, pairPower)) ??
+    (await applyCooling(profile.cooling, status)) ??
+    (profile.cpu ? await applyCpu(profile.cpu, status) : null)
+  );
 }

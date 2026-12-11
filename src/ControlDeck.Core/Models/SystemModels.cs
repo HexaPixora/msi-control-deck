@@ -79,4 +79,5 @@ public sealed record StatusReport(
     int ProcessCount,
     string AgentVersion,
     bool Elevated,
-    ControlDeck.Core.Firmware.AutoBoostStatus? AutoBoost = null);
+    ControlDeck.Core.Firmware.AutoBoostStatus? AutoBoost = null,
+    ControlDeck.Core.Power.CpuStatus? Cpu = null);

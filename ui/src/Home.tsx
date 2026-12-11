@@ -4,9 +4,27 @@ import { Badge, Button, Card, Progress, SectionTitle, Segmented } from "@/compon
 import { CoolingThresholds } from "@/Cooling";
 import { GraphicsSection } from "@/Graphics";
 import { request } from "@/lib/bridge";
-import { applyCooling, applyMode, applyProfile, builtInProfiles, coolingOptions, currentCooling, currentMode, describe, isActive, modeOptions, type Profile } from "@/lib/profiles";
+import {
+  applyCharge,
+  applyCooling,
+  applyCpu,
+  applyMode,
+  applyProfile,
+  builtInProfiles,
+  chargeOptions,
+  coolingOptions,
+  cpuOptions,
+  currentCharge,
+  currentCooling,
+  currentCpu,
+  currentMode,
+  describe,
+  isActive,
+  modeOptions,
+  type Profile,
+} from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
-import type { FreeMemoryResult, StatusReport } from "@/lib/types";
+import type { CpuStatus, FreeMemoryResult, StatusReport } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 function tempTone(celsius: number) {
@@ -79,6 +97,30 @@ function Memory({ status, onChanged }: { status: StatusReport; onChanged: () => 
         </div>
       </Card>
     </section>
+  );
+}
+
+/** Speed now, and whether something is holding the CPU back. Read-only. */
+function CpuMeter({ cpu }: { cpu: CpuStatus }) {
+  if (cpu.error) return <div className="text-muted-foreground mt-1.5 px-1 text-[11px]">{cpu.error}</div>;
+  const ghz = cpu.speedMhz != null ? (cpu.speedMhz / 1000).toFixed(1) : null;
+  const held = cpu.limitPercent != null && cpu.limitPercent < 100;
+  const mixed = cpu.maxStateAcPercent !== cpu.maxStateDcPercent;
+  return (
+    <div className="mt-1.5 flex justify-between gap-2 px-1 text-[11px] tabular-nums">
+      <span className="text-muted-foreground">{ghz ? `${ghz} GHz now` : "Speed unknown"}{cpu.baseMhz ? ` · base ${(cpu.baseMhz / 1000).toFixed(1)} GHz` : ""}</span>
+      {mixed ? (
+        <span className="text-muted-foreground">
+          Plugged in {cpu.maxStateAcPercent}%, battery {cpu.maxStateDcPercent}%
+        </span>
+      ) : held ? (
+        <span className="text-warn" title="Windows reports the CPU cannot run at full speed: heat, power or the cap is limiting it.">
+          Held back to {Math.round(cpu.limitPercent!)}%
+        </span>
+      ) : (
+        <span className="text-muted-foreground">Not held back</span>
+      )}
+    </div>
   );
 }
 
@@ -195,6 +237,32 @@ export function Home({ status, settings, onChanged, onEditProfiles }: { status: 
         )}
       </section>
 
+      {status.cpu && (
+        <section>
+          <SectionTitle>CPU</SectionTitle>
+          <Segmented label="CPU limit" value={currentCpu(status)} disabled={busy !== null} options={cpuOptions} onChange={(cpu) => void run("cpu", () => applyCpu(cpu, status))} />
+          <CpuMeter cpu={status.cpu} />
+        </section>
+      )}
+
+      <section>
+        <SectionTitle>Battery</SectionTitle>
+        <Segmented
+          label="Charge limit"
+          value={currentCharge(status)}
+          disabled={busy !== null}
+          options={chargeOptions}
+          onChange={(charge) => void run("charge", () => applyCharge(charge, status))}
+        />
+        <div className="text-muted-foreground mt-1.5 px-1 text-[11px]">
+          {state.chargeLimitPercent == null
+            ? "The charge limit is switched off in the firmware."
+            : state.chargeLimitPercent >= 100
+              ? "Charges to full. A lower limit helps the battery last longer if you work plugged in."
+              : `Stops charging at ${state.chargeLimitPercent}%.`}
+        </div>
+      </section>
+
       {note && (
         <div role="status" className="text-warn text-[11px]">
           {note}
@@ -202,6 +270,7 @@ export function Home({ status, settings, onChanged, onEditProfiles }: { status: 
       )}
 
       <GraphicsSection />
+
 
       {settings.showMemory && <Memory status={status} onChanged={onChanged} />}
     </div>

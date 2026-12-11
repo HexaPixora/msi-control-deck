@@ -27,8 +27,20 @@ export interface AutoBoostStatus {
   paused: boolean;
 }
 
+/** The Windows CPU cap and how fast the CPU runs now. */
+export interface CpuStatus {
+  maxStateAcPercent: number | null;
+  maxStateDcPercent: number | null;
+  speedMhz: number | null;
+  baseMhz: number | null;
+  /** Below 100: heat, power or the cap is holding the CPU back. */
+  limitPercent: number | null;
+  error: string | null;
+}
+
 export interface StatusReport {
   autoBoost?: AutoBoostStatus | null;
+  cpu?: CpuStatus | null;
   firmware: { available: boolean; error: string | null; state: FirmwareState | null; readAt: string | null };
   memory: {
     totalBytes: number;
