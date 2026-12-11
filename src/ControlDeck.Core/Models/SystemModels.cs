@@ -80,4 +80,5 @@ public sealed record StatusReport(
     string AgentVersion,
     bool Elevated,
     ControlDeck.Core.Firmware.AutoBoostStatus? AutoBoost = null,
-    ControlDeck.Core.Power.CpuStatus? Cpu = null);
+    ControlDeck.Core.Power.CpuStatus? Cpu = null,
+    ControlDeck.Core.Power.BatteryReport? Battery = null);

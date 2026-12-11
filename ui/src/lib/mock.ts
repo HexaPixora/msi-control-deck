@@ -38,6 +38,22 @@ const status: StatusReport = {
   elevated: true,
   autoBoost: { settings: { enabled: false, onAtC: 88, offBelowC: 75 }, active: false, paused: false },
   cpu: { maxStateAcPercent: 99, maxStateDcPercent: 99, speedMhz: 2294, baseMhz: 2400, limitPercent: 100, error: null },
+  battery: {
+    present: true,
+    chemistry: "LION",
+    designCapacityWh: 52.0,
+    fullChargeCapacityWh: 31.8,
+    remainingWh: 27.4,
+    wearPercent: 38.9,
+    cycleCount: null,
+    pluggedIn: false,
+    charging: false,
+    discharging: true,
+    rateWatts: -14.2,
+    minutesToFull: null,
+    minutesToEmpty: 116,
+    error: null,
+  },
 };
 
 const app = (name: string, publisher: string, mb: number, procs: number, extra: Partial<AppInfo> = {}): AppInfo => ({

@@ -1,6 +1,7 @@
 import { Cpu, Eraser, Fan, LoaderCircle, MonitorCog, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, Card, Progress, SectionTitle, Segmented } from "@/components/ui";
+import { BatteryHealth } from "@/Battery";
 import { CoolingThresholds } from "@/Cooling";
 import { GraphicsSection } from "@/Graphics";
 import { request } from "@/lib/bridge";
@@ -155,6 +156,12 @@ export function Home({ status, settings, onChanged, onEditProfiles }: { status: 
             </div>
           </div>
         </Card>
+        {status.battery && (
+          <section>
+            <SectionTitle>Battery</SectionTitle>
+            <BatteryHealth battery={status.battery} />
+          </section>
+        )}
         {settings.showMemory && <Memory status={status} onChanged={onChanged} />}
       </div>
     );
@@ -261,6 +268,7 @@ export function Home({ status, settings, onChanged, onEditProfiles }: { status: 
               ? "Charges to full. A lower limit helps the battery last longer if you work plugged in."
               : `Stops charging at ${state.chargeLimitPercent}%.`}
         </div>
+        {status.battery && <BatteryHealth battery={status.battery} chargeLimitPercent={state.chargeLimitPercent} />}
       </section>
 
       {note && (
