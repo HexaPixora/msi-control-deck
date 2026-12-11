@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Info, LayoutDashboard, MonitorCog, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
+import { Gamepad2, Info, LayoutDashboard, MonitorCog, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
 import { Collapsible, Segmented, Switch } from "@/components/ui";
+import { GamesList, gamesSummary } from "@/Games";
+import type { LagDetective } from "@/LagReport";
 import { ProfilesEditor } from "@/Profiles";
 import { UpdatesBody, updatesSummary, useUpdates } from "@/Updates";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
 
-export type SettingsGroup = "profiles" | "panel" | "home" | "behavior" | "updates" | "about";
+export type SettingsGroup = "profiles" | "games" | "panel" | "home" | "behavior" | "updates" | "about";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -31,6 +33,7 @@ export function SettingsView({
   status,
   open,
   onOpen,
+  lag,
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
@@ -39,6 +42,7 @@ export function SettingsView({
   status: StatusReport | null;
   open: SettingsGroup[];
   onOpen: (open: SettingsGroup[]) => void;
+  lag: LagDetective;
 }) {
   const [autostartNote, setAutostartNote] = useState<string | null>(null);
   const updates = useUpdates();
@@ -55,6 +59,11 @@ export function SettingsView({
     <>
       <Collapsible icon={<UserRound />} title="Profiles" summary={`3 built in${own ? `, ${own} of your own` : ""}`} {...group("profiles")}>
         <ProfilesEditor profiles={settings.profiles} onChange={(profiles) => onChange({ profiles })} />
+      </Collapsible>
+
+      <Collapsible icon={<Gamepad2 />} title="Games" summary={gamesSummary(lag)} {...group("games")}>
+        <GamesList lag={lag} />
+        {/* Game Mode's slot: its switch, gaming profile and prep steps go here, under the shared list (feature/game-mode). */}
       </Collapsible>
 
       <Collapsible

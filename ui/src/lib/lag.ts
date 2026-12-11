@@ -92,3 +92,19 @@ export function duration(seconds: number): string {
 export function normalizeGame(name: string): string {
   return name.trim().replace(/\.exe$/i, "").toLowerCase();
 }
+
+/** A running clock for short labels: "2:14", "1:02:14". */
+export function clock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = (total % 60).toString().padStart(2, "0");
+  return h > 0 ? `${h}:${m.toString().padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/** "2 causes found" or "no slowdown found", for the change message when a report is ready. */
+export function reportOutcome(report: LagReport | null | undefined): string {
+  if (!report) return "no readings";
+  const n = report.findings.length;
+  return n === 0 ? "no slowdown found" : `${n} ${n === 1 ? "cause" : "causes"} found`;
+}

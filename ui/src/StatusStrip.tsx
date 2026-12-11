@@ -1,5 +1,7 @@
 import { BatteryCharging, BatteryMedium, Check, Cpu, Fan, LoaderCircle, MonitorCog, Pencil, Zap } from "lucide-react";
+import { useElapsed, type LagDetective } from "@/LagReport";
 import type { BatteryNow } from "@/lib/battery";
+import { clock } from "@/lib/lag";
 import type { Run } from "@/lib/controls";
 import { applyProfile, builtInProfiles, describe, isActive, type Profile } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
@@ -48,6 +50,36 @@ function Tile({
         {extra}
       </span>
     </button>
+  );
+}
+
+/** The lag detective's badge while it records: a running clock, and one click to the report. */
+export function RecordingBadge({ lag, onOpen }: { lag: LagDetective; onOpen: () => void }) {
+  const status = lag.status;
+  const elapsed = useElapsed(status?.recording ? status.startedAt : null);
+  if (!status?.recording) return null;
+  return (
+    <button
+      onClick={onOpen}
+      title="The lag detective is recording. Open it on the Performance tab."
+      className="border-destructive/30 bg-destructive/10 hover:bg-destructive/15 inline-flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors"
+    >
+      <span aria-hidden className="bg-destructive size-1.5 shrink-0 animate-pulse rounded-full" />
+      <span className="shrink-0 tabular-nums">Recording {clock(elapsed)}</span>
+      <span className="text-muted-foreground truncate">· {status.mode === "auto" && status.game ? status.game : "until you stop it"}</span>
+    </button>
+  );
+}
+
+/**
+ * Small badges for things running now, under the status strip. Hidden while empty.
+ * Holds the lag detective's RecordingBadge; Game Mode's badge (feature/game-mode) goes beside it.
+ */
+export function RunningBadges({ children }: { children: React.ReactNode }) {
+  return (
+    <div aria-label="Running now" className="flex flex-wrap gap-1.5 px-3 empty:hidden">
+      {children}
+    </div>
   );
 }
 

@@ -2,10 +2,11 @@ import { BatteryCharging, Gauge, House, LayoutGrid, RefreshCw, SlidersHorizontal
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppsView, type ListTab } from "@/Apps";
 import { Home } from "@/Home";
+import { useCoolingCheck, useLagDetective, type DiagnosticsGroup } from "@/LagReport";
 import { Performance } from "@/Performance";
 import { BatteryView } from "@/Power";
 import { SettingsView, type SettingsGroup } from "@/Settings";
-import { ProfileChips, StatusStrip } from "@/StatusStrip";
+import { ProfileChips, RecordingBadge, RunningBadges, StatusStrip } from "@/StatusStrip";
 import { Splash, StatusSkeleton } from "@/Loading";
 import { Badge, Button, Card, NavBar } from "@/components/ui";
 import { batteryNow, useBattery } from "@/lib/battery";
@@ -57,6 +58,7 @@ function Deck() {
   const [listTab, setListTab] = useState<ListTab>("apps");
   const [query, setQuery] = useState("");
   const [openGroups, setOpenGroups] = useState<SettingsGroup[]>([]);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsGroup[]>([]);
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [autostart, setAutostart] = useState(true);
   const latestSettings = useRef<Settings>(defaultSettings);
@@ -101,6 +103,8 @@ function Deck() {
   const apps = usePolled<AppInfo[]>("apps", every.apps);
   const services = usePolled<ServiceInfo[]>("services", every.services, view === "apps" && listTab === "services");
   const browserBattery = useBattery();
+  const lag = useLagDetective();
+  const cooling = useCoolingCheck();
 
   const reloadStatus = status.reload;
   const reloadApps = apps.reload;
@@ -121,9 +125,16 @@ function Deck() {
   };
 
   const { busy, run } = useControls(refresh);
-  const editProfiles = () => {
-    setOpenGroups((open) => (open.includes("profiles") ? open : [...open, "profiles"]));
+  const openGroup = (group: SettingsGroup) => {
+    setOpenGroups((open) => (open.includes(group) ? open : [...open, group]));
     setView("settings");
+  };
+  const editProfiles = () => openGroup("profiles");
+  const openLag = () => {
+    setDiagnostics((open) => (open.includes("lag") ? open : [...open, "lag"]));
+    setView("performance");
+    // The section sits at the end of the tab: bring it into sight once the tab has drawn.
+    setTimeout(() => document.getElementById("lag-detective")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
   };
 
   const battery = batteryNow(status.data, browserBattery);
@@ -156,8 +167,12 @@ function Deck() {
         </Button>
       </header>
 
-      <div className="shrink-0 space-y-2.5 pb-2.5">
+      <div className="flex shrink-0 flex-col gap-2.5 pb-2.5">
         {settings.showSensors && <StatusStrip status={status.data} battery={battery} onOpen={setView} />}
+        <RunningBadges>
+          <RecordingBadge lag={lag} onOpen={openLag} />
+          {/* Game Mode's badge slot (feature/game-mode). */}
+        </RunningBadges>
         {status.data && firmware && <ProfileChips status={status.data} settings={settings} busy={busy} run={run} onEdit={editProfiles} />}
       </div>
 
@@ -169,7 +184,20 @@ function Deck() {
         className={cn("enter flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-0.5 pb-3", view !== "apps" && "overflow-y-auto")}
       >
         {view === "home" && needsStatus((report) => <Home status={report} settings={settings} onChanged={refresh} onOpen={setView} />)}
-        {view === "performance" && needsStatus((report) => <Performance status={report} settings={settings} busy={busy} run={run} onChanged={refresh} />)}
+        {view === "performance" && needsStatus((report) => (
+            <Performance
+              status={report}
+              settings={settings}
+              busy={busy}
+              run={run}
+              onChanged={refresh}
+              lag={lag}
+              cooling={cooling}
+              diagnostics={diagnostics}
+              onDiagnostics={setDiagnostics}
+              onGames={() => openGroup("games")}
+            />
+          ))}
         {view === "battery" && needsStatus((report) => <BatteryView status={report} battery={battery} browser={browserBattery} busy={busy} run={run} />)}
         {view === "apps" && (
           <AppsView apps={apps.data} services={services.data} tab={listTab} onTab={setListTab} query={query} onQuery={setQuery} settings={settings} onChanged={refresh} />
@@ -183,6 +211,7 @@ function Deck() {
             status={status.data}
             open={openGroups}
             onOpen={setOpenGroups}
+            lag={lag}
           />
         )}
       </main>
