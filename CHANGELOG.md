@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.0.0](https://github.com/HexaPixora/msi-control-deck/compare/v0.9.0...v1.0.0) (2026-12-11)
+
+
+### Features
+
+* add a custom fan curve and rename Silent to Super Battery ([#37](https://github.com/HexaPixora/msi-control-deck/issues/37)) ([78f5757](https://github.com/HexaPixora/msi-control-deck/commit/78f575731e7ac760007a0b82a42f8ea44e19d3ac))
+* add a lag detective that records why games slow down ([#25](https://github.com/HexaPixora/msi-control-deck/issues/25)) ([67b809a](https://github.com/HexaPixora/msi-control-deck/commit/67b809aeb56ce3464796668957c75ab3245e732a))
+* add a steady clock CPU cap and make Turbo off cover every core ([#26](https://github.com/HexaPixora/msi-control-deck/issues/26)) ([0e98898](https://github.com/HexaPixora/msi-control-deck/commit/0e98898da8047a28500cca3a05ca97cc0472813f))
+* add a Warm screen colour for the built-in screen ([#33](https://github.com/HexaPixora/msi-control-deck/issues/33)) ([fa91056](https://github.com/HexaPixora/msi-control-deck/commit/fa91056b2f7a9a53e102851e72b79299ac91146d))
+* add Game Mode that gets the laptop ready while a listed game runs ([#28](https://github.com/HexaPixora/msi-control-deck/issues/28)) ([ac80b0a](https://github.com/HexaPixora/msi-control-deck/commit/ac80b0ab5be315122c927bdb74419e667bd09f56))
+* add live history graphs and an optional CPU temperature alert ([#29](https://github.com/HexaPixora/msi-control-deck/issues/29)) ([3354695](https://github.com/HexaPixora/msi-control-deck/commit/33546954a0f98958fbbcd2e09fbdf717302a16a3))
+* fold diagnostics, merge the CPU speed rows and share one game list ([#27](https://github.com/HexaPixora/msi-control-deck/issues/27)) ([61a7a36](https://github.com/HexaPixora/msi-control-deck/commit/61a7a36351ecbb708060ab4987df33eebd2331dd))
+* handle the Fn keys in Control Deck instead of MSI's services ([#31](https://github.com/HexaPixora/msi-control-deck/issues/31)) ([5eba679](https://github.com/HexaPixora/msi-control-deck/commit/5eba679c049a42ca1d92b046e5983b976d86880b))
+* open as a desktop window with a new layout ([#38](https://github.com/HexaPixora/msi-control-deck/issues/38)) ([88131b8](https://github.com/HexaPixora/msi-control-deck/commit/88131b86f34ee13aa371692ab648850bd67c0124))
+* show battery wear, cycle count, power and time left ([#23](https://github.com/HexaPixora/msi-control-deck/issues/23)) ([890143e](https://github.com/HexaPixora/msi-control-deck/commit/890143e9b828b34e638dfc1457d0f8654534a9d8))
+* show drive health and the laptop's details ([#32](https://github.com/HexaPixora/msi-control-deck/issues/32)) ([c8af905](https://github.com/HexaPixora/msi-control-deck/commit/c8af90563f666a0aab223ede69a49606b010eedf))
+* split the panel into tabs with a live status strip ([#24](https://github.com/HexaPixora/msi-control-deck/issues/24)) ([75e44d0](https://github.com/HexaPixora/msi-control-deck/commit/75e44d0e74464dc91625e92d4c6c3fa63b417462))
+* switch profile when the laptop is plugged in or unplugged ([#30](https://github.com/HexaPixora/msi-control-deck/issues/30)) ([ab316bb](https://github.com/HexaPixora/msi-control-deck/commit/ab316bb17c171ea46b4f7581f57002b0d74c4e19))
+
+
+### Bug Fixes
+
+* start the panel's page again when it stays black ([#34](https://github.com/HexaPixora/msi-control-deck/issues/34)) ([9be14e7](https://github.com/HexaPixora/msi-control-deck/commit/9be14e7e6e84e4e30de2dcd1924bb0094f7eaef5))
+
 ## [0.9.0](https://github.com/HexaPixora/msi-control-deck/compare/v0.8.0...v0.9.0) (2026-12-11)
 
 
