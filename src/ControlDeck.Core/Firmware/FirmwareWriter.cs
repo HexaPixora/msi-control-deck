@@ -7,6 +7,12 @@ public sealed record FirmwareWriteResult(bool Applied, string Message, FirmwareS
 /// current state, ask <see cref="FirmwareWritePolicy"/>, send one byte, read
 /// the state back and confirm the byte took. The caller must hold the firmware
 /// channel exclusively; the firmware method is not thread-safe.
+///
+/// The Set_Data layout (byte 0 = controller address, byte 1 = value, reply
+/// byte 0 non-zero on success) is not in the public documentation. It was
+/// taken from MSI's own software on the target laptop (MSIWMIACPI2.dll and the
+/// MSI Center Base Module, read on 2026-12-11), whose Cooler Boost code does
+/// exactly this read-modify-write of bit 7 at address 0x98.
 /// </summary>
 public sealed class FirmwareWriter(
     IFirmwareTransport transport,
@@ -14,13 +20,7 @@ public sealed class FirmwareWriter(
     FirmwareWritePolicy policy,
     Action<TimeSpan>? pause = null)
 {
-    /// <summary>
-    /// The byte layout of the firmware's Set_Data call is not in the public
-    /// documentation. Until it has been confirmed for this machine, no write is
-    /// sent: everything up to the send step runs, then the request is refused.
-    /// </summary>
-    public const bool SetDataLayoutConfirmed = false;
-
+    private const string SetDataMethod = "Set_Data";
     private readonly Action<TimeSpan> _pause = pause ?? Thread.Sleep;
 
     public FirmwareWriteResult SetCoolerBoost(bool on)
@@ -38,23 +38,28 @@ public sealed class FirmwareWriter(
             return new FirmwareWriteResult(false, $"Write refused: {decision.Reason}.", before);
         }
 
-        if (!SetDataLayoutConfirmed)
+        var accepted = SetData(FirmwareMap.CoolerBoostAddress, value);
+
+        // Always read back, whatever the call reported: the state shown must be the real one.
+        var after = reader.ReadState();
+        if (after.CoolerBoostRaw == value)
         {
-            return new FirmwareWriteResult(false, "Cooler Boost switching is not enabled yet: the firmware write call has not been confirmed for this machine.", before);
+            return new FirmwareWriteResult(true, $"Cooler Boost is {(on ? "on" : "off")}.", after);
         }
 
-        SetData(FirmwareMap.CoolerBoostAddress, value);
-
-        var after = reader.ReadState();
-        return after.CoolerBoostRaw == value
-            ? new FirmwareWriteResult(true, $"Cooler Boost is {(on ? "on" : "off")}.", after)
-            : new FirmwareWriteResult(false, $"The controller did not accept the change (0x98 reads 0x{after.CoolerBoostRaw:X2}, expected 0x{value:X2}).", after);
+        var reason = accepted
+            ? $"the controller reads 0x{after.CoolerBoostRaw:X2}, expected 0x{value:X2}"
+            : "the firmware reported a failure";
+        return new FirmwareWriteResult(false, $"Cooler Boost did not change: {reason}.", after);
     }
 
-    private void SetData(byte address, byte value)
+    private bool SetData(byte address, byte value)
     {
-        // Deliberately unimplemented until the layout is confirmed; see SetDataLayoutConfirmed.
-        _ = (transport, address, value, _pause);
-        throw new FirmwareException("Set_Data layout is not confirmed.");
+        var package = new byte[FirmwareMap.PackageSize];
+        package[0] = address;
+        package[1] = value;
+        var reply = transport.Invoke(SetDataMethod, package);
+        _pause(FirmwareReader.CallGap);
+        return reply.Length == FirmwareMap.PackageSize && reply[0] != 0;
     }
 }
