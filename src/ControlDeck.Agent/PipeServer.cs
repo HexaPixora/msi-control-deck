@@ -145,13 +145,16 @@ public sealed class PipeServer(
                 AgentProtocol.CoolerBoost => request.Arg is "on" or "off"
                     ? AgentResponse.Success(request.Id, firmware.SetCoolerBoost(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
-                AgentProtocol.PerformanceMode => request.Arg switch
+                AgentProtocol.PerformanceMode => (request.Arg ?? "").Split(';') switch
                 {
-                    "highest" => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Highest)),
-                    "balanced" => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Middle)),
-                    "low-power" => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.LowPower)),
+                    ["highest", .. var o] when IsModeOption(o) => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Highest, o.Length == 0)),
+                    ["balanced", .. var o] when IsModeOption(o) => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Middle, o.Length == 0)),
+                    ["low-power", .. var o] when IsModeOption(o) => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.LowPower, o.Length == 0)),
                     _ => AgentResponse.Failure(request.Id, "argument must be highest, balanced or low-power"),
                 },
+                AgentProtocol.Autostart => request.Arg is "on" or "off"
+                    ? AgentResponse.Success(request.Id, SetAutostart(request.Arg == "on"))
+                    : AgentResponse.Failure(request.Id, "argument must be on or off"),
                 _ => AgentResponse.Failure(request.Id, "unknown command"),
             };
         }
@@ -209,10 +212,44 @@ public sealed class PipeServer(
     }
 
     /// <summary>A mode is the firmware shift mode plus the matching Windows power mode, as in MSI Center.</summary>
-    private ControlDeck.Core.Firmware.FirmwareWriteResult SetMode(ControlDeck.Core.Firmware.PerformanceMode mode)
+    private static bool IsModeOption(string[] options) => options is [] or ["firmware-only"];
+
+    /// <summary>Adds or removes the start-with-Windows entry for the tray app that ships with this agent.</summary>
+    private ActionResult SetAutostart(bool on)
+    {
+        const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+        const string ValueName = "ControlDeck";
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(RunKey, writable: true);
+            if (key is null)
+            {
+                return new ActionResult(false, "The Windows startup list could not be opened.");
+            }
+
+            if (on)
+            {
+                var trayApp = CallerCheck.TrustedTrayAppPaths(AppContext.BaseDirectory)[0];
+                key.SetValue(ValueName, $"\"{trayApp}\" --background");
+            }
+            else
+            {
+                key.DeleteValue(ValueName, throwOnMissingValue: false);
+            }
+
+            logger.LogInformation("Start with Windows set to {On}.", on);
+            return new ActionResult(true, on ? "Control Deck starts with Windows." : "Control Deck no longer starts with Windows.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new ActionResult(false, "The agent needs Administrator rights to change this.");
+        }
+    }
+
+    private ControlDeck.Core.Firmware.FirmwareWriteResult SetMode(ControlDeck.Core.Firmware.PerformanceMode mode, bool pairWindowsPowerMode)
     {
         var result = firmware.SetPerformanceMode(mode);
-        if (!result.Applied)
+        if (!result.Applied || !pairWindowsPowerMode)
         {
             return result;
         }
