@@ -232,6 +232,16 @@ public partial class PanelWindow : Window
                 return;
             }
 
+            if (command == AgentProtocol.DeviceInfo)
+            {
+                // The agent cannot see the screens or this app's version, so they are added here.
+                var device = await _agent.SendAsync(command, TimeSpan.FromSeconds(30));
+                var displays = await Task.Run(DisplayReader.Read);
+                var trayVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
+                Reply(new { id, ok = true, data = new { device = device.Ok ? device.Data : null, deviceError = device.Error, displays, trayVersion } });
+                return;
+            }
+
             if (!AgentProtocol.IsKnown(command))
             {
                 Reply(new { id, ok = false, error = "unknown command" });

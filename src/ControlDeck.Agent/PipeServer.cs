@@ -28,6 +28,7 @@ public sealed class PipeServer(
     LagRecorder lagRecorder,
     ControlDeck.Core.Firmware.KeptChoices kept,
     HistoryRecorder history,
+    DeviceInfo deviceInfo,
     ILogger<PipeServer> logger)
     : BackgroundService
 {
@@ -187,6 +188,7 @@ public sealed class PipeServer(
                     : AgentResponse.Failure(request.Id, "argument must be 4200, 3800, 3400 or 0"),
                 AgentProtocol.History => AgentResponse.Success(request.Id, request.Arg == "latest" ? history.Latest() : history.Graphs()),
                 AgentProtocol.LagStatus => AgentResponse.Success(request.Id, lagRecorder.Status()),
+                AgentProtocol.DeviceInfo => AgentResponse.Success(request.Id, deviceInfo.Read(Version)),
                 AgentProtocol.CoolingCheck => AgentResponse.Success(request.Id, lagRecorder.CheckCooling()),
                 AgentProtocol.LagStart => AgentResponse.Success(request.Id, lagRecorder.Start()),
                 AgentProtocol.LagStop => AgentResponse.Success(request.Id, lagRecorder.Stop()),

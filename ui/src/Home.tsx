@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Badge, Button, Card, IconTile, Progress, Section } from "@/components/ui";
 import { gpuModeName, useGpuSwitch } from "@/Graphics";
 import { powerSourceValue } from "@/PowerSource";
+import { StorageSection } from "@/Storage";
 import { request } from "@/lib/bridge";
 import { useNotify } from "@/lib/notify";
 import { chargeOptions, coolingOptions, cpuName, currentCharge, currentCooling, currentCpu, currentMode, modeOptions } from "@/lib/profiles";
@@ -164,6 +165,7 @@ export function Home({
         <FirmwareMissing status={status} />
       )}
       {settings.showMemory && <Memory status={status} onChanged={onChanged} />}
+      <StorageSection />
     </>
   );
 }

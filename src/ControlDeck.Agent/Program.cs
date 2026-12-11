@@ -12,6 +12,8 @@ builder.Services.AddSingleton<KeptSettingsStore>();
 builder.Services.AddSingleton(services => new ControlDeck.Core.Firmware.KeptChoices(services.GetRequiredService<KeptSettingsStore>()));
 builder.Services.AddSingleton<CpuMeter>();
 builder.Services.AddSingleton<BatteryMeter>();
+builder.Services.AddSingleton<DriveReader>();
+builder.Services.AddSingleton<DeviceInfo>();
 builder.Services.AddSingleton<FirmwareMonitor>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
 builder.Services.AddSingleton<LagRecorder>();
