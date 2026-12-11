@@ -59,6 +59,19 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
                 : WriteDecision.Deny("cooler boost write would change bits other than bit 7");
         }
 
+        if (address == FirmwareMap.ChargeLimitAddress)
+        {
+            // As MSI does: bit 7 stays as the controller holds it; the rest is one of MSI's three ceilings.
+            if (((current.ChargeLimitRaw ^ value) & FirmwareMap.ChargeLimitFlag) != 0)
+            {
+                return WriteDecision.Deny("charge limit write would change bit 7");
+            }
+
+            return FirmwareMap.ChargeLimitPercents.Contains(value & 0x7F)
+                ? WriteDecision.Allow()
+                : WriteDecision.Deny($"{value & 0x7F}% is not one of the charge limits MSI offers");
+        }
+
         if (Observed.TryGetValue(address, out var observed) && observed.Contains(value))
         {
             return WriteDecision.Allow();
@@ -78,6 +91,10 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
 
         return WriteDecision.Deny($"0x{address:X2} = 0x{value:X2} is not on the allowlist");
     }
+
+    /// <summary>MSI's formula: keep bit 7 of the current value, replace the low seven bits with the percentage.</summary>
+    public static byte WithChargeLimit(byte currentRaw, int percent) =>
+        (byte)((currentRaw & FirmwareMap.ChargeLimitFlag) | (percent & 0x7F));
 
     public static byte WithCoolerBoost(byte currentRaw, bool on) =>
         on ? (byte)(currentRaw | FirmwareMap.CoolerBoostBit) : (byte)(currentRaw & ~FirmwareMap.CoolerBoostBit);

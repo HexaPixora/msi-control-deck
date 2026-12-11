@@ -59,6 +59,9 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
     public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode) =>
         Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode));
 
+    public FirmwareWriteResult SetChargeLimit(int percent) =>
+        Write($"Charge limit {percent}%", writer => writer.SetChargeLimit(percent));
+
     /// <summary>Read-only. Returns the registers, or the reason they could not be read.</summary>
     public (GpuSwitchRegisters? Registers, string? Error) ReadGpuSwitchRegisters()
     {

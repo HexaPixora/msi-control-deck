@@ -144,4 +144,62 @@ public class FirmwareWriterTests
         Assert.False(result.Applied);
         Assert.Contains("failure", result.Message);
     }
+
+    [Fact]
+    public void Charge_limit_80_writes_D0_to_D7_once()
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme()); // 0xD7 reads E4
+
+        var result = Writer(transport).SetChargeLimit(80);
+
+        Assert.True(result.Applied);
+        Assert.Equal(80, result.State!.ChargeLimitPercent);
+        var write = Assert.Single(transport.Writes);
+        Assert.Equal(0xD7, write[0]);
+        Assert.Equal(0xD0, write[1]);
+        Assert.All(write.Skip(2), b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public void Charge_limit_back_to_100_writes_E4()
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme().With("Get_Data", 0xD7, "01 BC"));
+
+        var result = Writer(transport).SetChargeLimit(100);
+
+        Assert.True(result.Applied);
+        Assert.Equal(0xE4, Assert.Single(transport.Writes)[1]);
+    }
+
+    [Fact]
+    public void Charge_limit_already_set_sends_nothing()
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme());
+
+        Assert.True(Writer(transport).SetChargeLimit(100).Applied);
+        Assert.Empty(transport.Writes);
+    }
+
+    [Theory]
+    [InlineData(70)]
+    [InlineData(50)]
+    [InlineData(101)]
+    public void Charge_limit_outside_msi_values_sends_nothing(int percent)
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme());
+
+        Assert.False(Writer(transport).SetChargeLimit(percent).Applied);
+        Assert.Empty(transport.Writes);
+    }
+
+    [Fact]
+    public void Charge_limit_the_controller_ignores_is_reported()
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme(), applies: false);
+
+        var result = Writer(transport).SetChargeLimit(60);
+
+        Assert.False(result.Applied);
+        Assert.Equal(100, result.State!.ChargeLimitPercent);
+    }
 }

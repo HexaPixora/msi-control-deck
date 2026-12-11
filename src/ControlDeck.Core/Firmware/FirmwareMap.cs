@@ -27,6 +27,14 @@ public static class FirmwareMap
 
     public const byte CoolerBoostBit = 0x80;
 
+    // Charge limit at 0xD7, from MSI's own battery tool (MSIBatteryCalibration.exe,
+    // WriteECBatteryMode_WMIACPI_2, read 2026-12-11): bit 7 is a flag MSI keeps
+    // as it is, the low seven bits are the ceiling in percent. MSI writes only
+    // 100 (Best for Mobility), 80 (Balanced) and 60 (Best for Battery).
+    // This unit reads E4: flag set, 100%.
+    public const byte ChargeLimitFlag = 0x80;
+    public static readonly IReadOnlyList<int> ChargeLimitPercents = [100, 80, 60];
+
     public const byte ShiftHighest = 0xC4;   // observed (MSI Center: Extreme)
     public const byte ShiftLowPower = 0xC2;  // observed (MSI Center: Silent)
 

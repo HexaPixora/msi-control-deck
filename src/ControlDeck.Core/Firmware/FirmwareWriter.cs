@@ -95,6 +95,44 @@ public sealed class FirmwareWriter(
     }
 
     /// <summary>
+    /// Sets the battery charge ceiling at 0xD7 the way MSI's battery tool does:
+    /// read the register, keep bit 7, put the percentage in the low seven bits,
+    /// write once, read back. Only MSI's three values are accepted.
+    /// </summary>
+    public FirmwareWriteResult SetChargeLimit(int percent)
+    {
+        if (!FirmwareMap.ChargeLimitPercents.Contains(percent))
+        {
+            return new FirmwareWriteResult(false, $"{percent}% is not offered. Choose 100, 80 or 60.", null);
+        }
+
+        var before = reader.ReadState();
+        var value = FirmwareWritePolicy.WithChargeLimit(before.ChargeLimitRaw, percent);
+        if (before.ChargeLimitRaw == value)
+        {
+            return new FirmwareWriteResult(true, $"The charge limit is already {percent}%.", before);
+        }
+
+        var decision = policy.Evaluate(before, FirmwareMap.ChargeLimitAddress, value);
+        if (!decision.Allowed)
+        {
+            return new FirmwareWriteResult(false, $"Write refused: {decision.Reason}.", before);
+        }
+
+        var accepted = SetData(FirmwareMap.ChargeLimitAddress, value);
+        var after = reader.ReadState();
+        if (after.ChargeLimitRaw == value)
+        {
+            return new FirmwareWriteResult(true, $"The battery now stops charging at {percent}%.", after);
+        }
+
+        var reason = accepted
+            ? $"the controller reads 0x{after.ChargeLimitRaw:X2}, expected 0x{value:X2}"
+            : "the firmware reported a failure";
+        return new FirmwareWriteResult(false, $"The charge limit did not change: {reason}.", after);
+    }
+
+    /// <summary>
     /// The firmware half of a GPU mode switch, in the order MSI's software uses:
     /// request the switch at 0xD1, wait, check that the firmware reports it as
     /// armed (status bit 1), then set 0xBE so the laptop powers back on after

@@ -37,6 +37,7 @@ const status: StatusReport = {
   agentVersion: "sample",
   elevated: true,
   autoBoost: { settings: { enabled: false, onAtC: 88, offBelowC: 75 }, active: false, paused: false },
+  cpu: { maxStateAcPercent: 99, maxStateDcPercent: 99, speedMhz: 2294, baseMhz: 2400, limitPercent: 100, error: null },
 };
 
 const app = (name: string, publisher: string, mb: number, procs: number, extra: Partial<AppInfo> = {}): AppInfo => ({
@@ -109,6 +110,17 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
     "get-settings": { settings: JSON.parse(localStorage.getItem("cd-settings") ?? "{}"), autostart: localStorage.getItem("cd-autostart") !== "off" },
     "set-settings": command !== "set-settings" ? null : (localStorage.setItem("cd-settings", _arg ?? "{}"), true),
     autostart: command !== "autostart" ? null : (localStorage.setItem("cd-autostart", _arg ?? "on"), { applied: true, message: "" }),
+    "charge-limit": command !== "charge-limit" ? null : (() => {
+      status.firmware.state!.chargeLimitPercent = Number(_arg);
+      return { applied: true, message: `The battery now stops charging at ${_arg}%.` };
+    })(),
+    "cpu-limit": command !== "cpu-limit" ? null : (() => {
+      const cpu = status.cpu!;
+      cpu.maxStateAcPercent = cpu.maxStateDcPercent = Number(_arg);
+      cpu.speedMhz = _arg === "100" ? 3900 : Math.round(2400 * Math.min(1, Number(_arg) / 100) * 0.95);
+      cpu.limitPercent = _arg === "100" ? 100 : Number(_arg);
+      return { applied: true, message: _arg === "100" ? "Turbo Boost is on." : _arg === "99" ? "Turbo Boost is off." : `The CPU is capped at ${_arg}%.` };
+    })(),
     "gpu-switch": {
       available: true,
       error: null,

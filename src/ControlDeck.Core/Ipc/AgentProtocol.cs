@@ -55,6 +55,15 @@ public static class AgentProtocol
     /// <summary>Argument: JSON {"enabled", "onAtC", "offBelowC"}. The current values come with the status report.</summary>
     public const string AutoBoostSet = "auto-boost-set";
 
+    /// <summary>Argument: "100", "80" or "60". Sets the battery charge ceiling in the firmware (0xD7) as MSI does.</summary>
+    public const string ChargeLimit = "charge-limit";
+
+    /// <summary>
+    /// Argument: "100", "99", "80" or "60". Sets the Windows "Maximum processor
+    /// state" of the active power plan, mains and battery. 99 switches Turbo Boost off.
+    /// </summary>
+    public const string CpuLimit = "cpu-limit";
+
     /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
     public const string Autostart = "autostart";
 
@@ -63,7 +72,7 @@ public static class AgentProtocol
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);

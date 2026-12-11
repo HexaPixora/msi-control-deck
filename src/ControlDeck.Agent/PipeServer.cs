@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using ControlDeck.Core.Ipc;
 using ControlDeck.Core.Models;
+using ControlDeck.Core.Power;
 using ControlDeck.Windows.Control;
 using ControlDeck.Windows.Inspection;
 
@@ -22,6 +23,7 @@ public sealed class PipeServer(
     ProcessStopper stopper,
     MemoryCleaner memoryCleaner,
     AutoBoostStore autoBoost,
+    CpuMeter cpuMeter,
     ILogger<PipeServer> logger)
     : BackgroundService
 {
@@ -161,6 +163,12 @@ public sealed class PipeServer(
                     _ => AgentResponse.Failure(request.Id, "argument must be hybrid or integrated"),
                 },
                 AgentProtocol.AutoBoostSet => AgentResponse.Success(request.Id, SetAutoBoost(request.Arg)),
+                AgentProtocol.ChargeLimit => request.Arg is "100" or "80" or "60"
+                    ? AgentResponse.Success(request.Id, firmware.SetChargeLimit(int.Parse(request.Arg, System.Globalization.CultureInfo.InvariantCulture)))
+                    : AgentResponse.Failure(request.Id, "argument must be 100, 80 or 60"),
+                AgentProtocol.CpuLimit => ProcessorLimit.Parse(request.Arg) is { } cap
+                    ? AgentResponse.Success(request.Id, SetCpuLimit(cap))
+                    : AgentResponse.Failure(request.Id, "argument must be 100, 99, 80 or 60"),
                 AgentProtocol.Autostart => request.Arg is "on" or "off"
                     ? AgentResponse.Success(request.Id, SetAutostart(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
@@ -180,7 +188,35 @@ public sealed class PipeServer(
         System.Diagnostics.Process.GetProcesses().Length,
         Version,
         SystemInspector.IsElevated(),
-        firmware.AutoBoost);
+        firmware.AutoBoost,
+        ReadCpu());
+
+    private CpuStatus ReadCpu()
+    {
+        var (ac, dc, planError) = ProcessorPower.Read();
+        var (speed, limit, meterError) = cpuMeter.Sample();
+        return new CpuStatus(ac, dc, speed, cpuMeter.BaseMhz, limit, planError ?? meterError);
+    }
+
+    private ActionResult SetCpuLimit(int percent)
+    {
+        var problem = ProcessorPower.SetMaxState(percent);
+        var (ac, dc, _) = ProcessorPower.Read();
+        logger.LogInformation("CPU limit {Percent}%: {Outcome}; plan now reads AC {Ac}, DC {Dc}.", percent, problem ?? "set", ac, dc);
+        if (problem is not null)
+        {
+            return new ActionResult(false, $"The CPU limit was not changed: {problem}.");
+        }
+
+        return ac == percent && dc == percent
+            ? new ActionResult(true, percent switch
+            {
+                ProcessorLimit.Turbo => "Turbo Boost is on.",
+                ProcessorLimit.NoTurbo => "Turbo Boost is off.",
+                _ => $"The CPU is capped at {percent}%.",
+            })
+            : new ActionResult(false, $"Windows reads {ac}% on mains and {dc}% on battery, not {percent}%.");
+    }
 
     private object SetAutoBoost(string? json)
     {
