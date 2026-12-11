@@ -4,9 +4,9 @@ using ControlDeck.Core.Firmware;
 namespace ControlDeck.Agent;
 
 /// <summary>
-/// The file behind <see cref="KeptChoices"/>: the mode and charge limit last
-/// chosen in Control Deck, so the agent can put them back after it starts and
-/// after sleep. Machine-wide, beside the automatic Cooler Boost settings under
+/// The file behind <see cref="KeptChoices"/>: the mode, charge limit and
+/// fan curve last chosen in Control Deck, so the agent can put them back after
+/// it starts and after sleep. Machine-wide, beside the automatic Cooler Boost settings under
 /// ProgramData.
 /// </summary>
 public sealed class KeptSettingsStore(ILogger<KeptSettingsStore> logger) : IKeptSettingsFile

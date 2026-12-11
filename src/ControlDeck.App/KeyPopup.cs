@@ -225,7 +225,7 @@ internal sealed class KeyPopup : Window
         FnPopupIcon.CameraOff => ("", true, false),
         FnPopupIcon.ModeExtreme => ("", true, true),
         FnPopupIcon.ModeBalanced => ("", true, true),
-        FnPopupIcon.ModeSilent => ("", true, true),
+        FnPopupIcon.ModeSuperBattery => ("", true, true),
         FnPopupIcon.KeyboardLight => ("", true, true),
         FnPopupIcon.FnLockOn => ("", true, true),
         FnPopupIcon.FnLockOff => ("", true, false),

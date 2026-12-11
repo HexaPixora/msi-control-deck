@@ -15,11 +15,11 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
     /// <summary>A gap this long between two samples means the laptop slept (or the agent was frozen).</summary>
     private static readonly TimeSpan ResumeGap = TimeSpan.FromSeconds(30);
 
-    /// <summary>Set when the channel opens and after sleep: the kept mode and charge limit are checked on the next full read.</summary>
+    /// <summary>Set when the channel opens and after sleep: the kept mode, charge limit and fan curve are checked on the next full read.</summary>
     private bool _reapplyDue = true;
 
     /// <summary>
-    /// Puts back the mode and charge limit last chosen in Control Deck when the
+    /// Puts back the mode, charge limit and fan curve last chosen in Control Deck when the
     /// firmware no longer holds them (MSI Center did this for its own choice
     /// at start and after sleep). Uses the same writes as the panel's buttons.
     /// Called with the channel held, right after a full read.
@@ -53,6 +53,18 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
             if (result.State is not null)
             {
                 _latest = new FirmwareStatus(true, null, result.State, DateTimeOffset.Now);
+            }
+        }
+
+        // Last, because a mode change may have reset it. A failed put-back keeps the choice for the next start or wake.
+        if (plan.FanCurve is { } speeds)
+        {
+            _fanTable = null;
+            var result = writer.SetFanCurve(speeds, kept.Current.KnownFanTables, _latest.State);
+            logger.LogInformation("Kept fan curve {Speeds} checked: {Outcome} {Message}", FanCurve.Format(speeds), result.Outcome, result.Write.Message);
+            if (result.Write.State is not null)
+            {
+                _latest = new FirmwareStatus(true, null, result.Write.State, DateTimeOffset.Now);
             }
         }
     }
@@ -102,11 +114,60 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
     public FirmwareWriteResult SetCoolerBoost(bool on) =>
         Write($"Cooler Boost {(on ? "on" : "off")}", writer => writer.SetCoolerBoost(on));
 
+    /// <summary>Sets the mode, then checks that the kept fan curve survived it.</summary>
     public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode) =>
-        Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode));
+        Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode, kept.Current));
 
     public FirmwareWriteResult SetChargeLimit(int percent) =>
         Write($"Charge limit {percent}%", writer => writer.SetChargeLimit(percent));
+
+    /// <summary>Turns the custom fan curve on with these speeds, or goes back to automatic with null.</summary>
+    public FanCurveResult SetFanCurve(IReadOnlyList<int>? speeds, IReadOnlyList<string> writtenByControlDeck)
+    {
+        // Nothing sent yet when the channel is closed, so the outcome starts as Unchanged.
+        var outcome = FanCurveOutcome.Unchanged;
+        var write = Write(
+            speeds is null ? "Fan curve off" : $"Fan curve {FanCurve.Format(speeds)}",
+            writer =>
+            {
+                var result = speeds is null ? writer.SetFanAutomatic() : writer.SetFanCurve(speeds, writtenByControlDeck);
+                outcome = result.Outcome;
+                return result.Write;
+            });
+        return new FanCurveResult(outcome, write);
+    }
+
+    // The table only changes when something writes it, so the panel's polling does not need a firmware call each time.
+    private static readonly TimeSpan FanTableAge = TimeSpan.FromSeconds(30);
+    private (FanTable Table, DateTimeOffset At)? _fanTable;
+
+    /// <summary>Read-only: the fan table in the controller beside the curve kept on.</summary>
+    public FanCurveStatus ReadFanCurve()
+    {
+        lock (_channel)
+        {
+            if (_reader is null || _latest.State is not { } state)
+            {
+                return FanCurveStatus.Missing(_latest.Error ?? "The firmware is not available.", kept.Current);
+            }
+
+            try
+            {
+                if (_fanTable is not { } cached || DateTimeOffset.Now - cached.At > FanTableAge)
+                {
+                    cached = (_reader.ReadFanTable(), DateTimeOffset.Now);
+                    _fanTable = cached;
+                }
+
+                return FanCurveStatus.For(cached.Table, state.FanModeRaw, kept.Current);
+            }
+            catch (Exception ex) when (ex is FirmwareException or System.Management.ManagementException)
+            {
+                logger.LogWarning("Fan curve not read: {Message}", ex.Message);
+                return FanCurveStatus.Missing(ex.Message, kept.Current);
+            }
+        }
+    }
 
     /// <summary>Lights or clears one mute light (bit 1 of 0x2C or 0x2D only).</summary>
     public FirmwareWriteResult SetMuteLight(MuteLight light, bool lit)
@@ -194,6 +255,7 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
                 return new FirmwareWriteResult(false, _latest.Error ?? "The firmware is not available.", null);
             }
 
+            _fanTable = null;
             var result = action(new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy()));
             if (result.State is not null)
             {
@@ -230,7 +292,7 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
                         var sampleAt = DateTimeOffset.UtcNow;
                         if (sampleAt - lastSample > ResumeGap)
                         {
-                            logger.LogInformation("Woke after {Gap}; checking the kept mode and charge limit.", sampleAt - lastSample);
+                            logger.LogInformation("Woke after {Gap}; checking the kept mode, charge limit and fan curve.", sampleAt - lastSample);
                             _reapplyDue = true;
                         }
 

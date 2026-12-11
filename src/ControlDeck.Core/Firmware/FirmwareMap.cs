@@ -49,7 +49,12 @@ public static class FirmwareMap
     public static readonly IReadOnlyList<int> ChargeLimitPercents = [100, 80, 60];
 
     public const byte ShiftHighest = 0xC4;   // observed (MSI Center: Extreme)
-    public const byte ShiftLowPower = 0xC2;  // observed (MSI Center: Silent)
+
+    // The lowest mode. MSI's code writes it for Super Battery only (scenario 4,
+    // shift type "ECO"), and the controller sets 0xEB by itself to match. This
+    // laptop's log of 2026-12-11 lists it as "Silent", the name it had in
+    // Control Deck up to 0.9.
+    public const byte ShiftLowPower = 0xC2;  // observed
 
     // MSI Center's Balanced scenario. Never observed on this unit because MSI
     // Center stopped applying modes to the firmware (watch log 2026-12-11), but
@@ -58,7 +63,15 @@ public static class FirmwareMap
     public const byte ShiftMiddle = 0xC1;
 
     public const byte FanAuto = 0x0D;        // observed
-    public const byte FanSilent = 0x1D;      // documented only
+    public const byte FanSilent = 0x1D;      // documented only, never written
+
+    // Custom fan curve, from MSI's own code (UserScenario.Adv_Fan and Auto_Fan,
+    // read 2026-12-12): Set_Fan with sub-feature 1 carries the CPU fan speeds,
+    // then bit 7 of 0xD4 makes the controller follow them. The GPU table
+    // (sub-feature 2) and the temperatures (Set_Temperature) are never written.
+    public const byte CpuFanTable = 0x01;
+    public const byte FanCurveBit = 0x80;
+    public const byte FanFollowsCurve = FanAuto | FanCurveBit; // 8D
 
     public const byte SuperBatteryOff = 0x00; // observed
     public const byte SuperBatteryOn = 0x0F;  // observed

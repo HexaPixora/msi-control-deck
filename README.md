@@ -22,8 +22,9 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 **Performance**
 
-- **Performance mode:** Extreme, Balanced or Silent, the same firmware modes MSI Center uses. Each can also set the matching Windows power mode.
+- **Performance mode:** Extreme, Balanced or Super Battery, the same firmware modes MSI Center uses. Each can also set the matching Windows power mode.
 - **Cooling:** Normal, Max (Cooler Boost on), or Auto, which turns Cooler Boost on above a temperature you choose and off again once the last minute averages below a lower one.
+- **Fan curve:** your own fan speeds for the laptop's six temperature steps. No step goes below its factory speed or above 100%. Off until you turn it on, and Back to automatic restores the factory speeds.
 - **CPU speed:** Turbo, a steady 4.2, 3.8 or 3.4 GHz, or Base (no turbo), with 80% and 60% of base under More. All go through the Windows power plan. A live line shows the current speed and whether heat or power is holding the CPU back.
 - **History:** graphs of the last ten minutes of temperature, CPU speed, fan, GPU power and load.
 - **Lag detective:** records a game and names the likely causes of stutter, such as heat, power limits or full memory.
@@ -46,7 +47,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 - **Game Mode:** when a game on your list starts, it applies a gaming profile and can shut down WSL, close apps and free memory. When the game ends, your earlier settings come back.
 - **Power source:** pick a profile for plugged in and one for battery. It switches when you plug in or unplug, and is off until you turn it on.
-- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it. After start-up and sleep, the last mode and charge limit chosen in Control Deck are put back.
+- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it. After start-up and sleep, the last mode, charge limit and fan curve chosen in Control Deck are put back.
 - **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
 - **CPU temperature alert:** a warning when the CPU stays above a limit you choose for a minute. Off until you turn it on.
 - **About this laptop:** model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.

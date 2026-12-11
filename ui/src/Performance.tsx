@@ -2,6 +2,7 @@ import { Cpu, Fan, Gauge } from "lucide-react";
 import { Section, Segmented } from "@/components/ui";
 import { CoolingThresholds } from "@/Cooling";
 import { CpuSpeed } from "@/CpuSpeed";
+import { FanCurve } from "@/FanCurve";
 import { LiveGraphs } from "@/History";
 import { FirmwareMissing, UnverifiedNotice } from "@/Home";
 import { Diagnostics, type CoolingCheck, type DiagnosticsGroup, type LagDetective } from "@/LagReport";
@@ -79,7 +80,7 @@ export function Performance({
       <Section
         icon={<Fan />}
         title="Cooling"
-        aside={state.coolerBoost ? <span className="text-ok">Cooler Boost on{rule?.active ? " · auto" : ""}</span> : cooling === "auto" && rule ? `Boost at ${rule.settings.onAtC} °C` : "Fans follow the firmware"}
+        aside={state.coolerBoost ? <span className="text-ok">Cooler Boost on{rule?.active ? " · auto" : ""}</span> : cooling === "auto" && rule ? `Boost at ${rule.settings.onAtC} °C` : state.fanMode === "Advanced" ? "Fan follows a curve" : "Fans follow the firmware"}
       >
         <Segmented
           label="Cooling"
@@ -93,6 +94,7 @@ export function Performance({
             <CoolingThresholds status={rule} onChanged={onChanged} />
           </div>
         )}
+        <FanCurve state={state} busy={busy} run={run} />
       </Section>
 
       {status.cpu && (

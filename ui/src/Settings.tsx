@@ -170,7 +170,7 @@ export function SettingsView({
       </Collapsible>
 
       <Collapsible icon={<SlidersHorizontal />} title="Behavior" summary="Windows power mode, stopping apps" {...group("behavior")}>
-        <Row title="Set Windows power mode with each mode" hint="Extreme: Best performance. Balanced: Balanced. Silent: Best power efficiency.">
+        <Row title="Set Windows power mode with each mode" hint="Extreme: Best performance. Balanced: Balanced. Super Battery: Best power efficiency.">
           <Switch label="Set Windows power mode with each mode" checked={settings.pairWindowsPowerMode} onChange={(pairWindowsPowerMode) => onChange({ pairWindowsPowerMode })} />
         </Row>
         <Row title="Ask before stopping" hint="Confirm before an app or service is stopped.">
