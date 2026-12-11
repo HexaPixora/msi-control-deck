@@ -121,3 +121,66 @@ export function Tabs<T extends string>({
     </div>
   );
 }
+
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "focus-visible:ring-ring/50 relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] disabled:opacity-50",
+        checked ? "bg-primary" : "bg-input",
+      )}
+    >
+      <span className={cn("bg-background block size-3.5 rounded-full shadow transition-transform", checked ? "translate-x-4" : "translate-x-0.5")} />
+    </button>
+  );
+}
+
+/** One choice out of a few, as a row of equal buttons. */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  disabled,
+}: {
+  value: T | null;
+  onChange: (value: T) => void;
+  options: { value: T; label: string; hint?: string }[];
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="bg-muted flex w-full items-center rounded-lg p-[3px] text-xs font-medium">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          role="radio"
+          aria-checked={value === option.value}
+          disabled={disabled}
+          title={option.hint}
+          onClick={() => value !== option.value && onChange(option.value)}
+          className={cn(
+            "focus-visible:ring-ring/50 h-7 flex-1 rounded-md px-2 whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] disabled:opacity-60",
+            value === option.value ? "bg-background text-foreground dark:bg-input/60 shadow-sm" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="mb-1.5 flex items-center justify-between px-1">
+      <h2 className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">{children}</h2>
+      {action}
+    </div>
+  );
+}

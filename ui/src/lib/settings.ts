@@ -1,4 +1,5 @@
 import { request } from "./bridge";
+import type { Profile } from "./profiles";
 
 export interface Settings {
   theme: "dark" | "light" | "system";
@@ -13,6 +14,8 @@ export interface Settings {
   /** List Windows and security components (they can never be stopped). */
   showProtected: boolean;
   refresh: "normal" | "slow";
+  /** The user's own profiles; the built-in ones are not stored. */
+  profiles: Profile[];
 }
 
 export const defaultSettings: Settings = {
@@ -24,6 +27,7 @@ export const defaultSettings: Settings = {
   showMemory: true,
   showProtected: true,
   refresh: "normal",
+  profiles: [],
 };
 
 export interface SettingsReply {
@@ -34,7 +38,9 @@ export interface SettingsReply {
 export async function loadSettings(): Promise<{ settings: Settings; autostart: boolean }> {
   try {
     const reply = await request<SettingsReply>("get-settings");
-    return { settings: { ...defaultSettings, ...(reply.settings ?? {}) }, autostart: reply.autostart };
+    const settings = { ...defaultSettings, ...(reply.settings ?? {}) };
+    if (!Array.isArray(settings.profiles)) settings.profiles = [];
+    return { settings, autostart: reply.autostart };
   } catch {
     return { settings: defaultSettings, autostart: true };
   }
