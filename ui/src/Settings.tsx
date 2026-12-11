@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Gamepad2, Info, LayoutDashboard, MonitorCog, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
+import { AboutBody, useAboutSummary } from "@/About";
 import { Collapsible, Segmented, Switch } from "@/components/ui";
 import { GameModeSettingsBlock, GamePickers, gamesGroupSummary } from "@/GameMode";
 import { GamesList } from "@/Games";
@@ -47,7 +48,7 @@ export function SettingsView({
 }) {
   const [autostartNote, setAutostartNote] = useState<string | null>(null);
   const updates = useUpdates();
-  const firmware = status?.firmware.state;
+  const aboutSummary = useAboutSummary(status);
   const own = settings.profiles.length;
   const shown = [settings.showSensors && "Status strip", settings.showMemory && "Memory"].filter(Boolean);
 
@@ -139,15 +140,8 @@ export function SettingsView({
         <UpdatesBody updates={updates} />
       </Collapsible>
 
-      <Collapsible icon={<Info />} title="About" summary={`Background service ${status?.agentVersion ?? "offline"}`} {...group("about")}>
-        <Row title="Background service">
-          <span className="text-muted-foreground tabular-nums">{status?.agentVersion ?? "offline"}</span>
-        </Row>
-        <Row title="Firmware">
-          <span className="text-muted-foreground select-text">
-            {firmware ? `${firmware.controllerVersion}${firmware.isVerifiedController ? "" : " (unverified)"}` : "not available"}
-          </span>
-        </Row>
+      <Collapsible icon={<Info />} title="About this laptop" summary={aboutSummary} {...group("about")}>
+        <AboutBody status={status} />
       </Collapsible>
     </>
   );

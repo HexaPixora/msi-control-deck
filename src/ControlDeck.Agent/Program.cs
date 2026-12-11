@@ -10,6 +10,8 @@ builder.Services.AddSingleton<ControlDeck.Windows.Control.MemoryCleaner>();
 builder.Services.AddSingleton<AutoBoostStore>();
 builder.Services.AddSingleton<CpuMeter>();
 builder.Services.AddSingleton<BatteryMeter>();
+builder.Services.AddSingleton<DriveReader>();
+builder.Services.AddSingleton<DeviceInfo>();
 builder.Services.AddSingleton<FirmwareMonitor>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
 builder.Services.AddSingleton<LagRecorder>();

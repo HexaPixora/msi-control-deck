@@ -72,6 +72,9 @@ public static class AgentProtocol
     /// </summary>
     public const string CpuClock = "cpu-clock";
 
+    /// <summary>Read-only: drive health and the laptop's details (model, BIOS, CPU, memory, graphics, Windows).</summary>
+    public const string DeviceInfo = "device-info";
+
     /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
     public const string Autostart = "autostart";
 
@@ -91,7 +94,7 @@ public static class AgentProtocol
     public const string LagGamesSet = "lag-games-set";
 
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, DeviceInfo };
 
     /// <summary>
     /// Commands that change the system or the agent's saved state. Only the tray

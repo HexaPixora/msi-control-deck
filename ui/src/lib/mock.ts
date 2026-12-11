@@ -1,5 +1,6 @@
 import type { CoolingCheckResult, LagReport, LagStatus } from "./lag";
 import type { AppInfo, ServiceInfo, StatusReport } from "./types";
+import { deviceInfoSample } from "./device-mock";
 
 // Sample data for running the UI in a browser without the tray host.
 
@@ -255,6 +256,7 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
     },
     "pick-exe": { path: "C:\\Games\\Sample\\game.exe", name: "Sample Game" },
     "game-gpu-prefer": true,
+    "device-info": command === "device-info" ? deviceInfoSample() : null,
   };
   // Open the dev page with ?slow to hold answers back and look at the loading states.
   const slow = new URLSearchParams(location.search).has("slow") ? 2500 : 0;

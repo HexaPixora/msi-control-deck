@@ -26,6 +26,7 @@ public sealed class PipeServer(
     CpuMeter cpuMeter,
     BatteryMeter batteryMeter,
     LagRecorder lagRecorder,
+    DeviceInfo deviceInfo,
     ILogger<PipeServer> logger)
     : BackgroundService
 {
@@ -175,6 +176,7 @@ public sealed class PipeServer(
                     ? AgentResponse.Success(request.Id, SetCpuClock(mhz))
                     : AgentResponse.Failure(request.Id, "argument must be 4200, 3800, 3400 or 0"),
                 AgentProtocol.LagStatus => AgentResponse.Success(request.Id, lagRecorder.Status()),
+                AgentProtocol.DeviceInfo => AgentResponse.Success(request.Id, deviceInfo.Read(Version)),
                 AgentProtocol.CoolingCheck => AgentResponse.Success(request.Id, lagRecorder.CheckCooling()),
                 AgentProtocol.LagStart => AgentResponse.Success(request.Id, lagRecorder.Start()),
                 AgentProtocol.LagStop => AgentResponse.Success(request.Id, lagRecorder.Stop()),
