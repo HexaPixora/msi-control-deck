@@ -12,6 +12,7 @@ public partial class App : Application
     private Forms.NotifyIcon? _tray;
     private PanelWindow? _panel;
     private GameModeService? _gameMode;
+    private ScreenColourService? _screenColour;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -35,7 +36,9 @@ public partial class App : Application
         }
 
         _gameMode = new GameModeService();
-        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode };
+        _screenColour = new ScreenColourService();
+        _screenColour.ApplySaved();
+        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode, ScreenColour = _screenColour };
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
@@ -88,6 +91,10 @@ public partial class App : Application
         // A game still running: put the earlier profile back before the watcher goes away.
         _gameMode?.Shutdown(TimeSpan.FromSeconds(10));
         _gameMode?.Dispose();
+
+        // Leave the screen in its own colours once nothing is left to keep Warm on.
+        _screenColour?.Restore();
+        _screenColour?.Dispose();
 
         if (_tray is not null)
         {

@@ -47,6 +47,9 @@ public partial class PanelWindow : Window
     /// <summary>Watches for listed games; the panel only reads its state.</summary>
     internal GameModeService? GameMode { get; init; }
 
+    /// <summary>The built-in screen's colour choice.</summary>
+    internal ScreenColourService? ScreenColour { get; init; }
+
     public void TogglePanel()
     {
         // A tray click while the panel is open first deactivates (and hides) it;
@@ -199,6 +202,33 @@ public partial class PanelWindow : Window
             {
                 var problem = GameMode?.PreferGpuNow(arg);
                 Reply(new { id, ok = problem is null, data = problem is null, error = problem });
+                return;
+            }
+
+            if (command == "screen-colour-status")
+            {
+                Reply(new { id, ok = ScreenColour is not null, data = ScreenColour?.Status });
+                return;
+            }
+
+            if (command == "screen-colour-set")
+            {
+                if (ScreenColour is null || !ControlDeck.Core.Display.ScreenColour.TryParse(arg, out var mode))
+                {
+                    Reply(new { id, ok = false, error = "unknown screen colour" });
+                    return;
+                }
+
+                var problem = ScreenColour.Set(mode);
+                Reply(new { id, ok = problem is null, data = ScreenColour.Status, error = problem });
+                return;
+            }
+
+            if (command == "open-night-light")
+            {
+                // Windows' own setting, for a schedule or a stronger warm tint.
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:nightlight") { UseShellExecute = true });
+                Reply(new { id, ok = true, data = true });
                 return;
             }
 

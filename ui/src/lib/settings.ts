@@ -31,6 +31,9 @@ export const defaultGameMode: GameModeSettings = {
   closeApps: [],
 };
 
+/** The built-in screen's colours, set by the tray app with a gamma ramp. */
+export type ScreenColour = "default" | "warm";
+
 export interface Settings {
   theme: "dark" | "light" | "system";
   /** Panel stays open when another window is clicked. */
@@ -47,6 +50,7 @@ export interface Settings {
   /** The user's own profiles; the built-in ones are not stored. */
   profiles: Profile[];
   gameMode: GameModeSettings;
+  screenColour: ScreenColour;
 }
 
 export const defaultSettings: Settings = {
@@ -60,6 +64,7 @@ export const defaultSettings: Settings = {
   refresh: "normal",
   profiles: [],
   gameMode: defaultGameMode,
+  screenColour: "default",
 };
 
 export interface SettingsReply {
@@ -74,6 +79,7 @@ export async function loadSettings(): Promise<{ settings: Settings; autostart: b
     if (!Array.isArray(settings.profiles)) settings.profiles = [];
     settings.gameMode = { ...defaultGameMode, ...(settings.gameMode ?? {}) };
     if (!Array.isArray(settings.gameMode.closeApps)) settings.gameMode.closeApps = [];
+    if (settings.screenColour !== "warm") settings.screenColour = "default";
     return { settings, autostart: reply.autostart };
   } catch {
     return { settings: defaultSettings, autostart: true };
