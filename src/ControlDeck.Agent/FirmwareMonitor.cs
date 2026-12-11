@@ -52,6 +52,23 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : Backgroun
         }
     }
 
+    /// <summary>Runs the whole graphics switch sequence while holding the firmware channel.</summary>
+    public GpuSwitchResult SwitchGpu(GpuMode mode, IGpuSwitchVariable variable)
+    {
+        lock (_channel)
+        {
+            if (_transport is null || _reader is null || _latest.State is null)
+            {
+                return new GpuSwitchResult(false, false, _latest.Error ?? "The firmware is not available.");
+            }
+
+            var writer = new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy());
+            var result = new GpuSwitcher(variable, writer).Switch(mode, _latest.State);
+            logger.LogInformation("Graphics mode {Mode}: applied={Applied} {Message}", mode, result.Applied, result.Message);
+            return result;
+        }
+    }
+
     private FirmwareWriteResult Write(string what, Func<FirmwareWriter, FirmwareWriteResult> action)
     {
         lock (_channel)

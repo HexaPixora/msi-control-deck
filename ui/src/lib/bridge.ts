@@ -31,7 +31,7 @@ webview?.addEventListener("message", (event) => {
   else waiter.reject(new Error(reply.error ?? "request failed"));
 });
 
-export function request<T>(command: string, arg?: string): Promise<T> {
+export function request<T>(command: string, arg?: string, timeoutMs = 15000): Promise<T> {
   if (!webview) return mockReply(command, arg) as Promise<T>;
 
   const id = `r${++counter}`;
@@ -40,6 +40,6 @@ export function request<T>(command: string, arg?: string): Promise<T> {
     webview.postMessage({ id, command, arg });
     setTimeout(() => {
       if (pending.delete(id)) reject(new Error("host did not answer"));
-    }, 15000);
+    }, timeoutMs);
   });
 }

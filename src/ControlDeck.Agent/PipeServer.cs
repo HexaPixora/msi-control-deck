@@ -153,6 +153,12 @@ public sealed class PipeServer(
                     ["low-power", .. var o] when IsModeOption(o) => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.LowPower, o.Length == 0)),
                     _ => AgentResponse.Failure(request.Id, "argument must be highest, balanced or low-power"),
                 },
+                AgentProtocol.GpuSwitchSet => request.Arg switch
+                {
+                    "hybrid" => AgentResponse.Success(request.Id, firmware.SwitchGpu(ControlDeck.Core.Firmware.GpuMode.Hybrid, new ControlDeck.Windows.Firmware.GpuSwitchVariable())),
+                    "integrated" => AgentResponse.Success(request.Id, firmware.SwitchGpu(ControlDeck.Core.Firmware.GpuMode.Integrated, new ControlDeck.Windows.Firmware.GpuSwitchVariable())),
+                    _ => AgentResponse.Failure(request.Id, "argument must be hybrid or integrated"),
+                },
                 AgentProtocol.Autostart => request.Arg is "on" or "off"
                     ? AgentResponse.Success(request.Id, SetAutostart(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),

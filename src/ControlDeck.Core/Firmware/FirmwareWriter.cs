@@ -94,6 +94,48 @@ public sealed class FirmwareWriter(
         return new FirmwareWriteResult(false, $"Performance mode did not change: {reason}.", after);
     }
 
+    /// <summary>
+    /// The firmware half of a GPU mode switch, in the order MSI's software uses:
+    /// request the switch at 0xD1, wait, check that the firmware reports it as
+    /// armed (status bit 1), then set 0xBE so the laptop powers back on after
+    /// the shutdown. If the firmware does not arm, 0xD1 is put back.
+    /// </summary>
+    public GpuSwitchArmResult ArmGpuSwitch(FirmwareState current)
+    {
+        var before = reader.ReadGpuSwitchRegisters();
+        var request = (byte)((before.ApStatus & 0xFC) | FirmwareMap.GpuSwitchRequested);
+
+        var decision = policy.Evaluate(current, FirmwareMap.GpuSwitchRequestAddress, request);
+        if (!decision.Allowed)
+        {
+            return new GpuSwitchArmResult(false, false, $"Write refused: {decision.Reason}.");
+        }
+
+        var accepted = SetData(FirmwareMap.GpuSwitchRequestAddress, request);
+        _pause(GpuSwitchSettle);
+
+        var after = reader.ReadGpuSwitchRegisters();
+        if (!after.SwitchArmed)
+        {
+            var restored = policy.Evaluate(current, FirmwareMap.GpuSwitchRequestAddress, before.SwitchRegister).Allowed
+                           && SetData(FirmwareMap.GpuSwitchRequestAddress, before.SwitchRegister);
+            var why = accepted
+                ? $"the firmware did not confirm the request (status 0x{after.ApStatus:X2})"
+                : "the firmware reported a failure";
+            return new GpuSwitchArmResult(
+                false,
+                false,
+                $"The graphics switch was not armed: {why}. The request was {(restored ? "withdrawn" : "not withdrawn")}.");
+        }
+
+        var wakeDecision = policy.Evaluate(current, FirmwareMap.GpuSwitchWakeAddress, FirmwareMap.GpuSwitchWakeOn);
+        var wake = wakeDecision.Allowed && SetData(FirmwareMap.GpuSwitchWakeAddress, FirmwareMap.GpuSwitchWakeOn);
+        return new GpuSwitchArmResult(true, wake, "The graphics switch is armed.");
+    }
+
+    /// <summary>MSI's software waits two seconds between the request and the check.</summary>
+    public static readonly TimeSpan GpuSwitchSettle = TimeSpan.FromSeconds(2);
+
     private bool SetData(byte address, byte value)
     {
         var package = new byte[FirmwareMap.PackageSize];

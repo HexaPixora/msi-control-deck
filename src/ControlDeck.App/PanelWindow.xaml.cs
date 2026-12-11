@@ -143,6 +143,15 @@ public partial class PanelWindow : Window
                 return;
             }
 
+            if (command == "shut-down")
+            {
+                // A normal shutdown, not a forced one: programs with unsaved work can still stop it.
+                var tool = System.IO.Path.Combine(Environment.SystemDirectory, "shutdown.exe");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tool, "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
+                Reply(new { id, ok = true, data = true });
+                return;
+            }
+
             if (command == "get-settings")
             {
                 Reply(new { id, ok = true, data = new { settings = SettingsStore.Load(), autostart = SettingsStore.Autostart } });

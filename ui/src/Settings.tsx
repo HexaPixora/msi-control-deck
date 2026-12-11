@@ -1,18 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card } from "@/components/ui";
-import { request } from "@/lib/bridge";
+import { GraphicsSection } from "@/Graphics";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-interface GpuSwitchInfo {
-  available: boolean;
-  error: string | null;
-  switchSupported: boolean;
-  integratedSupported: boolean;
-  discreteSupported: boolean;
-  currentMode: number;
-}
 
 function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
   return (
@@ -74,9 +65,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-// Only mode 0 has been identified on the laptop so far; other values are shown as numbers.
-const gpuModes = ["MSHybrid (automatic switching)"];
-
 export function SettingsView({
   settings,
   onChange,
@@ -90,12 +78,7 @@ export function SettingsView({
   onAutostart: (on: boolean) => Promise<string | null>;
   status: StatusReport | null;
 }) {
-  const [gpu, setGpu] = useState<GpuSwitchInfo | null>(null);
   const [autostartNote, setAutostartNote] = useState<string | null>(null);
-
-  useEffect(() => {
-    request<GpuSwitchInfo>("gpu-switch").then(setGpu, () => setGpu(null));
-  }, []);
 
   const firmware = status?.firmware.state;
 
@@ -148,6 +131,8 @@ export function SettingsView({
         </Row>
       </Section>
 
+      <GraphicsSection />
+
       <Section title="Appearance">
         <Row title="Theme">
           <Choice
@@ -170,18 +155,6 @@ export function SettingsView({
         <Row title="Firmware">
           <span className="text-muted-foreground select-text">
             {firmware ? `${firmware.controllerVersion}${firmware.isVerifiedController ? "" : " (unverified)"}` : "not available"}
-          </span>
-        </Row>
-        <Row
-          title="Graphics mode"
-          hint={
-            gpu?.available
-              ? `Read from the BIOS. Integrated only: ${gpu.integratedSupported ? "supported" : "not supported"}. Discrete only: ${gpu.discreteSupported ? "supported" : "not supported"}.`
-              : (gpu?.error ?? undefined)
-          }
-        >
-          <span className="text-muted-foreground max-w-36 text-right">
-            {gpu?.available ? (gpuModes[gpu.currentMode] ?? `Mode ${gpu.currentMode}`) : "not available"}
           </span>
         </Row>
       </Section>

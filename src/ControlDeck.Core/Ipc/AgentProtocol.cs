@@ -46,6 +46,12 @@ public static class AgentProtocol
     /// </summary>
     public const string PerformanceMode = "performance-mode";
 
+    /// <summary>
+    /// Argument: "hybrid" or "integrated". Writes the BIOS graphics setting and
+    /// arms the switch in the firmware; it takes effect after a shutdown.
+    /// </summary>
+    public const string GpuSwitchSet = "gpu-switch-set";
+
     /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
     public const string Autostart = "autostart";
 
@@ -54,7 +60,7 @@ public static class AgentProtocol
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
