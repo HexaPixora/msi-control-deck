@@ -160,6 +160,16 @@ public class GameModePlannerTests
     }
 
     [Fact]
+    public void What_could_not_be_put_back_is_not_changed()
+    {
+        // A power plan left mixed by an older version (E-cores 99, P-cores 100) matches no choice,
+        // and an unknown mode has no command: Game Mode leaves both as they are.
+        var mixed = new MachineState(true, PerformanceMode.Unknown, false, RuleOff, false, null);
+        var steps = Commands(GameModePlanner.Start(mixed, Performance, boostAtStart: true, pairWindowsPowerMode: true));
+        Assert.Equal(["cooler-boost on"], steps.Where(s => !s.StartsWith("auto-boost-set", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void A_steady_clock_set_before_the_game_comes_back()
     {
         var snapshot = GameModeSnapshot.Take("game", Desk(cpu: "3400"), DateTimeOffset.UnixEpoch);

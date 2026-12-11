@@ -63,6 +63,9 @@ public sealed record GameModeSnapshot(
 /// panel already sends are used (performance mode, the automatic Cooler Boost
 /// rule, Cooler Boost and the CPU cap), and a step is left out when the laptop
 /// is already set that way. Mirrors <c>applyProfile</c> in ui/src/lib/profiles.ts.
+/// A setting whose current value cannot be named (an unknown performance mode,
+/// or a power plan that matches no offered CPU choice) is left alone, because
+/// it could not be put back afterwards.
 /// </summary>
 public static class GameModePlanner
 {
@@ -71,7 +74,10 @@ public static class GameModePlanner
         var steps = new List<AgentStep>();
         if (now.FirmwareAvailable)
         {
-            AddMode(steps, now, ModeFromArg(profile.Mode), pairWindowsPowerMode);
+            if (now.Mode != PerformanceMode.Unknown)
+            {
+                AddMode(steps, now, ModeFromArg(profile.Mode), pairWindowsPowerMode);
+            }
 
             var wantRule = profile.Cooling == "auto";
             AddRule(steps, now, wantRule);
@@ -88,7 +94,11 @@ public static class GameModePlanner
             AddBoost(steps, now, wantBoost);
         }
 
-        AddCpu(steps, now, profile.Cpu);
+        if (now.Cpu is not null)
+        {
+            AddCpu(steps, now, profile.Cpu);
+        }
+
         return steps;
     }
 
