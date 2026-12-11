@@ -97,6 +97,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       status.firmware.state!.coolerBoost = _arg === "on";
       return { applied: true, message: `Cooler Boost is ${_arg}.` };
     })(),
+    "performance-mode": command !== "performance-mode" ? null : (() => {
+      status.firmware.state!.performanceMode = _arg === "highest" ? "Highest" : "LowPower";
+      return { applied: true, message: "Performance mode changed." };
+    })(),
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
   };

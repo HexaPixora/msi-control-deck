@@ -83,11 +83,13 @@ function Sensors({ status, onChanged }: { status: StatusReport; onChanged: () =>
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  const toggleBoost = async (on: boolean) => {
+  const toggleBoost = (on: boolean) => write("cooler-boost", on ? "on" : "off");
+
+  const write = async (command: string, arg: string) => {
     setBusy(true);
     setNote(null);
     try {
-      const result = await request<FirmwareWriteResult>("cooler-boost", on ? "on" : "off");
+      const result = await request<FirmwareWriteResult>(command, arg);
       if (!result.applied) setNote(result.message);
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
@@ -121,7 +123,30 @@ function Sensors({ status, onChanged }: { status: StatusReport; onChanged: () =>
         <Stat icon={<Fan className="size-3.5" />} label="Fan" value={state.fanRpm.toLocaleString()} unit="RPM" />
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Badge>Performance: {state.performanceMode === "LowPower" ? "Low power" : state.performanceMode}</Badge>
+        <div role="radiogroup" aria-label="Performance mode" className="bg-muted inline-flex items-center rounded-md p-[2px] text-[11px] font-medium">
+          {(
+            [
+              ["Highest", "highest", "Highest"],
+              ["LowPower", "low-power", "Low power"],
+            ] as const
+          ).map(([mode, arg, label]) => (
+            <button
+              key={mode}
+              role="radio"
+              aria-checked={state.performanceMode === mode}
+              disabled={busy}
+              onClick={() => state.performanceMode !== mode && void write("performance-mode", arg)}
+              title={mode === "Highest" ? "Full performance (MSI Center: Extreme / Balanced)" : "Low power, quieter (MSI Center: Silent)"}
+              className={cn(
+                "focus-visible:ring-ring/50 rounded px-2 py-0.5 whitespace-nowrap outline-none focus-visible:ring-[3px] disabled:opacity-60",
+                state.performanceMode === mode ? "bg-background text-foreground dark:bg-input/60 shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {state.performanceMode !== "Highest" && state.performanceMode !== "LowPower" && <Badge>Performance: {state.performanceMode}</Badge>}
         <Badge>Fan: {state.fanMode}</Badge>
         <button
           role="switch"

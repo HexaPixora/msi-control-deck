@@ -144,6 +144,12 @@ public sealed class PipeServer(
                 AgentProtocol.CoolerBoost => request.Arg is "on" or "off"
                     ? AgentResponse.Success(request.Id, firmware.SetCoolerBoost(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
+                AgentProtocol.PerformanceMode => request.Arg switch
+                {
+                    "highest" => AgentResponse.Success(request.Id, firmware.SetPerformanceMode(ControlDeck.Core.Firmware.PerformanceMode.Highest)),
+                    "low-power" => AgentResponse.Success(request.Id, firmware.SetPerformanceMode(ControlDeck.Core.Firmware.PerformanceMode.LowPower)),
+                    _ => AgentResponse.Failure(request.Id, "argument must be highest or low-power"),
+                },
                 _ => AgentResponse.Failure(request.Id, "unknown command"),
             };
         }
