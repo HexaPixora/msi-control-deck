@@ -1,13 +1,14 @@
-import { BatteryCharging, ChevronRight, Cpu, Eraser, Fan, Gauge, Layers, LoaderCircle, MemoryStick, ShieldAlert } from "lucide-react";
+import { BatteryCharging, ChevronRight, Cpu, Eraser, Fan, Gauge, Layers, LoaderCircle, MemoryStick, PlugZap, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, Card, IconTile, Progress, Section } from "@/components/ui";
 import { gpuModeName, useGpuSwitch } from "@/Graphics";
+import { powerSourceValue } from "@/PowerSource";
 import { StorageSection } from "@/Storage";
 import { request } from "@/lib/bridge";
 import { useNotify } from "@/lib/notify";
 import { chargeOptions, coolingOptions, cpuName, currentCharge, currentCooling, currentCpu, currentMode, modeOptions } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
-import type { FreeMemoryResult, StatusReport } from "@/lib/types";
+import type { FreeMemoryResult, GameModeStatus, StatusReport } from "@/lib/types";
 import { formatBytes } from "@/lib/utils";
 
 /** Shown in place of the controls when the agent cannot read the firmware. */
@@ -97,7 +98,19 @@ function OverviewRow({ icon, label, value, tone, onClick }: { icon: React.ReactN
 const label = <T extends string>(options: { value: T; label: string }[], value: T | null) => options.find((o) => o.value === value)?.label ?? "Mixed";
 
 /** What is set now, one row per control, each opening the tab where it can be changed. */
-function Overview({ status, onOpen }: { status: StatusReport; onOpen: (tab: "performance" | "battery") => void }) {
+function Overview({
+  status,
+  settings,
+  gameMode,
+  onOpen,
+  onPowerSource,
+}: {
+  status: StatusReport;
+  settings: Settings;
+  gameMode: GameModeStatus | null | undefined;
+  onOpen: (tab: "performance" | "battery") => void;
+  onPowerSource: () => void;
+}) {
   const gpu = useGpuSwitch().info;
   const state = status.firmware.state!;
   const pending = gpu?.available && gpu.switchSupported && gpu.requestedMode !== gpu.currentMode;
@@ -119,19 +132,34 @@ function Overview({ status, onOpen }: { status: StatusReport; onOpen: (tab: "per
         onClick={() => onOpen("performance")}
       />
       {status.cpu && <OverviewRow icon={<Cpu />} label="CPU speed" value={cpuName(currentCpu(status)) ?? "Mixed"} onClick={() => onOpen("performance")} />}
+      <OverviewRow icon={<PlugZap />} label="Power source" value={powerSourceValue(status, settings, gameMode)} onClick={onPowerSource} />
       <OverviewRow icon={<BatteryCharging />} label="Charge limit" value={charge} onClick={() => onOpen("battery")} />
       <OverviewRow icon={<Layers />} label="Graphics" value={graphics} tone={pending ? "text-warn" : undefined} onClick={() => onOpen("battery")} />
     </section>
   );
 }
 
-export function Home({ status, settings, onChanged, onOpen }: { status: StatusReport; settings: Settings; onChanged: () => void; onOpen: (tab: "performance" | "battery") => void }) {
+export function Home({
+  status,
+  settings,
+  gameMode,
+  onChanged,
+  onOpen,
+  onPowerSource,
+}: {
+  status: StatusReport;
+  settings: Settings;
+  gameMode: GameModeStatus | null | undefined;
+  onChanged: () => void;
+  onOpen: (tab: "performance" | "battery") => void;
+  onPowerSource: () => void;
+}) {
   return (
     <>
       {status.firmware.state ? (
         <>
           <UnverifiedNotice status={status} />
-          <Overview status={status} onOpen={onOpen} />
+          <Overview status={status} settings={settings} gameMode={gameMode} onOpen={onOpen} onPowerSource={onPowerSource} />
         </>
       ) : (
         <FirmwareMissing status={status} />

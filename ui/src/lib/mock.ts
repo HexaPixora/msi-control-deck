@@ -1,5 +1,5 @@
 import type { CoolingCheckResult, LagReport, LagStatus } from "./lag";
-import type { AppInfo, ServiceInfo, StatusReport } from "./types";
+import type { AppInfo, HistoryReport, HistorySample, ServiceInfo, StatusReport } from "./types";
 import { deviceInfoSample } from "./device-mock";
 
 // Sample data for running the UI in a browser without the tray host.
@@ -233,6 +233,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
             ? { applied: true, shutdownNeeded: true, message: "Shut down to finish. The laptop turns itself back on in the new graphics mode." }
             : { applied: true, shutdownNeeded: false, message: "The pending graphics switch was withdrawn." }),
     "shut-down": true,
+    "fn-keys-status": { listening: true, error: null, msiBroker: true, msiCenter: true, lastKey: "MicMute", lastKeyAt: new Date().toISOString(), lightsProblem: null },
+    "fn-keys": { available: true, error: null, fnLock: false, msiFlag: true, micLight: false, speakerLight: false, keyFlagsRaw: 0x1f, micLightRaw: 0x48, speakerLightRaw: 0x00 },
+    "fn-keys-sample": true,
+    "mute-light": { applied: true, message: "The microphone light is on." },
     "update-check": { current: "0.7.1", latest: "0.8.0", available: true, notes: null, error: null },
     "update-install": { started: true, message: "Installing 0.8.0. Control Deck will reopen when it is done." },
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
@@ -254,6 +258,14 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       message: "Game Mode on for Sample Game: Performance, Cooler Boost on, WSL shut down, 2.1 GB freed",
       warn: false,
     },
+    history: command === "history" ? mockHistory() : null,
+    // Open the dev page with ?unplug to see the power source change message; it repeats every 15 s.
+    "power-source-status": {
+      source: "battery",
+      seq: new URLSearchParams(location.search).has("unplug") ? 1 + Math.floor((Date.now() - pageLoaded) / 15000) : 0,
+      message: "Unplugged: Quiet applied",
+      warn: false,
+    },
     "pick-exe": { path: "C:\\Games\\Sample\\game.exe", name: "Sample Game" },
     "game-gpu-prefer": true,
     "device-info": command === "device-info" ? deviceInfoSample() : null,
@@ -263,4 +275,32 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
   return new Promise((resolve) =>
     setTimeout(() => resolve(data[command] ?? null), slow + (command === "cooling-check" ? 3000 : command.includes("stop") || command === "free-memory" ? 700 : 120)),
   );
+}
+
+/** Ten minutes of made-up readings that move with the clock: a hot idle CPU and a short game-like burst. */
+function mockHistory(): HistoryReport {
+  const interval = 2;
+  const now = Date.now();
+  const samples: HistorySample[] = [];
+  // Open the dev page with ?fresh to see a history only a minute long, as after the agent starts.
+  const count = new URLSearchParams(location.search).has("fresh") ? 30 : 300;
+  for (let i = count - 1; i >= 0; i--) {
+    const t = now - i * interval * 1000;
+    const k = t / 1000;
+    const burst = Math.max(0, Math.sin(k / 90)) ** 3;
+    const wobble = Math.sin(k / 7) * 1.5 + Math.sin(k / 23) * 2;
+    samples.push({
+      at: new Date(t).toISOString(),
+      cpuTemperatureC: Math.round(88 + burst * 7 + wobble),
+      gpuTemperatureC: Math.round(66 + burst * 12 + wobble / 2),
+      cpuSpeedGhz: Math.round((2.3 + burst * 1.5 + Math.sin(k / 5) * 0.25) * 100) / 100,
+      fanRpm: Math.round((3100 + burst * 1900 + Math.sin(k / 31) * 120) / 10) * 10,
+      gpuPowerW: i > 150 ? null : Math.round((12 + burst * 38 + Math.abs(wobble)) * 10) / 10,
+      cpuLoadPercent: Math.round(Math.min(100, 14 + burst * 60 + Math.abs(Math.sin(k / 3)) * 18)),
+      gpuLoadPercent: i > 150 ? null : Math.round(Math.min(100, 2 + burst * 85)),
+    });
+  }
+  // Like the agent: at most about 150 points.
+  const every = Math.ceil(samples.length / 150);
+  return { intervalSeconds: interval, capacity: 300, samples: samples.filter((_, i) => (samples.length - 1 - i) % every === 0), gpuError: null };
 }

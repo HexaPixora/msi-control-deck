@@ -54,6 +54,41 @@ public sealed class FirmwareWriter(
     }
 
     /// <summary>
+    /// Lights or clears a mute light the way MSI's broker does: read the
+    /// register, change bit 1 only, write once, read back. The address is
+    /// fixed by <paramref name="light"/>; no other register can be reached.
+    /// <paramref name="state"/> is the latest full read, used for the
+    /// controller check, so a key press costs three calls instead of twenty.
+    /// </summary>
+    public FirmwareWriteResult SetMuteLight(MuteLight light, bool lit, FirmwareState state)
+    {
+        var before = reader.ReadMuteLightRegister(light);
+        var value = FirmwareWritePolicy.WithMuteLight(before, lit);
+        var name = light == MuteLight.Mic ? "microphone" : "speaker";
+        if (before == value)
+        {
+            return new FirmwareWriteResult(true, $"The {name} light is already {(lit ? "on" : "off")}.", state);
+        }
+
+        var decision = policy.EvaluateMuteLight(state, light, before, value);
+        if (!decision.Allowed)
+        {
+            return new FirmwareWriteResult(false, $"Write refused: {decision.Reason}.", state);
+        }
+
+        var address = light == MuteLight.Mic ? FirmwareMap.MicLightAddress : FirmwareMap.SpeakerLightAddress;
+        var accepted = SetData(address, value);
+        var after = reader.ReadMuteLightRegister(light);
+        if (after == value)
+        {
+            return new FirmwareWriteResult(true, $"The {name} light is {(lit ? "on" : "off")}.", state);
+        }
+
+        var reason = accepted ? $"the controller reads 0x{after:X2}, expected 0x{value:X2}" : "the firmware reported a failure";
+        return new FirmwareWriteResult(false, $"The {name} light did not change: {reason}.", state);
+    }
+
+    /// <summary>
     /// Switches the firmware performance mode by writing 0xD2, as MSI's own
     /// software does. Only the two values recorded on this laptop are offered:
     /// C4 (MSI Center "Extreme" and "Balanced") and C2 (MSI Center "Silent").

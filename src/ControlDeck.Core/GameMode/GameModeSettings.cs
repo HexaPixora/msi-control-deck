@@ -80,8 +80,8 @@ public sealed record GameModeSettings(
             PairWindowsPowerMode: Bool(root, "pairWindowsPowerMode", true));
     }
 
-    /// <summary>A built-in profile, or one of the user's own; the first built-in one when the id is unknown.</summary>
-    public static GameProfile ResolveProfile(JsonElement root, string? id)
+    /// <summary>A built-in profile, or one of the user's own; <paramref name="fallback"/> (else the first built-in one) when the id is unknown.</summary>
+    public static GameProfile ResolveProfile(JsonElement root, string? id, GameProfile? fallback = null)
     {
         if (GameProfile.BuiltIn.FirstOrDefault(p => p.Id == id) is { } builtIn)
         {
@@ -93,7 +93,7 @@ public sealed record GameModeSettings(
             .FirstOrDefault(p => p.Id.Length > 0 && p.Id == id && p.IsValid);
         if (custom is null)
         {
-            return GameProfile.BuiltIn[0];
+            return fallback ?? GameProfile.BuiltIn[0];
         }
 
         // A CPU choice Game Mode does not know is left as it is.

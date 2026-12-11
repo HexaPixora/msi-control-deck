@@ -5,15 +5,16 @@ import { Home } from "@/Home";
 import { GameModeBadge, useGameModeStatus } from "@/GameMode";
 import { useCoolingCheck, useLagDetective, type DiagnosticsGroup } from "@/LagReport";
 import { Performance } from "@/Performance";
+import { usePowerSourceStatus } from "@/PowerSource";
 import { BatteryView } from "@/Power";
 import { SettingsView, type SettingsGroup } from "@/Settings";
 import { ProfileChips, RecordingBadge, RunningBadges, StatusStrip } from "@/StatusStrip";
 import { Splash, StatusSkeleton } from "@/Loading";
 import { Badge, Button, Card, NavBar } from "@/components/ui";
 import { batteryNow, useBattery } from "@/lib/battery";
-import { isHosted, request } from "@/lib/bridge";
+import { isHosted, onHostEvent, request } from "@/lib/bridge";
 import { useControls } from "@/lib/controls";
-import { NotifyProvider } from "@/lib/notify";
+import { NotifyProvider, useNotify } from "@/lib/notify";
 import { applyTheme, defaultSettings, intervals, loadSettings, saveSettings, type Settings } from "@/lib/settings";
 import type { AppInfo, ServiceInfo, StatusReport } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,10 @@ function Deck() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [autostart, setAutostart] = useState(true);
   const latestSettings = useRef<Settings>(defaultSettings);
+  const notify = useNotify();
+
+  // The tray app watches the CPU temperature; while the panel is open its warning shows here.
+  useEffect(() => onHostEvent("temp-alert", (message) => notify(message, "warn")), [notify]);
 
   useEffect(() => {
     void loadSettings().then((loaded) => {
@@ -107,6 +112,7 @@ function Deck() {
   const lag = useLagDetective();
   const cooling = useCoolingCheck();
   const gameMode = useGameModeStatus();
+  usePowerSourceStatus();
 
   const reloadStatus = status.reload;
   const reloadApps = apps.reload;
@@ -185,7 +191,7 @@ function Deck() {
         key={view}
         className={cn("enter flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-0.5 pb-3", view !== "apps" && "overflow-y-auto")}
       >
-        {view === "home" && needsStatus((report) => <Home status={report} settings={settings} onChanged={refresh} onOpen={setView} />)}
+        {view === "home" && needsStatus((report) => <Home status={report} settings={settings} gameMode={gameMode} onChanged={refresh} onOpen={setView} onPowerSource={() => openGroup("power")} />)}
         {view === "performance" && needsStatus((report) => (
             <Performance
               status={report}
