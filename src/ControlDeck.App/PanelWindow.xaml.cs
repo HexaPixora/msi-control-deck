@@ -47,6 +47,9 @@ public partial class PanelWindow : Window
     /// <summary>Watches for listed games; the panel only reads its state.</summary>
     internal GameModeService? GameMode { get; init; }
 
+    /// <summary>Applies the chosen profile on a plug or unplug; the panel only reads its state.</summary>
+    internal PowerSourceService? PowerSource { get; init; }
+
     public void TogglePanel()
     {
         // A tray click while the panel is open first deactivates (and hides) it;
@@ -192,6 +195,12 @@ public partial class PanelWindow : Window
             if (command == "game-mode-status")
             {
                 Reply(new { id, ok = true, data = GameMode?.Status });
+                return;
+            }
+
+            if (command == "power-source-status")
+            {
+                Reply(new { id, ok = true, data = PowerSource?.Status });
                 return;
             }
 

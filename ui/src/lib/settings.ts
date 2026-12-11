@@ -31,6 +31,20 @@ export const defaultGameMode: GameModeSettings = {
   closeApps: [],
 };
 
+/**
+ * Power source: the profile to apply when the laptop is plugged in or unplugged. Read by the tray app.
+ * "same" (Keep the same on both) never changes anything; it is the default.
+ */
+export interface PowerSourceSettings {
+  mode: "same" | "switch";
+  /** A built-in or custom profile id; an unknown id means Performance. */
+  pluggedIn: string;
+  /** A built-in or custom profile id; an unknown id means Quiet. */
+  battery: string;
+}
+
+export const defaultPowerSource: PowerSourceSettings = { mode: "same", pluggedIn: "performance", battery: "quiet" };
+
 export interface Settings {
   theme: "dark" | "light" | "system";
   /** Panel stays open when another window is clicked. */
@@ -47,6 +61,7 @@ export interface Settings {
   /** The user's own profiles; the built-in ones are not stored. */
   profiles: Profile[];
   gameMode: GameModeSettings;
+  powerSource: PowerSourceSettings;
 }
 
 export const defaultSettings: Settings = {
@@ -60,6 +75,7 @@ export const defaultSettings: Settings = {
   refresh: "normal",
   profiles: [],
   gameMode: defaultGameMode,
+  powerSource: defaultPowerSource,
 };
 
 export interface SettingsReply {
@@ -74,6 +90,7 @@ export async function loadSettings(): Promise<{ settings: Settings; autostart: b
     if (!Array.isArray(settings.profiles)) settings.profiles = [];
     settings.gameMode = { ...defaultGameMode, ...(settings.gameMode ?? {}) };
     if (!Array.isArray(settings.gameMode.closeApps)) settings.gameMode.closeApps = [];
+    settings.powerSource = { ...defaultPowerSource, ...(settings.powerSource ?? {}) };
     return { settings, autostart: reply.autostart };
   } catch {
     return { settings: defaultSettings, autostart: true };

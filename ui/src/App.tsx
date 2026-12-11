@@ -5,6 +5,7 @@ import { Home } from "@/Home";
 import { GameModeBadge, useGameModeStatus } from "@/GameMode";
 import { useCoolingCheck, useLagDetective, type DiagnosticsGroup } from "@/LagReport";
 import { Performance } from "@/Performance";
+import { usePowerSourceStatus } from "@/PowerSource";
 import { BatteryView } from "@/Power";
 import { SettingsView, type SettingsGroup } from "@/Settings";
 import { ProfileChips, RecordingBadge, RunningBadges, StatusStrip } from "@/StatusStrip";
@@ -107,6 +108,7 @@ function Deck() {
   const lag = useLagDetective();
   const cooling = useCoolingCheck();
   const gameMode = useGameModeStatus();
+  usePowerSourceStatus();
 
   const reloadStatus = status.reload;
   const reloadApps = apps.reload;
@@ -185,7 +187,7 @@ function Deck() {
         key={view}
         className={cn("enter flex min-h-0 flex-1 flex-col gap-2.5 px-3 pt-0.5 pb-3", view !== "apps" && "overflow-y-auto")}
       >
-        {view === "home" && needsStatus((report) => <Home status={report} settings={settings} onChanged={refresh} onOpen={setView} />)}
+        {view === "home" && needsStatus((report) => <Home status={report} settings={settings} gameMode={gameMode} onChanged={refresh} onOpen={setView} onPowerSource={() => openGroup("power")} />)}
         {view === "performance" && needsStatus((report) => (
             <Performance
               status={report}

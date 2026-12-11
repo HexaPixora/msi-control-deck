@@ -44,7 +44,11 @@ public sealed record MachineState(
             : null;
 }
 
-/// <summary>What was set before a game started, so it can be put back when the game ends.</summary>
+/// <summary>
+/// What was set before a game started, so it can be put back when the game ends.
+/// <see cref="Profile"/> names the profile it was replaced with when the power
+/// source changed during the game (null: the settings from before the game).
+/// </summary>
 public sealed record GameModeSnapshot(
     string Game,
     DateTimeOffset StartedAt,
@@ -52,10 +56,27 @@ public sealed record GameModeSnapshot(
     bool CoolerBoost,
     bool RuleEnabled,
     bool RuleActive,
-    string? Cpu)
+    string? Cpu,
+    string? Profile = null)
 {
     public static GameModeSnapshot Take(string game, MachineState now, DateTimeOffset at) =>
         new(game, at, now.Mode, now.CoolerBoost, now.Rule?.Enabled ?? false, now.RuleActive, now.Cpu);
+
+    /// <summary>
+    /// The same session, but ending on <paramref name="profile"/> instead of
+    /// the settings from before the game. Cooling maps as the panel applies it:
+    /// "max" is the boost on by hand, "auto" the temperature rule, "off" neither.
+    /// A profile without a CPU choice keeps the CPU setting from before the game.
+    /// </summary>
+    public GameModeSnapshot EndingOn(GameProfile profile) => this with
+    {
+        Mode = GameModePlanner.ModeFromArg(profile.Mode) is var mode && mode != PerformanceMode.Unknown ? mode : Mode,
+        CoolerBoost = profile.Cooling == "max",
+        RuleEnabled = profile.Cooling == "auto",
+        RuleActive = false,
+        Cpu = GameModePlanner.CpuStep(profile.Cpu) is not null ? profile.Cpu : Cpu,
+        Profile = profile.Name,
+    };
 }
 
 /// <summary>

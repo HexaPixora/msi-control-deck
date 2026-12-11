@@ -22,9 +22,14 @@ public static class GameModeReport
         return WithProblems(line, problems);
     }
 
-    /// <summary>For example "Game Mode off: earlier profile and Cooler Boost back".</summary>
-    public static string Ended(bool restored, IReadOnlyCollection<string> problems) =>
-        WithProblems(restored ? "Game Mode off: earlier profile and Cooler Boost back" : "Game Mode off", problems);
+    /// <summary>
+    /// For example "Game Mode off: earlier profile and Cooler Boost back", or
+    /// "Game Mode off: Quiet applied" when the power source changed during the game.
+    /// </summary>
+    public static string Ended(bool restored, IReadOnlyCollection<string> problems, string? profile = null) =>
+        WithProblems(
+            !restored ? "Game Mode off" : profile is null ? "Game Mode off: earlier profile and Cooler Boost back" : $"Game Mode off: {profile} applied",
+            problems);
 
     private static string WithProblems(string line, IReadOnlyCollection<string> problems) =>
         problems.Count == 0 ? line : $"{line}. {string.Join(" ", problems.Select(p => p.TrimEnd('.') + "."))}";
