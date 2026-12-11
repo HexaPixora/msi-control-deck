@@ -1,5 +1,6 @@
+import { Layers } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card } from "@/components/ui";
+import { Button, Section } from "@/components/ui";
 import { request } from "@/lib/bridge";
 import { cn } from "@/lib/utils";
 
@@ -25,16 +26,22 @@ const modes = [
   { id: 2, arg: "integrated", name: "Integrated", hint: "Intel graphics only. NVIDIA is off, for longer battery life." },
 ] as const;
 
-const modeName = (id: number) => (id === 1 ? "Discrete" : (modes.find((m) => m.id === id)?.name ?? `Mode ${id}`));
+export const gpuModeName = (id: number) => (id === 1 ? "Discrete" : (modes.find((m) => m.id === id)?.name ?? `Mode ${id}`));
+const modeName = gpuModeName;
+
+/** The BIOS graphics setting, read when shown. Info is null until the answer comes, or when it fails. */
+export function useGpuSwitch() {
+  const [info, setInfo] = useState<GpuSwitchInfo | null>(null);
+  const load = useCallback(() => request<GpuSwitchInfo>("gpu-switch").then(setInfo, () => setInfo(null)), []);
+  useEffect(() => void load(), [load]);
+  return { info, load };
+}
 
 export function GraphicsSection() {
-  const [info, setInfo] = useState<GpuSwitchInfo | null>(null);
+  const { info, load } = useGpuSwitch();
   const [asking, setAsking] = useState<(typeof modes)[number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<GpuSwitchResult | null>(null);
-
-  const load = useCallback(() => request<GpuSwitchInfo>("gpu-switch").then(setInfo, () => setInfo(null)), []);
-  useEffect(() => void load(), [load]);
 
   const apply = async (mode: (typeof modes)[number]) => {
     setAsking(null);
@@ -54,9 +61,13 @@ export function GraphicsSection() {
   const pending = usable && info.requestedMode !== info.currentMode;
 
   return (
-    <section>
-      <h2 className="text-muted-foreground mb-1.5 px-1 text-[11px] font-medium tracking-wide uppercase">Graphics</h2>
-      <Card>
+    <Section
+      flush
+      icon={<Layers />}
+      title="Graphics"
+      aside={usable ? pending ? <span className="text-warn">{modeName(info.requestedMode)} after next shutdown</span> : `${modeName(info.currentMode)} active` : undefined}
+    >
+      <div className="border-t">
         {!usable && (
           <div className="text-muted-foreground px-3 py-2.5">
             {info?.error ?? (info ? "The BIOS reports that the graphics switch is not supported." : "Graphics mode is not available.")}
@@ -80,7 +91,7 @@ export function GraphicsSection() {
                         if (active && !pending) return;
                         setAsking(mode);
                       }}
-                      className="hover:bg-accent/50 focus-visible:ring-ring/50 flex w-full items-center gap-3 border-b px-3 py-2.5 text-left outline-none focus-visible:ring-[3px] disabled:opacity-60"
+                      className="focus-inset hover:bg-accent/50 flex w-full items-center gap-3 border-b px-3 py-2.5 text-left disabled:opacity-60"
                     >
                       <span className={cn("flex size-3.5 shrink-0 items-center justify-center rounded-full border", active && "border-primary")}>
                         {active && <span className="bg-primary size-2 rounded-full" />}
@@ -141,7 +152,7 @@ export function GraphicsSection() {
             </div>
           </>
         )}
-      </Card>
-    </section>
+      </div>
+    </Section>
   );
 }
