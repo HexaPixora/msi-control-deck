@@ -3,6 +3,7 @@ import { Section, Segmented } from "@/components/ui";
 import { CoolingThresholds } from "@/Cooling";
 import { CpuSpeed } from "@/CpuSpeed";
 import { FirmwareMissing, UnverifiedNotice } from "@/Home";
+import { CoolingHealth, LagSection } from "@/LagReport";
 import type { Run } from "@/lib/controls";
 import { applyCooling, applyCpu, applyMode, coolingOptions, cpuChoiceOptions, currentCooling, currentCpu, currentMode, isClock, modeOptions } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
@@ -36,7 +37,15 @@ function cpuAside(cpu: CpuStatus) {
 
 export function Performance({ status, settings, busy, run, onChanged }: { status: StatusReport; settings: Settings; busy: string | null; run: Run; onChanged: () => void }) {
   const state = status.firmware.state;
-  if (!state) return <FirmwareMissing status={status} />;
+  // The lag detective reads Windows and the graphics card, so it stays usable without the firmware.
+  if (!state)
+    return (
+      <>
+        <FirmwareMissing status={status} />
+        <LagSection />
+        <CoolingHealth />
+      </>
+    );
 
   const cooling = currentCooling(status);
   const rule = status.autoBoost;
@@ -85,6 +94,9 @@ export function Performance({ status, settings, busy, run, onChanged }: { status
           <CpuMeter cpu={status.cpu} />
         </Section>
       )}
+
+      <LagSection />
+      <CoolingHealth />
     </>
   );
 }

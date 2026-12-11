@@ -1,0 +1,94 @@
+// Shapes of the agent's lag recorder and cooling check (see LagModels.cs and CoolingCheck.cs).
+
+export interface LagFinding {
+  /** cpu-heat, cpu-limit, gpu-heat, gpu-power, memory or background */
+  cause: string;
+  severity: "high" | "medium" | "low";
+  share: number;
+  message: string;
+  tip: string;
+}
+
+export interface LagReport {
+  game: string | null;
+  startedAt: string;
+  endedAt: string;
+  totalSeconds: number;
+  sampleCount: number;
+  trimmed: boolean;
+  cpu: {
+    throttledShare: number;
+    hotShare: number;
+    limitedShare: number;
+    averageTemperatureC: number | null;
+    maxTemperatureC: number | null;
+    averageSpeedMhz: number | null;
+    lowestLimitPercent: number | null;
+    available: boolean;
+  };
+  gpu: {
+    cappedShare: number;
+    powerCapShare: number;
+    thermalShare: number;
+    averageTemperatureC: number | null;
+    maxTemperatureC: number | null;
+    averagePowerW: number | null;
+    averageClockMhz: number | null;
+    averageUtilizationPercent: number | null;
+    available: boolean;
+  };
+  memory: {
+    pressureShare: number;
+    averageUsedShare: number;
+    peakUsedShare: number;
+    averageHardFaultsPerSecond: number | null;
+    peakHardFaultsPerSecond: number | null;
+    totalBytes: number;
+  };
+  worstMinutes: { minute: number; startsAt: string; problemShare: number; mainCause: string; cpuTemperatureC: number | null; gpuTemperatureC: number | null }[];
+  topBackground: { name: string; averageCpuPercent: number }[];
+  findings: LagFinding[];
+}
+
+export interface LagStatus {
+  recording: boolean;
+  mode: "manual" | "auto" | null;
+  game: string | null;
+  startedAt: string | null;
+  sampleCount: number;
+  games: string[];
+  current: LagReport | null;
+  lastReport: LagReport | null;
+  gpuError: string | null;
+}
+
+export interface CoolingCheckResult {
+  verdict: "Healthy" | "NeedsService" | "Busy" | "Unknown";
+  message: string;
+  tip: string | null;
+  cpuTemperatureC: number | null;
+  gpuTemperatureC: number | null;
+  cpuBusyPercent: number | null;
+  gpuUtilizationPercent: number | null;
+  cpuTooHot: boolean;
+  gpuTooHot: boolean;
+}
+
+export function percent(share: number): string {
+  return `${Math.round(share * 100)}%`;
+}
+
+export function duration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h} h ${m} min`;
+  if (m > 0) return `${m} min ${s.toString().padStart(2, "0")} s`;
+  return `${s} s`;
+}
+
+/** Same rule as the agent's GameList: "Game.exe " becomes "game". */
+export function normalizeGame(name: string): string {
+  return name.trim().replace(/\.exe$/i, "").toLowerCase();
+}

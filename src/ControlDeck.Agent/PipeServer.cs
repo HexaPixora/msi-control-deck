@@ -25,6 +25,7 @@ public sealed class PipeServer(
     AutoBoostStore autoBoost,
     CpuMeter cpuMeter,
     BatteryMeter batteryMeter,
+    LagRecorder lagRecorder,
     ILogger<PipeServer> logger)
     : BackgroundService
 {
@@ -173,6 +174,13 @@ public sealed class PipeServer(
                 AgentProtocol.CpuClock => ProcessorLimit.ParseClock(request.Arg) is { } mhz
                     ? AgentResponse.Success(request.Id, SetCpuClock(mhz))
                     : AgentResponse.Failure(request.Id, "argument must be 4200, 3800, 3400 or 0"),
+                AgentProtocol.LagStatus => AgentResponse.Success(request.Id, lagRecorder.Status()),
+                AgentProtocol.CoolingCheck => AgentResponse.Success(request.Id, lagRecorder.CheckCooling()),
+                AgentProtocol.LagStart => AgentResponse.Success(request.Id, lagRecorder.Start()),
+                AgentProtocol.LagStop => AgentResponse.Success(request.Id, lagRecorder.Stop()),
+                AgentProtocol.LagGamesSet => lagRecorder.SetGames(request.Arg) is { } problem
+                    ? AgentResponse.Failure(request.Id, problem)
+                    : AgentResponse.Success(request.Id, lagRecorder.Status()),
                 AgentProtocol.Autostart => request.Arg is "on" or "off"
                     ? AgentResponse.Success(request.Id, SetAutostart(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
