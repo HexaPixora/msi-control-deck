@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Card, SectionTitle, Segmented, Switch } from "@/components/ui";
+import { Info, LayoutDashboard, MonitorCog, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
+import { Collapsible, Segmented, Switch } from "@/components/ui";
 import { ProfilesEditor } from "@/Profiles";
-import { UpdatesSection } from "@/Updates";
+import { UpdatesBody, updatesSummary, useUpdates } from "@/Updates";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
+
+export type SettingsGroup = "profiles" | "panel" | "home" | "behavior" | "updates" | "about";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -17,37 +20,49 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <SectionTitle>{title}</SectionTitle>
-      <Card>{children}</Card>
-    </section>
-  );
-}
+const themeName = { dark: "Dark", light: "Light", system: "System" } as const;
 
-/** Things set once and left alone. Everyday controls live on the Home screen. */
+/** Things set once and left alone, in groups that fold away. Everyday controls live on the other tabs. */
 export function SettingsView({
   settings,
   onChange,
   autostart,
   onAutostart,
   status,
+  open,
+  onOpen,
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   autostart: boolean;
   onAutostart: (on: boolean) => Promise<string | null>;
   status: StatusReport | null;
+  open: SettingsGroup[];
+  onOpen: (open: SettingsGroup[]) => void;
 }) {
   const [autostartNote, setAutostartNote] = useState<string | null>(null);
+  const updates = useUpdates();
   const firmware = status?.firmware.state;
+  const own = settings.profiles.length;
+  const shown = [settings.showSensors && "Status strip", settings.showMemory && "Memory"].filter(Boolean);
+
+  const group = (id: SettingsGroup) => ({
+    open: open.includes(id),
+    onToggle: () => onOpen(open.includes(id) ? open.filter((g) => g !== id) : [...open, id]),
+  });
 
   return (
-    <div className="enter min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
-      <ProfilesEditor profiles={settings.profiles} onChange={(profiles) => onChange({ profiles })} />
+    <>
+      <Collapsible icon={<UserRound />} title="Profiles" summary={`3 built in${own ? `, ${own} of your own` : ""}`} {...group("profiles")}>
+        <ProfilesEditor profiles={settings.profiles} onChange={(profiles) => onChange({ profiles })} />
+      </Collapsible>
 
-      <Section title="Panel">
+      <Collapsible
+        icon={<MonitorCog />}
+        title="Panel"
+        summary={`${autostart ? "Starts with Windows" : "Starts by hand"} · ${themeName[settings.theme]} theme · ${settings.refresh === "slow" ? "slow" : "normal"} updates`}
+        {...group("panel")}
+      >
         <Row title="Start with Windows" hint="Show the tray icon when you sign in.">
           <Switch label="Start with Windows" checked={autostart} onChange={async (on) => setAutostartNote(await onAutostart(on))} />
         </Row>
@@ -82,18 +97,23 @@ export function SettingsView({
             />
           </div>
         </Row>
-      </Section>
+      </Collapsible>
 
-      <Section title="Home screen">
-        <Row title="Temperatures" hint="CPU, GPU and fan speed.">
-          <Switch label="Show temperatures" checked={settings.showSensors} onChange={(showSensors) => onChange({ showSensors })} />
+      <Collapsible
+        icon={<LayoutDashboard />}
+        title="Status and memory"
+        summary={shown.length ? `${shown.join(" and ")} shown` : "Both hidden"}
+        {...group("home")}
+      >
+        <Row title="Status strip" hint="CPU and GPU temperature, fan, speed and battery, at the top of every tab.">
+          <Switch label="Show status strip" checked={settings.showSensors} onChange={(showSensors) => onChange({ showSensors })} />
         </Row>
-        <Row title="Memory" hint="Memory bar and Free RAM.">
+        <Row title="Memory" hint="Memory bar and Free RAM on Home.">
           <Switch label="Show memory" checked={settings.showMemory} onChange={(showMemory) => onChange({ showMemory })} />
         </Row>
-      </Section>
+      </Collapsible>
 
-      <Section title="Behavior">
+      <Collapsible icon={<SlidersHorizontal />} title="Behavior" summary="Windows power mode, stopping apps" {...group("behavior")}>
         <Row title="Set Windows power mode with each mode" hint="Extreme: Best performance. Balanced: Balanced. Silent: Best power efficiency.">
           <Switch label="Set Windows power mode with each mode" checked={settings.pairWindowsPowerMode} onChange={(pairWindowsPowerMode) => onChange({ pairWindowsPowerMode })} />
         </Row>
@@ -103,11 +123,13 @@ export function SettingsView({
         <Row title="Show protected apps" hint="Windows and security components. They can never be stopped.">
           <Switch label="Show protected apps" checked={settings.showProtected} onChange={(showProtected) => onChange({ showProtected })} />
         </Row>
-      </Section>
+      </Collapsible>
 
-      <UpdatesSection />
+      <Collapsible icon={<RefreshCw />} title="Updates" summary={updatesSummary(updates)} {...group("updates")}>
+        <UpdatesBody updates={updates} />
+      </Collapsible>
 
-      <Section title="About">
+      <Collapsible icon={<Info />} title="About" summary={`Background service ${status?.agentVersion ?? "offline"}`} {...group("about")}>
         <Row title="Background service">
           <span className="text-muted-foreground tabular-nums">{status?.agentVersion ?? "offline"}</span>
         </Row>
@@ -116,7 +138,7 @@ export function SettingsView({
             {firmware ? `${firmware.controllerVersion}${firmware.isVerifiedController ? "" : " (unverified)"}` : "not available"}
           </span>
         </Row>
-      </Section>
-    </div>
+      </Collapsible>
+    </>
   );
 }

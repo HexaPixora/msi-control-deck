@@ -1,6 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { request } from "@/lib/bridge";
+import { useNotify } from "@/lib/notify";
 import type { AutoBoostSettings, AutoBoostStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +10,7 @@ const limits = { onMin: 70, onMax: 95, offMin: 50, gap: 5 };
 
 function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
   const step = (by: number) => onChange(Math.min(max, Math.max(min, value + by)));
-  const button = "hover:bg-accent focus-visible:ring-ring/50 flex size-6 items-center justify-center rounded outline-none focus-visible:ring-[3px] disabled:opacity-40";
+  const button = "hover:bg-accent flex size-6 items-center justify-center rounded disabled:opacity-40";
   return (
     <div role="group" aria-label={label} className="bg-muted inline-flex shrink-0 items-center gap-1 rounded-md p-[2px]">
       <button aria-label={`${label}: lower`} className={button} disabled={value <= min} onClick={() => step(-1)}>
@@ -29,6 +30,7 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
 export function CoolingThresholds({ status, onChanged }: { status: AutoBoostStatus; onChanged: () => void }) {
   const [draft, setDraft] = useState<AutoBoostSettings>(status.settings);
   const [note, setNote] = useState<string | null>(null);
+  const notify = useNotify();
 
   // Follow the agent when the rule is switched on or off elsewhere.
   useEffect(() => setDraft((current) => ({ ...current, enabled: status.settings.enabled })), [status.settings.enabled]);
@@ -38,7 +40,8 @@ export function CoolingThresholds({ status, onChanged }: { status: AutoBoostStat
     try {
       const result = await request<{ applied: boolean; message: string }>("auto-boost-set", JSON.stringify(next));
       setNote(result.applied ? null : result.message);
-      if (!result.applied) setDraft(status.settings);
+      if (result.applied) notify(`Saved: fans to full at ${next.onAtC} °C, back to normal below ${next.offBelowC} °C`);
+      else setDraft(status.settings);
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
       setDraft(status.settings);

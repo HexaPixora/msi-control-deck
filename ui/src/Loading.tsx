@@ -18,27 +18,21 @@ export function Splash({ done }: { done: boolean }) {
   );
 }
 
-/** Same outline as the temperature and memory cards, so nothing jumps when the numbers arrive. */
-export function StatusSkeleton({ sensors, memory }: { sensors: boolean; memory: boolean }) {
+/** Same outline as the Home cards, so nothing jumps when the numbers arrive. */
+export function StatusSkeleton({ memory }: { memory: boolean }) {
   return (
-    <div className="space-y-2" aria-hidden>
-      {sensors && (
-        <>
-          <div className="grid grid-cols-3 gap-2">
-            {[0, 1, 2].map((i) => (
-              <Card key={i} className="space-y-2 px-3 py-2.5">
-                <Bone className="h-3 w-10" />
-                <Bone className="h-5 w-14" />
-              </Card>
-            ))}
+    <div className="space-y-2.5" aria-hidden>
+      <Card className="space-y-3 px-3 py-3">
+        <Bone className="h-2.5 w-16" />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="flex items-center gap-2.5">
+            <Bone className="size-6 shrink-0" />
+            <Bone className="h-3 w-24" />
+            <div className="flex-1" />
+            <Bone className="h-3 w-14" />
           </div>
-          <div className="flex gap-2">
-            <Bone className="h-6 w-40" />
-            <Bone className="h-6 w-16" />
-            <Bone className="h-6 w-24" />
-          </div>
-        </>
-      )}
+        ))}
+      </Card>
       {memory && (
         <Card className="space-y-2.5 px-3 py-3">
           <div className="flex justify-between">
