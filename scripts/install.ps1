@@ -1,6 +1,6 @@
 # Installs Control Deck as a normal Windows app. Run from an Administrator PowerShell:
 #
-#   D:\Workflow\MSI\scripts\install.ps1
+#   .\scripts\install.ps1
 #
 # What it does:
 #   - builds the app and copies it to the install folder
