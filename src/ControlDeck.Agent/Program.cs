@@ -5,6 +5,7 @@ using ControlDeck.Windows.Inspection;
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(options => options.ServiceName = "ControlDeck.Agent");
 builder.Services.AddSingleton<SystemInspector>();
+builder.Services.AddSingleton<ControlDeck.Windows.Control.ProcessStopper>();
 builder.Services.AddSingleton<FirmwareMonitor>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
 builder.Services.AddHostedService<PipeServer>();

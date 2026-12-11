@@ -9,9 +9,9 @@ if (!OperatingSystem.IsWindows())
 }
 
 // "agent <command>" asks the running agent over its pipe; no elevation needed.
-if (args is ["agent", var command])
+if (args is ["agent", var command, .. var rest])
 {
-    var reply = await new ControlDeck.Core.Ipc.AgentClient().SendAsync(command, TimeSpan.FromSeconds(10));
+    var reply = await new ControlDeck.Core.Ipc.AgentClient().SendAsync(command, TimeSpan.FromSeconds(10), rest.FirstOrDefault());
     Console.WriteLine(reply.Ok ? reply.Data?.GetRawText() : $"error: {reply.Error}");
     return reply.Ok ? 0 : 1;
 }

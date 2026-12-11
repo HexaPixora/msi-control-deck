@@ -6,20 +6,33 @@ using System.Text;
 using System.Text.Json;
 using ControlDeck.Core.Ipc;
 using ControlDeck.Core.Models;
+using ControlDeck.Windows.Control;
 using ControlDeck.Windows.Inspection;
 
 namespace ControlDeck.Agent;
 
 /// <summary>
-/// Answers the tray app over a local named pipe. Every command in this
-/// version is read-only.
+/// Answers the tray app over a local named pipe. Read commands are open to
+/// the signed-in user; commands that change the system are accepted only from
+/// the tray app, and the stop rules are applied here regardless of the caller.
 /// </summary>
-public sealed class PipeServer(FirmwareMonitor firmware, SystemInspector inspector, ILogger<PipeServer> logger)
+public sealed class PipeServer(
+    FirmwareMonitor firmware,
+    SystemInspector inspector,
+    ProcessStopper stopper,
+    ILogger<PipeServer> logger)
     : BackgroundService
 {
     private const int MaxClients = 8;
     private static readonly string Version =
         Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+
+    private static readonly string WindowsDirectory =
+        Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+
+    /// <summary>This agent and its tray app can never be stopped through the agent.</summary>
+    private static readonly string[] OwnPaths =
+        [Environment.ProcessPath ?? "", .. CallerCheck.TrustedTrayAppPaths(AppContext.BaseDirectory)];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -85,12 +98,12 @@ public sealed class PipeServer(FirmwareMonitor firmware, SystemInspector inspect
 
         while (await reader.ReadLineAsync(stoppingToken) is { } line)
         {
-            var response = Handle(line);
+            var response = Handle(line, pipe);
             await writer.WriteLineAsync(JsonSerializer.Serialize(response, AgentProtocol.Json).AsMemory(), stoppingToken);
         }
     }
 
-    private AgentResponse Handle(string line)
+    private AgentResponse Handle(string line, NamedPipeServerStream pipe)
     {
         AgentRequest? request;
         try
@@ -102,9 +115,19 @@ public sealed class PipeServer(FirmwareMonitor firmware, SystemInspector inspect
             return AgentResponse.Failure("", "malformed request");
         }
 
-        if (request is null || !AgentProtocol.Commands.Contains(request.Command))
+        if (request is null || !AgentProtocol.IsKnown(request.Command))
         {
             return AgentResponse.Failure(request?.Id ?? "", "unknown command");
+        }
+
+        if (AgentProtocol.ChangeCommands.Contains(request.Command))
+        {
+            var caller = CallerCheck.GetClientPath(pipe);
+            if (!CallerCheck.IsTrayApp(caller))
+            {
+                logger.LogWarning("Refused {Command} from {Caller}.", request.Command, caller ?? "unknown program");
+                return AgentResponse.Failure(request.Id, "only the Control Deck tray app may send this command");
+            }
         }
 
         try
@@ -113,7 +136,9 @@ public sealed class PipeServer(FirmwareMonitor firmware, SystemInspector inspect
             {
                 AgentProtocol.Status => AgentResponse.Success(request.Id, BuildStatus()),
                 AgentProtocol.Apps => AgentResponse.Success(request.Id, BuildApps()),
-                AgentProtocol.Services => AgentResponse.Success(request.Id, inspector.SampleRunningServices()),
+                AgentProtocol.Services => AgentResponse.Success(request.Id, BuildServices()),
+                AgentProtocol.StopApp => AgentResponse.Success(request.Id, StopApp(request.Arg)),
+                AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
                 _ => AgentResponse.Failure(request.Id, "unknown command"),
             };
         }
@@ -134,6 +159,59 @@ public sealed class PipeServer(FirmwareMonitor firmware, SystemInspector inspect
     private IReadOnlyList<AppInfo> BuildApps() => AppGrouper.Group(
         inspector.SampleProcesses(),
         inspector.SampleRunningServices(),
-        Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-        alsoProtectedPaths: [Environment.ProcessPath ?? ""]);
+        WindowsDirectory,
+        alsoProtectedPaths: OwnPaths);
+
+    private IReadOnlyList<ServiceInfo> BuildServices() => inspector.SampleRunningServices()
+        .Select(s => s with { IsProtected = !StopPolicy.ForService(s, WindowsDirectory).Allowed })
+        .ToArray();
+
+    private StopResult StopApp(string? key)
+    {
+        // Look the app up again now: the UI's copy may be stale, and the
+        // protected flag must come from this process, not from the caller.
+        var app = BuildApps().FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (app is null)
+        {
+            return new StopResult(true, "That app is no longer running.", 0, [], []);
+        }
+
+        var decision = StopPolicy.ForApp(app);
+        if (!decision.Allowed)
+        {
+            return StopResult.Refused(decision.Reason);
+        }
+
+        // An app may host a service that is itself protected; leave such services alone.
+        var services = inspector.SampleRunningServices();
+        var stoppable = app.Services
+            .Where(name => services.FirstOrDefault(s => s.Name == name) is { } s && StopPolicy.ForService(s, WindowsDirectory).Allowed)
+            .ToArray();
+
+        var result = stopper.StopApp(app with { Services = stoppable });
+        logger.LogInformation(
+            "Stop app {App}: stopped={Stopped}, processes={Count}, services={Services}, failures={Failures}.",
+            app.Name, result.Stopped, result.ProcessesEnded, string.Join(",", result.ServicesStopped), string.Join(" | ", result.Failures));
+        return result;
+    }
+
+    private StopResult StopService(string? name)
+    {
+        var service = inspector.SampleRunningServices()
+            .FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (service is null)
+        {
+            return new StopResult(true, "That service is not running.", 0, [], []);
+        }
+
+        var decision = StopPolicy.ForService(service, WindowsDirectory);
+        if (!decision.Allowed)
+        {
+            return StopResult.Refused(decision.Reason);
+        }
+
+        var result = stopper.StopService(service);
+        logger.LogInformation("Stop service {Service}: stopped={Stopped} {Message}", service.Name, result.Stopped, result.Message);
+        return result;
+    }
 }

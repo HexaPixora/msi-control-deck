@@ -14,7 +14,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        _singleInstance = new Mutex(initiallyOwned: true, @"Local\ControlDeck.App", out var isFirst);
+        // One tray app per agent pipe, so a test pair can run beside the real one.
+        _singleInstance = new Mutex(initiallyOwned: true, $@"Local\ControlDeck.App.{ControlDeck.Core.Ipc.AgentProtocol.PipeName}", out var isFirst);
         if (!isFirst)
         {
             Shutdown();

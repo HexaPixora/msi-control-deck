@@ -18,7 +18,19 @@ public sealed record ServiceInfo(
     string StartMode,
     int ProcessId,
     string? ExePath,
-    string? Description);
+    string? Description,
+    bool IsProtected = false);
+
+/// <summary>What happened when an app or service was asked to stop.</summary>
+public sealed record StopResult(
+    bool Stopped,
+    string Message,
+    int ProcessesEnded,
+    IReadOnlyList<string> ServicesStopped,
+    IReadOnlyList<string> Failures)
+{
+    public static StopResult Refused(string reason) => new(false, reason, 0, [], [reason]);
+}
 
 /// <summary>Processes that share an executable, shown as one row.</summary>
 public sealed record AppInfo(

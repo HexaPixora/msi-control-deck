@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using ControlDeck.Core.Ipc;
+using ControlDeck.Core.Models;
 using Microsoft.Web.WebView2.Core;
 
 namespace ControlDeck.App;
@@ -141,19 +142,115 @@ public partial class PanelWindow : Window
                 return;
             }
 
-            if (!AgentProtocol.Commands.Contains(command))
+            if (command is "stop-app" or "force-stop-app")
+            {
+                Reply(await StopAppAsync(id, arg, force: command == "force-stop-app"));
+                return;
+            }
+
+            if (!AgentProtocol.IsKnown(command))
             {
                 Reply(new { id, ok = false, error = "unknown command" });
                 return;
             }
 
-            var response = await _agent.SendAsync(command, TimeSpan.FromSeconds(10));
+            // Stopping a service can take up to its 15 second timeout.
+            var response = await _agent.SendAsync(command, TimeSpan.FromSeconds(30), arg);
             Reply(new { id, ok = response.Ok, data = response.Data, error = response.Error });
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {
             Reply(new { id, ok = false, error = "malformed request" });
         }
+    }
+
+    /// <summary>
+    /// Stops an app in two stages. First its windows are asked to close, the
+    /// same as clicking X, which has to happen here because the agent may run
+    /// as a service with no access to the desktop. If a window is still open
+    /// afterwards (a save prompt, or an app that hides to the tray) nothing is
+    /// ended unless the user chose Force stop. Then the agent stops the app's
+    /// services and ends whatever is left.
+    /// </summary>
+    private async Task<object> StopAppAsync(string id, string? key, bool force)
+    {
+        var list = await _agent.SendAsync(AgentProtocol.Apps, TimeSpan.FromSeconds(10));
+        if (!list.Ok || list.Data is null)
+        {
+            return new { id, ok = false, error = list.Error ?? "agent did not return the app list" };
+        }
+
+        var app = list.Data.Value.Deserialize<List<AppInfo>>(AgentProtocol.Json)!
+            .FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (app is null)
+        {
+            return new { id, ok = true, data = new { stopped = true, message = "That app is no longer running." } };
+        }
+
+        if (!force && !app.IsProtected)
+        {
+            var stillOpen = await Task.Run(() => CloseWindows(app.Pids, TimeSpan.FromSeconds(5)));
+            if (stillOpen)
+            {
+                return new
+                {
+                    id,
+                    ok = true,
+                    data = new
+                    {
+                        stopped = false,
+                        needsForce = true,
+                        message = $"{app.Name} was asked to close but is still running. It may be waiting for you to save, or it keeps running in the background.",
+                    },
+                };
+            }
+        }
+
+        var response = await _agent.SendAsync(AgentProtocol.StopApp, TimeSpan.FromSeconds(60), app.Key);
+        return new { id, ok = response.Ok, data = response.Data, error = response.Error };
+    }
+
+    /// <summary>Asks every window of these processes to close; returns true if any windowed process is still alive after the wait.</summary>
+    private static bool CloseWindows(IReadOnlyList<int> pids, TimeSpan wait)
+    {
+        var windowed = new List<System.Diagnostics.Process>();
+        var refused = false;
+        foreach (var pid in pids)
+        {
+            try
+            {
+                var process = System.Diagnostics.Process.GetProcessById(pid);
+                if (process.MainWindowHandle == IntPtr.Zero)
+                {
+                    process.Dispose();
+                }
+                else if (process.CloseMainWindow())
+                {
+                    windowed.Add(process);
+                }
+                else
+                {
+                    // A dialog is open in front of the window, or the app runs
+                    // elevated and ignores us. Either way it was not closed politely.
+                    refused = true;
+                    process.Dispose();
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // Gone already, or not ours to inspect.
+            }
+        }
+
+        var deadline = DateTime.UtcNow + wait;
+        while (DateTime.UtcNow < deadline && windowed.Any(p => !p.HasExited))
+        {
+            Thread.Sleep(200);
+        }
+
+        var stillOpen = refused || windowed.Any(p => !p.HasExited);
+        windowed.ForEach(p => p.Dispose());
+        return stillOpen;
     }
 
     private void Reply(object payload) =>
