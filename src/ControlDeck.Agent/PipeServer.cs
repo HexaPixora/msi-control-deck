@@ -139,6 +139,7 @@ public sealed class PipeServer(
                 AgentProtocol.Apps => AgentResponse.Success(request.Id, BuildApps()),
                 AgentProtocol.Services => AgentResponse.Success(request.Id, BuildServices()),
                 AgentProtocol.GpuSwitch => AgentResponse.Success(request.Id, ControlDeck.Windows.Firmware.GpuSwitchReader.Read()),
+                AgentProtocol.GpuSwitchFirmware => AgentResponse.Success(request.Id, ReadGpuSwitchFirmware()),
                 AgentProtocol.StopApp =>AgentResponse.Success(request.Id, StopApp(request.Arg)),
                 AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
                 AgentProtocol.FreeMemory => AgentResponse.Success(request.Id, FreeMemory()),
@@ -212,6 +213,21 @@ public sealed class PipeServer(
     }
 
     /// <summary>A mode is the firmware shift mode plus the matching Windows power mode, as in MSI Center.</summary>
+    private object ReadGpuSwitchFirmware()
+    {
+        var (registers, error) = firmware.ReadGpuSwitchRegisters();
+        return new
+        {
+            available = registers is not null,
+            error,
+            apReplyHex = registers?.ApReplyHex,
+            apStatus = registers?.ApStatus,
+            switchArmed = registers?.SwitchArmed,
+            switchRegister = registers?.SwitchRegister,
+            wakeRegister = registers?.WakeRegister,
+        };
+    }
+
     private static bool IsModeOption(string[] options) => options is [] or ["firmware-only"];
 
     /// <summary>Adds or removes the start-with-Windows entry for the tray app that ships with this agent.</summary>

@@ -30,6 +30,28 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : Backgroun
     public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode) =>
         Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode));
 
+    /// <summary>Read-only. Returns the registers, or the reason they could not be read.</summary>
+    public (GpuSwitchRegisters? Registers, string? Error) ReadGpuSwitchRegisters()
+    {
+        lock (_channel)
+        {
+            if (_reader is null)
+            {
+                return (null, _latest.Error ?? "The firmware is not available.");
+            }
+
+            try
+            {
+                return (_reader.ReadGpuSwitchRegisters(), null);
+            }
+            catch (Exception ex) when (ex is FirmwareException or System.Management.ManagementException)
+            {
+                logger.LogWarning("GPU switch registers not read: {Message}", ex.Message);
+                return (null, ex.Message);
+            }
+        }
+    }
+
     private FirmwareWriteResult Write(string what, Func<FirmwareWriter, FirmwareWriteResult> action)
     {
         lock (_channel)

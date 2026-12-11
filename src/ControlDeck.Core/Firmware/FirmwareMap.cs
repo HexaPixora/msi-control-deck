@@ -17,6 +17,10 @@ public static class FirmwareMap
     public const byte SuperBatteryAddress = 0xEB;
     public const byte ChargeLimitAddress = 0xD7;
 
+    // GPU switch, from MSI's own code. Read-only in Control Deck so far.
+    public const byte GpuSwitchRequestAddress = 0xD1; // MSI sets bit 0 here to request a switch
+    public const byte GpuSwitchWakeAddress = 0xBE;    // MSI writes 2 here so the laptop powers back on
+
     public const byte CoolerBoostBit = 0x80;
 
     public const byte ShiftHighest = 0xC4;   // observed (MSI Center: Extreme)
@@ -52,4 +56,13 @@ public enum FanMode
     Auto,
     Silent,
     Advanced,
+}
+
+/// <summary>
+/// Firmware values involved in a GPU switch, as read. <see cref="SwitchArmed"/>
+/// is the bit MSI's software checks before it shuts the laptop down.
+/// </summary>
+public sealed record GpuSwitchRegisters(string ApReplyHex, byte ApStatus, byte SwitchRegister, byte WakeRegister)
+{
+    public bool SwitchArmed => (ApStatus & 0x02) != 0;
 }

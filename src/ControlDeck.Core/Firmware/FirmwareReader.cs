@@ -49,6 +49,24 @@ public sealed class FirmwareReader(IFirmwareTransport transport, Action<TimeSpan
         }
     }
 
+    /// <summary>
+    /// The three firmware values MSI's software touches for a GPU switch: the
+    /// status byte from Get_AP (reply byte 2) and controller addresses 0xD1 and
+    /// 0xBE. Reads only.
+    /// </summary>
+    public GpuSwitchRegisters ReadGpuSwitchRegisters()
+    {
+        lock (_gate)
+        {
+            var ap = Get("Get_AP", 0);
+            return new GpuSwitchRegisters(
+                ApReplyHex: Convert.ToHexString(ap, 0, 8),
+                ApStatus: ap[2],
+                SwitchRegister: GetData(FirmwareMap.GpuSwitchRequestAddress),
+                WakeRegister: GetData(FirmwareMap.GpuSwitchWakeAddress));
+        }
+    }
+
     public static string DecodeControllerVersion(byte[] reply)
     {
         // Byte 0 is status, byte 1 a flag; the text follows: 12 characters of
