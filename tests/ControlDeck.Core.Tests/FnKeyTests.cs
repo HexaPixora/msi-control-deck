@@ -320,6 +320,15 @@ public class KeptSettingsTests
     [Fact]
     public void Unknown_saved_values_are_ignored() =>
         Assert.True(ReapplyPlan.For(Now(), new KeptSettings("turbo", true, 55)).IsEmpty);
+
+    [Fact]
+    public void Only_the_choices_are_saved()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            new KeptSettings("highest", true, 80), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+
+        Assert.Equal("{\"mode\":\"highest\",\"pairWindowsPowerMode\":true,\"chargeLimit\":80}", json);
+    }
 }
 
 public class KeptChoicesTests

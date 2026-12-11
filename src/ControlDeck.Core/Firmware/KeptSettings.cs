@@ -13,6 +13,7 @@ public sealed record KeptSettings(string? Mode, bool PairWindowsPowerMode, int? 
 {
     public static KeptSettings Empty { get; } = new(null, true, null);
 
+    [System.Text.Json.Serialization.JsonIgnore]
     public PerformanceMode? KeptMode => Mode switch
     {
         "highest" => PerformanceMode.Highest,
