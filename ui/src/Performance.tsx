@@ -4,7 +4,7 @@ import { CoolingThresholds } from "@/Cooling";
 import { CpuSpeed } from "@/CpuSpeed";
 import { FirmwareMissing, UnverifiedNotice } from "@/Home";
 import type { Run } from "@/lib/controls";
-import { applyCooling, applyCpu, applyMode, coolingOptions, cpuChoiceOptions, currentCooling, currentCpu, currentMode, modeOptions } from "@/lib/profiles";
+import { applyCooling, applyCpu, applyMode, coolingOptions, cpuChoiceOptions, currentCooling, currentCpu, currentMode, isClock, modeOptions } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
 import type { CpuStatus, StatusReport } from "@/lib/types";
 
@@ -80,7 +80,7 @@ export function Performance({ status, settings, busy, run, onChanged }: { status
             label="CPU"
             value={currentCpu(status)}
             disabled={busy !== null}
-            onChange={(cpu) => void run("cpu", () => applyCpu(cpu, status), `CPU limit set to ${name(cpuChoiceOptions, cpu)}`)}
+            onChange={(cpu) => void run("cpu", () => applyCpu(cpu, status), isClock(cpu) ? `CPU capped at ${name(cpuChoiceOptions, cpu)}` : `CPU limit set to ${name(cpuChoiceOptions, cpu)}`)}
           />
           <CpuMeter cpu={status.cpu} />
         </Section>
