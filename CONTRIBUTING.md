@@ -21,7 +21,7 @@ dotnet test -c Release    # all tests must pass
 cd ui; pnpm install; pnpm typecheck
 ```
 
-`scripts\dev.ps1` runs the whole app locally. For UI work, `pnpm dev` in `ui` serves the panel with sample data from `ui/src/lib/mock.ts`, so you don't need the laptop. Check your change at the panel's real size, 420 × 640.
+`scripts\dev.ps1` runs the whole app locally. For UI work, `pnpm dev` in `ui` serves the pages with sample data from `ui/src/lib/mock.ts`, so you don't need the laptop. Check your change at the window's usual size, 1124 × 741, and its smallest, 1040 × 561.
 
 ## Branches, commits and pull requests
 

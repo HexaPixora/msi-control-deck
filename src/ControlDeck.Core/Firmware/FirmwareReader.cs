@@ -67,6 +67,45 @@ public sealed class FirmwareReader(IFirmwareTransport transport, Action<TimeSpan
         }
     }
 
+    /// <summary>The keyboard registers: Fn lock and MSI's flag (0xD9) and the two mute lights (0x2C, 0x2D). Reads only.</summary>
+    public KeyRegisters ReadKeyRegisters()
+    {
+        lock (_gate)
+        {
+            return new KeyRegisters(
+                GetData(FirmwareMap.KeyFlagsAddress),
+                GetData(FirmwareMap.MicLightAddress),
+                GetData(FirmwareMap.SpeakerLightAddress));
+        }
+    }
+
+    /// <summary>One mute light register only, for the write path's read-back.</summary>
+    public byte ReadMuteLightRegister(MuteLight light)
+    {
+        lock (_gate)
+        {
+            return GetData(light == MuteLight.Mic ? FirmwareMap.MicLightAddress : FirmwareMap.SpeakerLightAddress);
+        }
+    }
+
+    /// <summary>The CPU fan speed table (Get_Fan, sub-feature 1). Reads only.</summary>
+    public FanTable ReadFanTable()
+    {
+        lock (_gate)
+        {
+            return new FanTable(Get("Get_Fan", FirmwareMap.CpuFanTable));
+        }
+    }
+
+    /// <summary>The fan mode register (0xD4) only, for the fan curve's read-back.</summary>
+    public byte ReadFanMode()
+    {
+        lock (_gate)
+        {
+            return GetData(FirmwareMap.FanModeAddress);
+        }
+    }
+
     public static string DecodeControllerVersion(byte[] reply)
     {
         // Byte 0 is status, byte 1 a flag; the text follows: 12 characters of

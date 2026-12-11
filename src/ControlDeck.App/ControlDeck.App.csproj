@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
+    <!-- Receives the firmware's MSI_Event key events (Fn keys). -->
+    <PackageReference Include="System.Management" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

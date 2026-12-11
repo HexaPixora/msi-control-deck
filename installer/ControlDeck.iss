@@ -26,7 +26,7 @@ SolidCompression=yes
 CloseApplications=no
 
 [Files]
-Source: "..\.cache\publish\*"; DestDir: "{app}"; Excludes: "webview-data\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\.cache\publish\*"; DestDir: "{app}"; Excludes: "webview-data\*,lag-data*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Dirs]
 Name: "{app}\webview-data"
@@ -60,6 +60,7 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/f /im ControlDeck.Agent.exe"; Flag
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\webview-data"
+Type: filesandordirs; Name: "{app}\lag-data"
 
 [Code]
 function HasDesktopRuntime(): Boolean;

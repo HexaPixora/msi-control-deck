@@ -59,8 +59,9 @@ internal static class SettingsStore
         }
     }
 
-    public static bool KeepOpen =>
-        Load().TryGetProperty("keepOpen", out var value) && value.ValueKind == JsonValueKind.True;
+    /// <summary>"dark", "light" or "system"; dark until the user chooses.</summary>
+    public static string Theme =>
+        Load().TryGetProperty("theme", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "dark" : "dark";
 
     /// <summary>Whether the start-with-Windows entry exists. The agent is the one that changes it.</summary>
     public static bool Autostart =>

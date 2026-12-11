@@ -63,6 +63,8 @@ reversible, hardware safety beats performance.
 - MSI Center's Balanced does not change the firmware performance mode on this
   unit; it stays at the highest value. Silent sets the low-power value and the
   Super Battery flag together. There is no Super Battery option in this MSI Center.
+  (Since 0.10 Control Deck calls this mode Super Battery: MSI's code writes `C2`
+  for Super Battery only, and the controller sets `0xEB` by itself to match.)
 - Frozen allowlist, observed on this unit: `0xD2` = `C4` or `C2`; `0xEB` = `00`
   or `0F`; `0x98` bit 7. Documented but not observed here: `0xD2` = `C1`
   (the middle mode) and `0xD4` = `1D` (Silent fan). These two need a supervised
@@ -159,6 +161,7 @@ Lower-risk controls, in version 1:
 |---|---|
 | Performance mode | register `0xD2`: three documented values (`C1`, `C2`, `C4`) |
 | Fan mode | register `0xD4`: Auto `0D`, Silent `1D` |
+| Fan curve (0.10) | `Set_Fan` 1: six speeds, factory to 100%, then `0xD4` bit 7 (`8D`). Automatic: factory speeds, then `0D` |
 | Cooler Boost | register `0x98`, bit 7 only, read-modify-write |
 | Super Battery | register `0xEB`, documented mask |
 

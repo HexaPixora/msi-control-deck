@@ -4,54 +4,88 @@ using ControlDeck.Core.Power;
 namespace ControlDeck.Windows.Control;
 
 /// <summary>
-/// Reads and sets "Maximum processor state" (PROCTHROTTLEMAX) in the active
-/// Windows power plan, for mains and battery. It is the same setting as
-/// powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX.
+/// Reads and sets the processor settings of the active Windows power plan, for
+/// mains and battery: "Maximum processor state" (PROCTHROTTLEMAX, PROCTHROTTLEMAX1)
+/// and "Maximum processor frequency" (PROCFREQMAX, PROCFREQMAX1), the same
+/// settings powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR changes. The
+/// frequency settings are hidden in powercfg /q but read and write normally.
 /// No firmware is involved.
 /// </summary>
 public static class ProcessorPower
 {
     private static readonly Guid ProcessorSubgroup = new("54533251-82be-4824-96c1-47b60b740d00");
     private static readonly Guid MaxProcessorState = new("bc5038f7-23e0-4960-96da-33abaf5935ec");
+    private static readonly Guid MaxProcessorState1 = new("bc5038f7-23e0-4960-96da-33abaf5935ed");
+    private static readonly Guid MaxProcessorFrequency = new("75b0ae3f-bce0-45a7-8c89-c9611c25e100");
+    private static readonly Guid MaxProcessorFrequency1 = new("75b0ae3f-bce0-45a7-8c89-c9611c25e101");
 
-    public static (int? Ac, int? Dc, string? Error) Read()
+    public static (ProcessorPlan? Plan, string? Error) Read()
     {
         var scheme = ActiveScheme(out var error);
         if (scheme is not { } guid)
         {
-            return (null, null, error);
+            return (null, error);
         }
 
-        var subgroup = ProcessorSubgroup;
-        var setting = MaxProcessorState;
-        var ac = PowerReadACValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref setting, out var acValue);
-        var dc = PowerReadDCValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref setting, out var dcValue);
-        return (ac == 0 ? (int)acValue : null,
-                dc == 0 ? (int)dcValue : null,
-                ac == 0 && dc == 0 ? null : $"Windows returned error {(ac != 0 ? ac : dc)}");
+        uint failure = 0;
+        PlanValue ReadValue(Guid setting)
+        {
+            var subgroup = ProcessorSubgroup;
+            var ac = PowerReadACValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref setting, out var acValue);
+            var dc = PowerReadDCValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref setting, out var dcValue);
+            if (failure == 0)
+            {
+                failure = ac != 0 ? ac : dc;
+            }
+
+            return new PlanValue((int)Math.Min(acValue, int.MaxValue), (int)Math.Min(dcValue, int.MaxValue));
+        }
+
+        var plan = new ProcessorPlan(
+            ReadValue(MaxProcessorState),
+            ReadValue(MaxProcessorState1),
+            ReadValue(MaxProcessorFrequency),
+            ReadValue(MaxProcessorFrequency1));
+        return failure == 0 ? (plan, null) : (null, $"Windows returned error {failure}");
     }
 
-    /// <summary>Returns null on success, otherwise a short reason.</summary>
-    public static string? SetMaxState(int percent)
-    {
-        if (!ProcessorLimit.Percents.Contains(percent))
-        {
-            return $"{percent}% is not offered";
-        }
+    /// <summary>Sets one of <see cref="ProcessorLimit.Percents"/>. Returns null on success, otherwise a short reason.</summary>
+    public static string? SetMaxState(int percent) =>
+        ProcessorLimit.Percents.Contains(percent)
+            ? Write(ProcessorPlan.ForPercent(percent))
+            : $"{percent}% is not offered";
 
+    /// <summary>Sets one of <see cref="ProcessorLimit.ClocksMhz"/>. Returns null on success, otherwise a short reason.</summary>
+    public static string? SetClock(int mhz) =>
+        ProcessorLimit.ClocksMhz.Contains(mhz)
+            ? Write(ProcessorPlan.ForClock(mhz))
+            : $"{mhz} MHz is not offered";
+
+    private static string? Write(ProcessorPlan plan)
+    {
         var scheme = ActiveScheme(out var error);
         if (scheme is not { } guid)
         {
             return error;
         }
 
-        var subgroup = ProcessorSubgroup;
-        var setting = MaxProcessorState;
-        var ac = PowerWriteACValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref setting, (uint)percent);
-        var dc = PowerWriteDCValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref setting, (uint)percent);
-        if (ac != 0 || dc != 0)
+        (Guid Setting, PlanValue Value)[] writes =
+        [
+            (MaxProcessorState, plan.MaxState),
+            (MaxProcessorState1, plan.MaxState1),
+            (MaxProcessorFrequency, plan.MaxFrequency),
+            (MaxProcessorFrequency1, plan.MaxFrequency1),
+        ];
+        foreach (var (setting, value) in writes)
         {
-            return $"Windows returned error {(ac != 0 ? ac : dc)}";
+            var subgroup = ProcessorSubgroup;
+            var settingGuid = setting;
+            var ac = PowerWriteACValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref settingGuid, (uint)value.Ac);
+            var dc = PowerWriteDCValueIndex(IntPtr.Zero, ref guid, ref subgroup, ref settingGuid, (uint)value.Dc);
+            if (ac != 0 || dc != 0)
+            {
+                return $"Windows returned error {(ac != 0 ? ac : dc)}";
+            }
         }
 
         // Writing the plan does not change the running system until the plan is applied again.

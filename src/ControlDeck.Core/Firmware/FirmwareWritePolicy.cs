@@ -8,15 +8,14 @@ public sealed record WriteDecision(bool Allowed, string Reason)
 }
 
 /// <summary>
-/// Decides whether a single-byte firmware write may be sent. Nothing in the
-/// codebase writes yet; this is the gate every future write must pass.
+/// Decides whether a firmware write may be sent. Every write Control Deck
+/// makes passes through here first.
 /// </summary>
-public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
+public sealed class FirmwareWritePolicy
 {
     private static readonly IReadOnlyDictionary<byte, byte[]> Observed = new Dictionary<byte, byte[]>
     {
         [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftHighest, FirmwareMap.ShiftLowPower],
-        [FirmwareMap.FanModeAddress] = [FirmwareMap.FanAuto],
         [FirmwareMap.SuperBatteryAddress] = [FirmwareMap.SuperBatteryOff, FirmwareMap.SuperBatteryOn],
 
         // Resting values read on this unit; only used to undo a GPU switch request.
@@ -37,11 +36,6 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
         [FirmwareMap.GpuSwitchWakeAddress] = [FirmwareMap.GpuSwitchWakeOn],
     };
 
-    private static readonly IReadOnlyDictionary<byte, byte[]> DocumentedOnly = new Dictionary<byte, byte[]>
-    {
-        [FirmwareMap.FanModeAddress] = [FirmwareMap.FanSilent],
-    };
-
     public WriteDecision Evaluate(FirmwareState current, byte address, byte value)
     {
         if (!current.IsVerifiedController)
@@ -57,6 +51,15 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
             return changed is 0 or FirmwareMap.CoolerBoostBit
                 ? WriteDecision.Allow()
                 : WriteDecision.Deny("cooler boost write would change bits other than bit 7");
+        }
+
+        if (address == FirmwareMap.FanModeAddress)
+        {
+            // Only bit 7 may differ, and the rest must be the automatic mode seen on this unit (0D).
+            const byte rest = unchecked((byte)~FirmwareMap.FanCurveBit);
+            return (current.FanModeRaw & rest) == FirmwareMap.FanAuto && (value & rest) == FirmwareMap.FanAuto
+                ? WriteDecision.Allow()
+                : WriteDecision.Deny($"the fan mode reads 0x{current.FanModeRaw:X2}; only 0D and 8D are ever changed into each other");
         }
 
         if (address == FirmwareMap.ChargeLimitAddress)
@@ -82,15 +85,74 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
             return WriteDecision.Allow();
         }
 
-        if (DocumentedOnly.TryGetValue(address, out var documented) && documented.Contains(value))
-        {
-            return allowDocumentedOnlyValues
-                ? WriteDecision.Allow()
-                : WriteDecision.Deny("value is documented for this board but has not been observed on this unit");
-        }
-
         return WriteDecision.Deny($"0x{address:X2} = 0x{value:X2} is not on the allowlist");
     }
+
+    /// <summary>
+    /// A fan speed table write (Set_Fan): allowed only on the verified
+    /// controller, only for the CPU fan table, only with speeds
+    /// <see cref="FanCurve.Problem"/> accepts, and only if nothing but the six
+    /// speeds differs from the table just read.
+    /// </summary>
+    public WriteDecision EvaluateFanTable(FirmwareState current, FanTable live, byte[] package)
+    {
+        if (!current.IsVerifiedController)
+        {
+            return WriteDecision.Deny(
+                $"controller reports '{current.ControllerVersion}', verified version is '{FirmwareMap.VerifiedControllerVersion}'");
+        }
+
+        if (package.Length != FirmwareMap.PackageSize || package[0] != FirmwareMap.CpuFanTable)
+        {
+            return WriteDecision.Deny("only the CPU fan table is ever written");
+        }
+
+        for (var i = 1; i < package.Length; i++)
+        {
+            var isSpeed = i is >= FanTable.FirstSpeed and < FanTable.FirstSpeed + FanCurve.Steps;
+            if (!isSpeed && package[i] != live[i])
+            {
+                return WriteDecision.Deny($"the fan table write would change byte {i}, which is not a speed");
+            }
+        }
+
+        return FanCurve.Problem(new FanTable(package).Speeds) is { } problem
+            ? WriteDecision.Deny(problem)
+            : WriteDecision.Allow();
+    }
+
+    /// <summary>
+    /// A curve is turned on only over a table Control Deck can account for: the
+    /// factory one, or one it wrote itself. Anything else belongs to another
+    /// program, or to a controller state never seen here.
+    /// </summary>
+    public WriteDecision EvaluateFanTableOwner(FanTable live, IReadOnlyList<string> writtenByControlDeck) =>
+        live.IsFactory || writtenByControlDeck.Contains(FanCurve.Format(live.Speeds))
+            ? WriteDecision.Allow()
+            : WriteDecision.Deny(
+                $"the fan table holds {FanCurve.Format(live.Speeds)}, which is neither the factory curve nor one Control Deck wrote");
+
+    /// <summary>
+    /// A mute light write: allowed only on the verified controller, only at
+    /// 0x2C or 0x2D, and only if bit 1 is the one bit that differs from what
+    /// the controller holds right now.
+    /// </summary>
+    public WriteDecision EvaluateMuteLight(FirmwareState current, MuteLight light, byte currentRaw, byte value)
+    {
+        if (!current.IsVerifiedController)
+        {
+            return WriteDecision.Deny(
+                $"controller reports '{current.ControllerVersion}', verified version is '{FirmwareMap.VerifiedControllerVersion}'");
+        }
+
+        var changed = (byte)(currentRaw ^ value);
+        return changed is 0 or FirmwareMap.MuteLightBit
+            ? WriteDecision.Allow()
+            : WriteDecision.Deny($"{light} light write would change bits other than bit 1");
+    }
+
+    public static byte WithMuteLight(byte currentRaw, bool lit) =>
+        lit ? (byte)(currentRaw | FirmwareMap.MuteLightBit) : (byte)(currentRaw & ~FirmwareMap.MuteLightBit);
 
     /// <summary>MSI's formula: keep bit 7 of the current value, replace the low seven bits with the percentage.</summary>
     public static byte WithChargeLimit(byte currentRaw, int percent) =>

@@ -23,6 +23,9 @@
   --ring: oklch(0.705 0.015 286.067);
   --ok: oklch(0.63 0.15 155);
   --warn: oklch(0.72 0.16 70);
+  /* Accent for the active profile, the open tab, switches and the keyboard focus outline. */
+  --brand: oklch(0.52 0.1 220);
+  --brand-foreground: oklch(0.985 0 0);
 }
 
 .dark {
@@ -44,6 +47,8 @@
   --ring: oklch(0.552 0.016 285.938);
   --ok: oklch(0.75 0.16 155);
   --warn: oklch(0.8 0.15 75);
+  --brand: oklch(0.8 0.13 210);
+  --brand-foreground: oklch(0.21 0.006 285.885);
 }
 
 @theme inline {
@@ -65,6 +70,8 @@
   --color-ring: var(--ring);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -96,6 +103,33 @@
   }
 }
 
+/* Keyboard focus: one clear outline everywhere. Unlayered, so it wins over outline-none on any element.
+   Full-width rows inside a card draw it inside, where the card's rounded edge cannot clip it. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.focus-inset:focus-visible {
+  outline-offset: -2px;
+}
+
+/* One upright slider of the fan curve. The input is invisible over drawn bars, so the whole bar can be
+   dragged; the thin thumb keeps the pointer and the drawn line at the same height. */
+.fan-step > input {
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+.fan-step > input::-webkit-slider-thumb {
+  appearance: none;
+  width: 100%;
+  height: 3px;
+}
+.fan-step:has(> input:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 /* Motion. Short and only on first paint or a change of view; data is never delayed for it. */
 @keyframes cd-shimmer {
   from { background-position: 200% 0; }
@@ -103,6 +137,10 @@
 }
 @keyframes cd-enter {
   from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cd-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
 @keyframes cd-fade-out {
@@ -121,6 +159,13 @@
 }
 .enter {
   animation: cd-enter 0.22s ease-out both;
+}
+.toast-in {
+  animation: cd-toast-in 0.18s ease-out both;
+}
+/* Rows of chips scroll sideways without a scrollbar taking room. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 .splash {
   position: absolute;
@@ -158,6 +203,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton, .enter, .splash-mark::after { animation: none; }
+  .skeleton, .enter, .toast-in, .splash-mark::after, .animate-pulse { animation: none; }
   .splash[data-done="true"] { animation-duration: 0.01s; }
 }

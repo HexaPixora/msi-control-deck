@@ -1,5 +1,6 @@
+import { Layers } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card } from "@/components/ui";
+import { Button, Section } from "@/components/ui";
 import { request } from "@/lib/bridge";
 import { cn } from "@/lib/utils";
 
@@ -25,16 +26,22 @@ const modes = [
   { id: 2, arg: "integrated", name: "Integrated", hint: "Intel graphics only. NVIDIA is off, for longer battery life." },
 ] as const;
 
-const modeName = (id: number) => (id === 1 ? "Discrete" : (modes.find((m) => m.id === id)?.name ?? `Mode ${id}`));
+export const gpuModeName = (id: number) => (id === 1 ? "Discrete" : (modes.find((m) => m.id === id)?.name ?? `Mode ${id}`));
+const modeName = gpuModeName;
+
+/** The BIOS graphics setting, read when shown. Info is null until the answer comes, or when it fails. */
+export function useGpuSwitch() {
+  const [info, setInfo] = useState<GpuSwitchInfo | null>(null);
+  const load = useCallback(() => request<GpuSwitchInfo>("gpu-switch").then(setInfo, () => setInfo(null)), []);
+  useEffect(() => void load(), [load]);
+  return { info, load };
+}
 
 export function GraphicsSection() {
-  const [info, setInfo] = useState<GpuSwitchInfo | null>(null);
+  const { info, load } = useGpuSwitch();
   const [asking, setAsking] = useState<(typeof modes)[number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<GpuSwitchResult | null>(null);
-
-  const load = useCallback(() => request<GpuSwitchInfo>("gpu-switch").then(setInfo, () => setInfo(null)), []);
-  useEffect(() => void load(), [load]);
 
   const apply = async (mode: (typeof modes)[number]) => {
     setAsking(null);
@@ -54,11 +61,15 @@ export function GraphicsSection() {
   const pending = usable && info.requestedMode !== info.currentMode;
 
   return (
-    <section>
-      <h2 className="text-muted-foreground mb-1.5 px-1 text-[11px] font-medium tracking-wide uppercase">Graphics</h2>
-      <Card>
+    <Section
+      flush
+      icon={<Layers />}
+      title="Graphics"
+      aside={usable ? pending ? <span className="text-warn">{modeName(info.requestedMode)} after next shutdown</span> : `${modeName(info.currentMode)} active` : undefined}
+    >
+      <div className="border-t">
         {!usable && (
-          <div className="text-muted-foreground px-3 py-2.5">
+          <div className="text-muted-foreground px-4 py-2.5">
             {info?.error ?? (info ? "The BIOS reports that the graphics switch is not supported." : "Graphics mode is not available.")}
           </div>
         )}
@@ -80,16 +91,16 @@ export function GraphicsSection() {
                         if (active && !pending) return;
                         setAsking(mode);
                       }}
-                      className="hover:bg-accent/50 focus-visible:ring-ring/50 flex w-full items-center gap-3 border-b px-3 py-2.5 text-left outline-none focus-visible:ring-[3px] disabled:opacity-60"
+                      className="focus-inset hover:bg-accent/50 flex w-full items-center gap-3 border-b px-4 py-2.5 text-left disabled:opacity-60"
                     >
                       <span className={cn("flex size-3.5 shrink-0 items-center justify-center rounded-full border", active && "border-primary")}>
                         {active && <span className="bg-primary size-2 rounded-full" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{mode.name}</span>
-                        {active && <span className="text-muted-foreground ml-2 text-[11px]">Active</span>}
-                        {pending && info.requestedMode === mode.id && <span className="text-warn ml-2 text-[11px]">After next shutdown</span>}
-                        <span className="text-muted-foreground mt-0.5 block text-[11px]">{mode.hint}</span>
+                        {active && <span className="text-muted-foreground ml-2 text-xs">Active</span>}
+                        {pending && info.requestedMode === mode.id && <span className="text-warn ml-2 text-xs">After next shutdown</span>}
+                        <span className="text-muted-foreground mt-0.5 block text-xs">{mode.hint}</span>
                       </span>
                     </button>
                   );
@@ -97,11 +108,11 @@ export function GraphicsSection() {
             </div>
 
             {asking && (
-              <div className="space-y-2 border-b px-3 py-2.5" role="alertdialog" aria-label="Confirm graphics switch">
+              <div className="space-y-2 border-b px-4 py-2.5" role="alertdialog" aria-label="Confirm graphics switch">
                 <div className="font-medium">
                   {asking.id === info.currentMode ? `Stay on ${asking.name}?` : `Switch to ${asking.name}?`}
                 </div>
-                <ul className="text-muted-foreground list-disc space-y-0.5 pl-4 text-[11px]">
+                <ul className="text-muted-foreground list-disc space-y-0.5 pl-4 text-xs">
                   {asking.id === info.currentMode ? (
                     <li>Withdraws the switch that is waiting for the next shutdown. Changes the BIOS graphics setting.</li>
                   ) : (
@@ -123,11 +134,11 @@ export function GraphicsSection() {
               </div>
             )}
 
-            {busy && <div className="text-muted-foreground border-b px-3 py-2.5 text-[11px]">Writing and checking each step. This takes about 10 seconds.</div>}
+            {busy && <div className="text-muted-foreground border-b px-4 py-2.5 text-xs">Writing and checking each step. This takes about 10 seconds.</div>}
 
             {result && (
-              <div className="space-y-2 border-b px-3 py-2.5">
-                <div className={cn("text-[11px]", result.applied ? "text-foreground" : "text-warn")}>{result.message}</div>
+              <div className="space-y-2 border-b px-4 py-2.5">
+                <div className={cn("text-xs", result.applied ? "text-foreground" : "text-warn")}>{result.message}</div>
                 {result.shutdownNeeded && (
                   <Button variant="outline" className="h-7 px-2.5" onClick={() => void request("shut-down")}>
                     Shut down now
@@ -136,12 +147,12 @@ export function GraphicsSection() {
               </div>
             )}
 
-            <div className="text-muted-foreground px-3 py-2 text-[11px]">
+            <div className="text-muted-foreground px-4 py-2 text-xs">
               Read from the BIOS: {modeName(info.currentMode)} active. Discrete only: {info.discreteSupported ? "supported, not offered" : "not supported by this BIOS"}.
             </div>
           </>
         )}
-      </Card>
-    </section>
+      </div>
+    </Section>
   );
 }

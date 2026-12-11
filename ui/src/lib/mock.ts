@@ -1,4 +1,6 @@
-import type { AppInfo, ServiceInfo, StatusReport } from "./types";
+import type { CoolingCheckResult, LagReport, LagStatus } from "./lag";
+import type { AppInfo, FanCurveStatus, HistoryReport, HistorySample, ServiceInfo, StatusReport } from "./types";
+import { deviceInfoSample } from "./device-mock";
 
 // Sample data for running the UI in a browser without the tray host.
 
@@ -37,7 +39,23 @@ const status: StatusReport = {
   agentVersion: "sample",
   elevated: true,
   autoBoost: { settings: { enabled: false, onAtC: 88, offBelowC: 75 }, active: false, paused: false },
-  cpu: { maxStateAcPercent: 99, maxStateDcPercent: 99, speedMhz: 2294, baseMhz: 2400, limitPercent: 100, error: null },
+  cpu: { maxStateAcPercent: 99, maxStateDcPercent: 99, speedMhz: 2294, baseMhz: 2400, limitPercent: 100, error: null, choice: "99", clockCapAcMhz: 0, clockCapDcMhz: 0 },
+  battery: {
+    present: true,
+    chemistry: "LION",
+    designCapacityWh: 52.0,
+    fullChargeCapacityWh: 31.8,
+    remainingWh: 27.4,
+    wearPercent: 38.9,
+    cycleCount: null,
+    pluggedIn: false,
+    charging: false,
+    discharging: true,
+    rateWatts: -14.2,
+    minutesToFull: null,
+    minutesToEmpty: 116,
+    error: null,
+  },
 };
 
 const app = (name: string, publisher: string, mb: number, procs: number, extra: Partial<AppInfo> = {}): AppInfo => ({
@@ -83,6 +101,97 @@ const services: ServiceInfo[] = [
   isProtected: i >= 3,
 }));
 
+// A 42-minute session shaped like this laptop's real readings: CPU at 95 °C,
+// GPU capped by power and heat, memory nearly full with dev tools open.
+const lagReport: LagReport = {
+  game: "eldenring",
+  startedAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+  endedAt: new Date(Date.now() - 3 * 3600_000 + 42 * 60_000).toISOString(),
+  totalSeconds: 42 * 60 + 17,
+  sampleCount: 2537,
+  trimmed: false,
+  cpu: { throttledShare: 0.46, hotShare: 0.41, limitedShare: 0.12, averageTemperatureC: 92.4, maxTemperatureC: 96, averageSpeedMhz: 2210, lowestLimitPercent: 71, available: true },
+  gpu: { cappedShare: 0.88, powerCapShare: 0.84, thermalShare: 0.33, averageTemperatureC: 79.1, maxTemperatureC: 84, averagePowerW: 43.6, averageClockMhz: 2205, averageUtilizationPercent: 91, available: true },
+  memory: { pressureShare: 0.18, averageUsedShare: 0.83, peakUsedShare: 0.94, averageHardFaultsPerSecond: 412, peakHardFaultsPerSecond: 3920, totalBytes: 15.7 * GB },
+  worstMinutes: [
+    { minute: 31, startsAt: "", problemShare: 1, mainCause: "gpu", cpuTemperatureC: 95.5, gpuTemperatureC: 83.6 },
+    { minute: 12, startsAt: "", problemShare: 0.97, mainCause: "cpu", cpuTemperatureC: 95.8, gpuTemperatureC: 80.2 },
+    { minute: 2, startsAt: "", problemShare: 0.9, mainCause: "memory", cpuTemperatureC: 88, gpuTemperatureC: 74.5 },
+  ],
+  topBackground: [
+    { name: "firefox", averageCpuPercent: 6.2 },
+    { name: "vmmemWSL", averageCpuPercent: 4.8 },
+    { name: "Code", averageCpuPercent: 2.1 },
+    { name: "MsMpEng", averageCpuPercent: 1.4 },
+  ],
+  findings: [
+    { cause: "gpu-power", severity: "high", share: 0.84, message: "The graphics card hit its power limit while busy for 84% of the session (about 44 W on average).", tip: "The power limit is fixed on this laptop. Keep the charger plugged in, lower graphics settings or cap the frame rate." },
+    { cause: "cpu-heat", severity: "high", share: 0.41, message: "CPU was at 95 °C or more for 41% of the session.", tip: "Clean the fans and vents or use a cooling stand. If that does not help, the thermal paste likely needs replacing." },
+    { cause: "gpu-heat", severity: "high", share: 0.33, message: "The graphics card slowed itself down because of heat while busy for 33% of the session.", tip: "Clean the fans or use a cooling stand, and turn on Cooler Boost while playing." },
+    { cause: "memory", severity: "medium", share: 0.18, message: "Memory was nearly full or being read back from disk for 18% of the session.", tip: "Close browsers, WSL or Docker and other heavy apps before playing, or use Free RAM." },
+    { cause: "cpu-limit", severity: "medium", share: 0.12, message: "Windows held the CPU below full speed for 12% of the session.", tip: "Plug in the charger, choose the Highest performance mode while playing, and keep the CPU limit at 100%." },
+    { cause: "background", severity: "medium", share: 0.062, message: "firefox used 6% of the CPU in the background.", tip: "Close firefox while playing, or stop it from the Apps list." },
+  ],
+};
+
+const lag: LagStatus = { recording: false, mode: null, game: null, startedAt: null, sampleCount: 0, games: ["eldenring", "cs2"], current: null, lastReport: lagReport, gpuError: null };
+
+function lagCommand(command: string, arg?: string): LagStatus {
+  if (command === "lag-start" && !lag.recording) {
+    Object.assign(lag, { recording: true, mode: "manual", game: null, startedAt: new Date().toISOString(), sampleCount: 0 });
+    lag.current = { ...lagReport, game: null, totalSeconds: 0, findings: lagReport.findings.slice(0, 2), worstMinutes: [] };
+  } else if (command === "lag-stop" && lag.recording) {
+    const seconds = (Date.now() - new Date(lag.startedAt!).getTime()) / 1000;
+    lag.lastReport = { ...lag.current!, startedAt: lag.startedAt!, totalSeconds: seconds };
+    Object.assign(lag, { recording: false, mode: null, startedAt: null, current: null });
+  } else if (command === "lag-games-set") {
+    lag.games = JSON.parse(arg ?? "[]");
+  } else if (command === "lag-status" && lag.recording && lag.current) {
+    lag.current.totalSeconds = (Date.now() - new Date(lag.startedAt!).getTime()) / 1000;
+  }
+  return { ...lag };
+}
+
+const coolingCheck: CoolingCheckResult = {
+  verdict: "NeedsService",
+  message: "At light load the CPU is at 93 °C (over 85 °C) and the graphics card is at 78 °C (over 70 °C). The cooling likely needs service.",
+  tip: "Have the fans cleaned of dust and the thermal paste replaced. Until then, use a cooling stand and keep the vents clear.",
+  cpuTemperatureC: 93,
+  gpuTemperatureC: 78,
+  cpuBusyPercent: 9,
+  gpuUtilizationPercent: 2,
+  cpuTooHot: true,
+  gpuTooHot: true,
+};
+
+const pageLoaded = Date.now();
+
+// Open the dev page with ?fan=on, ?fan=lost, ?fan=unknown or ?fan=fail to see the fan curve's other states.
+const fanCase = new URLSearchParams(location.search).get("fan");
+const factorySpeeds = [38, 40, 45, 54, 60, 68];
+const sampleCurve = [45, 50, 58, 68, 76, 85];
+const fanCurve: FanCurveStatus = {
+  available: true,
+  error: null,
+  temperatures: [0, 51, 58, 65, 73, 78],
+  factory: factorySpeeds,
+  maxSpeed: 100,
+  live: fanCase === "on" ? sampleCurve : fanCase === "unknown" ? [50, 50, 60, 70, 80, 150] : factorySpeeds,
+  on: fanCase === "on",
+  saved: fanCase === "on" || fanCase === "lost" ? sampleCurve : null,
+  table: fanCase === "on" ? "control-deck" : fanCase === "unknown" ? "unknown" : "factory",
+};
+if (fanCurve.on) status.firmware.state!.fanMode = "Advanced";
+
+function setFanCurve(arg?: string) {
+  if (arg !== "off" && fanCase === "fail")
+    return { applied: false, message: "The fan curve was not turned on: the fan mode reads 0x0D, expected 0x8D. The fan is back on factory speeds and automatic control." };
+  const speeds = arg === "off" ? null : (arg ?? "").split(",").map(Number);
+  Object.assign(fanCurve, { live: speeds ?? factorySpeeds, on: !!speeds, saved: speeds, table: speeds ? "control-deck" : "factory" });
+  status.firmware.state!.fanMode = speeds ? "Advanced" : "Auto";
+  return { applied: true, message: speeds ? "The fan follows your curve." : "The fan is on factory speeds and automatic control." };
+}
+
 export function mockReply(command: string, _arg?: string): Promise<unknown> {
   const data: Record<string, unknown> = {
     status,
@@ -103,6 +212,8 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       status.firmware.state!.coolerBoost = _arg === "on";
       return { applied: true, message: `Cooler Boost is ${_arg}.` };
     })(),
+    "fan-curve": { ...fanCurve },
+    "fan-curve-set": command !== "fan-curve-set" ? null : setFanCurve(_arg),
     "performance-mode": command !== "performance-mode" ? null : (() => {
       status.firmware.state!.performanceMode = _arg === "highest" ? "Highest" : _arg === "balanced" ? "Middle" : "LowPower";
       return { applied: true, message: "Performance mode changed." };
@@ -119,7 +230,19 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       cpu.maxStateAcPercent = cpu.maxStateDcPercent = Number(_arg);
       cpu.speedMhz = _arg === "100" ? 3900 : Math.round(2400 * Math.min(1, Number(_arg) / 100) * 0.95);
       cpu.limitPercent = _arg === "100" ? 100 : Number(_arg);
+      cpu.choice = _arg;
+      cpu.clockCapAcMhz = cpu.clockCapDcMhz = 0;
       return { applied: true, message: _arg === "100" ? "Turbo Boost is on." : _arg === "99" ? "Turbo Boost is off." : `The CPU is capped at ${_arg}%.` };
+    })(),
+    "cpu-clock": command !== "cpu-clock" ? null : (() => {
+      const cpu = status.cpu!;
+      const mhz = Number(_arg);
+      cpu.maxStateAcPercent = cpu.maxStateDcPercent = 100;
+      cpu.clockCapAcMhz = cpu.clockCapDcMhz = mhz;
+      cpu.choice = mhz === 0 ? "100" : _arg;
+      cpu.speedMhz = mhz === 0 ? 3900 : Math.round(mhz * 0.97);
+      cpu.limitPercent = 100;
+      return { applied: true, message: mhz === 0 ? "Turbo Boost is on, with no clock cap." : `The CPU now stays at or below ${(mhz / 1000).toFixed(1)} GHz.` };
     })(),
     "gpu-switch": {
       available: true,
@@ -138,14 +261,78 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
             ? { applied: true, shutdownNeeded: true, message: "Shut down to finish. The laptop turns itself back on in the new graphics mode." }
             : { applied: true, shutdownNeeded: false, message: "The pending graphics switch was withdrawn." }),
     "shut-down": true,
+    "fn-keys-status": { listening: true, error: null, msiBroker: true, msiCenter: true, lastKey: "MicMute", lastKeyAt: new Date().toISOString(), lightsProblem: null },
+    "fn-keys": { available: true, error: null, fnLock: false, msiFlag: true, micLight: false, speakerLight: false, keyFlagsRaw: 0x1f, micLightRaw: 0x48, speakerLightRaw: 0x00 },
+    "fn-keys-sample": true,
+    "mute-light": { applied: true, message: "The microphone light is on." },
     "update-check": { current: "0.7.1", latest: "0.8.0", available: true, notes: null, error: null },
     "update-install": { started: true, message: "Installing 0.8.0. Control Deck will reopen when it is done." },
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
+    "lag-status": command === "lag-status" ? lagCommand(command) : null,
+    "lag-start": command === "lag-start" ? lagCommand(command) : null,
+    "lag-stop": command === "lag-stop" ? lagCommand(command) : null,
+    "lag-games-set": command === "lag-games-set" ? lagCommand(command, _arg) : null,
+    "cooling-check": coolingCheck,
+    // Open the dev page with ?game to see the Game Mode badge; its change message repeats every 15 s.
+    "game-mode-status": {
+      enabled: true,
+      active: new URLSearchParams(location.search).has("game"),
+      game: "Sample Game",
+      gamePath: "C:\\Games\\Sample\\game.exe",
+      since: new Date(pageLoaded).toISOString(),
+      notes: ["WSL shut down", "2.1 GB freed"],
+      seq: new URLSearchParams(location.search).has("game") ? 1 + Math.floor((Date.now() - pageLoaded) / 15000) : 0,
+      message: "Game Mode on for Sample Game: Performance, Cooler Boost on, WSL shut down, 2.1 GB freed",
+      warn: false,
+    },
+    history: command === "history" ? mockHistory() : null,
+    // Open the dev page with ?unplug to see the power source change message; it repeats every 15 s.
+    "power-source-status": {
+      source: "battery",
+      seq: new URLSearchParams(location.search).has("unplug") ? 1 + Math.floor((Date.now() - pageLoaded) / 15000) : 0,
+      message: "Unplugged: Quiet applied",
+      warn: false,
+    },
+    "pick-exe": { path: "C:\\Games\\Sample\\game.exe", name: "Sample Game" },
+    "game-gpu-prefer": true,
+    "device-info": command === "device-info" ? deviceInfoSample() : null,
+    "screen-colour-status": { mode: sessionStorage.getItem("cd-screen") ?? "default", available: true, message: null },
+    "screen-colour-set":
+      command !== "screen-colour-set" ? null : (sessionStorage.setItem("cd-screen", _arg ?? "default"), { mode: _arg ?? "default", available: true, message: null }),
+    "open-night-light": true,
   };
   // Open the dev page with ?slow to hold answers back and look at the loading states.
   const slow = new URLSearchParams(location.search).has("slow") ? 2500 : 0;
   return new Promise((resolve) =>
-    setTimeout(() => resolve(data[command] ?? null), slow + (command.includes("stop") || command === "free-memory" ? 700 : 120)),
+    setTimeout(() => resolve(data[command] ?? null), slow + (command === "cooling-check" || command === "fan-curve-set" ? 3000 : command.includes("stop") || command === "free-memory" ? 700 : 120)),
   );
+}
+
+/** Ten minutes of made-up readings that move with the clock: a hot idle CPU and a short game-like burst. */
+function mockHistory(): HistoryReport {
+  const interval = 2;
+  const now = Date.now();
+  const samples: HistorySample[] = [];
+  // Open the dev page with ?fresh to see a history only a minute long, as after the agent starts.
+  const count = new URLSearchParams(location.search).has("fresh") ? 30 : 300;
+  for (let i = count - 1; i >= 0; i--) {
+    const t = now - i * interval * 1000;
+    const k = t / 1000;
+    const burst = Math.max(0, Math.sin(k / 90)) ** 3;
+    const wobble = Math.sin(k / 7) * 1.5 + Math.sin(k / 23) * 2;
+    samples.push({
+      at: new Date(t).toISOString(),
+      cpuTemperatureC: Math.round(88 + burst * 7 + wobble),
+      gpuTemperatureC: Math.round(66 + burst * 12 + wobble / 2),
+      cpuSpeedGhz: Math.round((2.3 + burst * 1.5 + Math.sin(k / 5) * 0.25) * 100) / 100,
+      fanRpm: Math.round((3100 + burst * 1900 + Math.sin(k / 31) * 120) / 10) * 10,
+      gpuPowerW: i > 150 ? null : Math.round((12 + burst * 38 + Math.abs(wobble)) * 10) / 10,
+      cpuLoadPercent: Math.round(Math.min(100, 14 + burst * 60 + Math.abs(Math.sin(k / 3)) * 18)),
+      gpuLoadPercent: i > 150 ? null : Math.round(Math.min(100, 2 + burst * 85)),
+    });
+  }
+  // Like the agent: at most about 150 points.
+  const every = Math.ceil(samples.length / 150);
+  return { intervalSeconds: interval, capacity: 300, samples: samples.filter((_, i) => (samples.length - 1 - i) % every === 0), gpuError: null };
 }

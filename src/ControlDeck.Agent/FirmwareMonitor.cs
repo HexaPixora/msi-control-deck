@@ -1,5 +1,6 @@
 using ControlDeck.Core.Firmware;
 using ControlDeck.Core.Models;
+using ControlDeck.Windows.Control;
 using ControlDeck.Windows.Firmware;
 
 namespace ControlDeck.Agent;
@@ -9,8 +10,65 @@ namespace ControlDeck.Agent;
 /// server. When the firmware cannot be reached, for example because the agent
 /// is not elevated, it reports that and retries slowly.
 /// </summary>
-public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostStore autoBoost) : BackgroundService
+public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostStore autoBoost, KeptChoices kept) : BackgroundService
 {
+    /// <summary>A gap this long between two samples means the laptop slept (or the agent was frozen).</summary>
+    private static readonly TimeSpan ResumeGap = TimeSpan.FromSeconds(30);
+
+    /// <summary>Set when the channel opens and after sleep: the kept mode, charge limit and fan curve are checked on the next full read.</summary>
+    private bool _reapplyDue = true;
+
+    /// <summary>
+    /// Puts back the mode, charge limit and fan curve last chosen in Control Deck when the
+    /// firmware no longer holds them (MSI Center did this for its own choice
+    /// at start and after sleep). Uses the same writes as the panel's buttons.
+    /// Called with the channel held, right after a full read.
+    /// </summary>
+    private void Reapply(FirmwareReader reader, IFirmwareTransport transport, FirmwareState now)
+    {
+        var plan = kept.PlanReapply(now);
+        if (plan.IsEmpty)
+        {
+            return;
+        }
+
+        var writer = new FirmwareWriter(transport, reader, new FirmwareWritePolicy());
+        if (plan.Mode is { } mode)
+        {
+            var result = writer.SetPerformanceMode(mode);
+            var power = result.Applied && plan.PairWindowsPowerMode ? WindowsPowerMode.Apply(mode) : null;
+            logger.LogInformation(
+                "Kept mode {Mode} put back: applied={Applied} {Message}{Power}",
+                mode, result.Applied, result.Message, power is null ? "" : $" Windows power mode not set: {power}.");
+            if (result.State is not null)
+            {
+                _latest = new FirmwareStatus(true, null, result.State, DateTimeOffset.Now);
+            }
+        }
+
+        if (plan.ChargeLimit is { } percent)
+        {
+            var result = writer.SetChargeLimit(percent);
+            logger.LogInformation("Kept charge limit {Percent}% put back: applied={Applied} {Message}", percent, result.Applied, result.Message);
+            if (result.State is not null)
+            {
+                _latest = new FirmwareStatus(true, null, result.State, DateTimeOffset.Now);
+            }
+        }
+
+        // Last, because a mode change may have reset it. A failed put-back keeps the choice for the next start or wake.
+        if (plan.FanCurve is { } speeds)
+        {
+            _fanTable = null;
+            var result = writer.SetFanCurve(speeds, kept.Current.KnownFanTables, _latest.State);
+            logger.LogInformation("Kept fan curve {Speeds} checked: {Outcome} {Message}", FanCurve.Format(speeds), result.Outcome, result.Write.Message);
+            if (result.Write.State is not null)
+            {
+                _latest = new FirmwareStatus(true, null, result.Write.State, DateTimeOffset.Now);
+            }
+        }
+    }
+
     private readonly AutoBoostRule _autoBoostRule = new();
 
     public AutoBoostStatus AutoBoost => new(autoBoost.Current, _autoBoostRule.Active, _autoBoostRule.Paused);
@@ -56,11 +114,98 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
     public FirmwareWriteResult SetCoolerBoost(bool on) =>
         Write($"Cooler Boost {(on ? "on" : "off")}", writer => writer.SetCoolerBoost(on));
 
+    /// <summary>Sets the mode, then checks that the kept fan curve survived it.</summary>
     public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode) =>
-        Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode));
+        Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode, kept.Current));
 
     public FirmwareWriteResult SetChargeLimit(int percent) =>
         Write($"Charge limit {percent}%", writer => writer.SetChargeLimit(percent));
+
+    /// <summary>Turns the custom fan curve on with these speeds, or goes back to automatic with null.</summary>
+    public FanCurveResult SetFanCurve(IReadOnlyList<int>? speeds, IReadOnlyList<string> writtenByControlDeck)
+    {
+        // Nothing sent yet when the channel is closed, so the outcome starts as Unchanged.
+        var outcome = FanCurveOutcome.Unchanged;
+        var write = Write(
+            speeds is null ? "Fan curve off" : $"Fan curve {FanCurve.Format(speeds)}",
+            writer =>
+            {
+                var result = speeds is null ? writer.SetFanAutomatic() : writer.SetFanCurve(speeds, writtenByControlDeck);
+                outcome = result.Outcome;
+                return result.Write;
+            });
+        return new FanCurveResult(outcome, write);
+    }
+
+    // The table only changes when something writes it, so the panel's polling does not need a firmware call each time.
+    private static readonly TimeSpan FanTableAge = TimeSpan.FromSeconds(30);
+    private (FanTable Table, DateTimeOffset At)? _fanTable;
+
+    /// <summary>Read-only: the fan table in the controller beside the curve kept on.</summary>
+    public FanCurveStatus ReadFanCurve()
+    {
+        lock (_channel)
+        {
+            if (_reader is null || _latest.State is not { } state)
+            {
+                return FanCurveStatus.Missing(_latest.Error ?? "The firmware is not available.", kept.Current);
+            }
+
+            try
+            {
+                if (_fanTable is not { } cached || DateTimeOffset.Now - cached.At > FanTableAge)
+                {
+                    cached = (_reader.ReadFanTable(), DateTimeOffset.Now);
+                    _fanTable = cached;
+                }
+
+                return FanCurveStatus.For(cached.Table, state.FanModeRaw, kept.Current);
+            }
+            catch (Exception ex) when (ex is FirmwareException or System.Management.ManagementException)
+            {
+                logger.LogWarning("Fan curve not read: {Message}", ex.Message);
+                return FanCurveStatus.Missing(ex.Message, kept.Current);
+            }
+        }
+    }
+
+    /// <summary>Lights or clears one mute light (bit 1 of 0x2C or 0x2D only).</summary>
+    public FirmwareWriteResult SetMuteLight(MuteLight light, bool lit)
+    {
+        lock (_channel)
+        {
+            if (_transport is null || _reader is null || _latest.State is null)
+            {
+                return new FirmwareWriteResult(false, _latest.Error ?? "The firmware is not available.", null);
+            }
+
+            var result = new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy()).SetMuteLight(light, lit, _latest.State);
+            logger.LogInformation("{Light} light {On}: applied={Applied} {Message}", light, lit ? "on" : "off", result.Applied, result.Message);
+            return result;
+        }
+    }
+
+    /// <summary>Read-only: Fn lock and MSI's flag (0xD9) and the two mute lights.</summary>
+    public (KeyRegisters? Registers, string? Error) ReadKeyRegisters()
+    {
+        lock (_channel)
+        {
+            if (_reader is null)
+            {
+                return (null, _latest.Error ?? "The firmware is not available.");
+            }
+
+            try
+            {
+                return (_reader.ReadKeyRegisters(), null);
+            }
+            catch (Exception ex) when (ex is FirmwareException or System.Management.ManagementException)
+            {
+                logger.LogWarning("Keyboard registers not read: {Message}", ex.Message);
+                return (null, ex.Message);
+            }
+        }
+    }
 
     /// <summary>Read-only. Returns the registers, or the reason they could not be read.</summary>
     public (GpuSwitchRegisters? Registers, string? Error) ReadGpuSwitchRegisters()
@@ -110,6 +255,7 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
                 return new FirmwareWriteResult(false, _latest.Error ?? "The firmware is not available.", null);
             }
 
+            _fanTable = null;
             var result = action(new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy()));
             if (result.State is not null)
             {
@@ -139,13 +285,29 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
 
                 try
                 {
+                    _reapplyDue = true;
+                    var lastSample = DateTimeOffset.UtcNow;
                     for (var tick = 0; !stoppingToken.IsCancellationRequested; tick++)
                     {
+                        var sampleAt = DateTimeOffset.UtcNow;
+                        if (sampleAt - lastSample > ResumeGap)
+                        {
+                            logger.LogInformation("Woke after {Gap}; checking the kept mode, charge limit and fan curve.", sampleAt - lastSample);
+                            _reapplyDue = true;
+                        }
+
+                        lastSample = sampleAt;
                         lock (_channel)
                         {
-                            if (tick % FullReadEvery == 0 || _latest.State is null)
+                            if (tick % FullReadEvery == 0 || _latest.State is null || _reapplyDue)
                             {
-                                _latest = new FirmwareStatus(true, null, reader.ReadState(), DateTimeOffset.Now);
+                                var state = reader.ReadState();
+                                _latest = new FirmwareStatus(true, null, state, DateTimeOffset.Now);
+                                if (_reapplyDue)
+                                {
+                                    _reapplyDue = false;
+                                    Reapply(reader, transport, state);
+                                }
                             }
                             else
                             {
