@@ -92,7 +92,17 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 const exeName = (path: string) => path.split("\\").pop() ?? path;
 
 /** A list of running apps (with a readable path) to pick one from. */
-function RunningPicker({ skip, onPick, onClose }: { skip: (app: AppInfo) => boolean; onPick: (app: AppInfo) => void; onClose: () => void }) {
+function RunningPicker({
+  skip,
+  onPick,
+  onClose,
+  className,
+}: {
+  skip: (app: AppInfo) => boolean;
+  onPick: (app: AppInfo) => void;
+  onClose: () => void;
+  className?: string;
+}) {
   const [apps, setApps] = useState<AppInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,10 +115,10 @@ function RunningPicker({ skip, onPick, onClose }: { skip: (app: AppInfo) => bool
   const choices = (apps ?? []).filter((a) => !a.isProtected && a.exePath && !skip(a));
 
   return (
-    <div className="bg-muted/40 border-b">
-      <div className="flex items-center px-3 pt-2 text-[11px]">
+    <div className={cn("bg-muted/40 enter", className ?? "border-b")}>
+      <div className="flex items-center gap-2 pt-1.5 pr-1.5 pl-3 text-[11px]">
         <span className="text-muted-foreground flex-1">Running apps</span>
-        <button className="text-muted-foreground hover:text-foreground" onClick={onClose}>
+        <button className="text-muted-foreground hover:text-foreground hover:bg-accent rounded-md px-1.5 py-0.5 font-medium" onClick={onClose}>
           Done
         </button>
       </div>
@@ -118,7 +128,7 @@ function RunningPicker({ skip, onPick, onClose }: { skip: (app: AppInfo) => bool
         {apps && choices.length === 0 && <li className="text-muted-foreground px-3 py-1 text-[11px]">Nothing else to add.</li>}
         {choices.map((app) => (
           <li key={app.key}>
-            <button className="hover:bg-accent/60 flex w-full items-center gap-2 px-3 py-1 text-left" onClick={() => onPick(app)}>
+            <button className="focus-inset hover:bg-accent/60 flex w-full items-center gap-2 px-3 py-1.5 text-left" onClick={() => onPick(app)}>
               <Plus className="text-muted-foreground size-3 shrink-0" />
               <span className="truncate">{app.name}</span>
               <span className="text-muted-foreground ml-auto truncate pl-2 text-[11px]">{exeName(app.exePath!)}</span>
@@ -141,10 +151,65 @@ function ListItem({ title, detail, onRemove }: { title: string; detail?: string;
           </div>
         )}
       </div>
-      <Button aria-label={`Remove ${title}`} title="Remove" className="hover:text-destructive size-7 shrink-0 px-0" onClick={onRemove}>
+      <Button aria-label={`Remove ${title}`} title="Remove" className="text-muted-foreground hover:text-destructive size-7 shrink-0 px-0" onClick={onRemove}>
         <Trash2 className="size-3.5" />
       </Button>
     </div>
+  );
+}
+
+/** A small heading inside the Games group. */
+function SubHeading({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("text-muted-foreground border-b px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide uppercase", className)}>{children}</div>;
+}
+
+/**
+ * Under the shared list's Add field: add a game that is running, or browse to its .exe.
+ * With the full path, Game Mode can set the RTX GPU before the game's first launch.
+ */
+export function GamePickers({ lag }: { lag: LagDetective }) {
+  const notify = useNotify();
+  const [picking, setPicking] = useState(false);
+  const games = lag.status?.games ?? [];
+  const ready = lag.status !== null && !lag.busy;
+
+  const addGame = async (path: string) => {
+    const name = normalizeGame(exeName(path));
+    if (games.includes(name)) return notify(`${name}.exe is already on the list`, "warn");
+    if (games.length >= maxGames) return notify(`The list holds up to ${maxGames} games`, "warn");
+    await lag.setGames([...games, name], `${name}.exe added to Games`);
+    await request("game-gpu-prefer", path).catch((e) => notify(e instanceof Error ? e.message : String(e), "warn"));
+  };
+
+  const browse = async () => {
+    try {
+      const picked = await request<{ path: string; name: string } | null>("pick-exe", undefined, 10 * 60 * 1000);
+      if (picked) await addGame(picked.path);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), "warn");
+    }
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-muted-foreground mr-0.5 text-[11px]">Or add</span>
+        <Button variant="outline" className="h-7 px-2.5" aria-expanded={picking} disabled={!ready} title="Pick a game that is running now" onClick={() => setPicking(!picking)}>
+          <Plus className="size-3.5" /> Running app
+        </Button>
+        <Button variant="outline" className="h-7 px-2.5" disabled={!ready} title="Find the game's .exe" onClick={() => void browse()}>
+          <FolderOpen className="size-3.5" /> Browse…
+        </Button>
+      </div>
+      {picking && (
+        <RunningPicker
+          className="rounded-md border"
+          skip={(app) => games.includes(normalizeGame(exeName(app.exePath!)))}
+          onPick={(app) => void addGame(app.exePath!)}
+          onClose={() => setPicking(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -160,53 +225,15 @@ export function GameModeSettingsBlock({
   onChange: (gameMode: GameModeSettings) => void;
   lag: LagDetective;
 }) {
-  const [picking, setPicking] = useState<"game" | "close" | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const set = (patch: Partial<GameModeSettings>) => onChange({ ...value, ...patch });
   const allProfiles = [...builtInProfiles, ...profiles];
   const profile = allProfiles.find((p) => p.id === value.profileId) ?? builtInProfiles[0];
   const games = lag.status?.games ?? [];
-  const ready = lag.status !== null && !lag.busy;
-
-  /** Adds a game to the shared list by its full path, which also lets the RTX GPU be set before its first launch. */
-  const addGame = async (path: string) => {
-    setNote(null);
-    const name = normalizeGame(exeName(path));
-    if (games.includes(name)) return setNote(`${name}.exe is already on the list.`);
-    if (games.length >= maxGames) return setNote(`The list holds up to ${maxGames} games.`);
-    await lag.setGames([...games, name], `${name}.exe added to Games`);
-    await request("game-gpu-prefer", path).catch((e) => setNote(e instanceof Error ? e.message : String(e)));
-  };
-
-  const browse = async () => {
-    setNote(null);
-    try {
-      const picked = await request<{ path: string; name: string } | null>("pick-exe", undefined, 10 * 60 * 1000);
-      if (picked) await addGame(picked.path);
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
-    }
-  };
 
   return (
     <>
-      <div className="border-b px-3 py-2">
-        <div className="text-muted-foreground mb-1.5 text-[11px]">Or add a game that is running, or its .exe. Game Mode can then set the RTX GPU before its first launch.</div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="outline" className="h-7 px-2.5" disabled={!ready} onClick={() => setPicking(picking === "game" ? null : "game")}>
-            <Plus className="size-3.5" /> Running app
-          </Button>
-          <Button variant="outline" className="h-7 px-2.5" disabled={!ready} onClick={() => void browse()}>
-            <FolderOpen className="size-3.5" /> Browse
-          </Button>
-          {note && <span className="text-warn text-[11px]">{note}</span>}
-        </div>
-      </div>
-      {picking === "game" && (
-        <RunningPicker skip={(app) => games.includes(normalizeGame(exeName(app.exePath!)))} onPick={(app) => void addGame(app.exePath!)} onClose={() => setPicking(null)} />
-      )}
-
-      <div className="text-muted-foreground border-b px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide uppercase">Game Mode</div>
+      <SubHeading className="border-t">Game Mode</SubHeading>
       <Row title="Turn on" hint="When a game on the list starts, get the laptop ready for it. When it ends, put everything back.">
         <Switch label="Game Mode" checked={value.enabled} onChange={(enabled) => set({ enabled })} />
       </Row>
@@ -233,7 +260,7 @@ export function GameModeSettingsBlock({
           <Switch label="Run games on the RTX GPU" checked={value.preferDiscreteGpu} onChange={(preferDiscreteGpu) => set({ preferDiscreteGpu })} />
         </Row>
 
-        <div className="text-muted-foreground border-b px-3 pt-2.5 pb-1 text-[11px] font-medium tracking-wide uppercase">Game prep</div>
+        <SubHeading>Game prep</SubHeading>
         <Row title="Shut down WSL and Docker" hint="Runs wsl --shutdown. Frees the memory Linux and Docker hold; unsaved work there is lost.">
           <Switch label="Shut down WSL and Docker" checked={value.shutDownWsl} onChange={(shutDownWsl) => set({ shutDownWsl })} />
         </Row>
@@ -247,15 +274,15 @@ export function GameModeSettingsBlock({
         {value.closeApps.map((app) => (
           <ListItem key={app.key} title={app.name} detail={app.key} onRemove={() => set({ closeApps: value.closeApps.filter((a) => a !== app) })} />
         ))}
-        {picking === "close" && (
+        {picking && (
           <RunningPicker
             skip={(app) => value.closeApps.some((a) => a.key.toLowerCase() === app.key.toLowerCase()) || games.includes(normalizeGame(exeName(app.exePath!)))}
             onPick={(app) => value.closeApps.length < maxCloseApps && set({ closeApps: [...value.closeApps, { key: app.key, name: app.name }] })}
-            onClose={() => setPicking(null)}
+            onClose={() => setPicking(false)}
           />
         )}
-        <div className="px-3 py-2">
-          <Button variant="outline" className="h-7 px-2.5" disabled={value.closeApps.length >= maxCloseApps} onClick={() => setPicking(picking === "close" ? null : "close")}>
+        <div className="px-3 py-2.5">
+          <Button variant="outline" className="h-7 px-2.5" aria-expanded={picking} disabled={value.closeApps.length >= maxCloseApps} onClick={() => setPicking(!picking)}>
             <Plus className="size-3.5" /> Running app
           </Button>
         </div>
