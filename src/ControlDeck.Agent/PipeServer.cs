@@ -26,6 +26,7 @@ public sealed class PipeServer(
     CpuMeter cpuMeter,
     BatteryMeter batteryMeter,
     LagRecorder lagRecorder,
+    ControlDeck.Core.Firmware.KeptChoices kept,
     HistoryRecorder history,
     ILogger<PipeServer> logger)
     : BackgroundService
@@ -167,8 +168,17 @@ public sealed class PipeServer(
                 },
                 AgentProtocol.AutoBoostSet => AgentResponse.Success(request.Id, SetAutoBoost(request.Arg)),
                 AgentProtocol.ChargeLimit => request.Arg is "100" or "80" or "60"
-                    ? AgentResponse.Success(request.Id, firmware.SetChargeLimit(int.Parse(request.Arg, System.Globalization.CultureInfo.InvariantCulture)))
+                    ? AgentResponse.Success(request.Id, SetChargeLimit(int.Parse(request.Arg, System.Globalization.CultureInfo.InvariantCulture)))
                     : AgentResponse.Failure(request.Id, "argument must be 100, 80 or 60"),
+                AgentProtocol.FnKeys => AgentResponse.Success(request.Id, ReadKeyRegisters()),
+                AgentProtocol.MuteLight => request.Arg switch
+                {
+                    "mic-on" => AgentResponse.Success(request.Id, firmware.SetMuteLight(ControlDeck.Core.Firmware.MuteLight.Mic, true)),
+                    "mic-off" => AgentResponse.Success(request.Id, firmware.SetMuteLight(ControlDeck.Core.Firmware.MuteLight.Mic, false)),
+                    "speaker-on" => AgentResponse.Success(request.Id, firmware.SetMuteLight(ControlDeck.Core.Firmware.MuteLight.Speaker, true)),
+                    "speaker-off" => AgentResponse.Success(request.Id, firmware.SetMuteLight(ControlDeck.Core.Firmware.MuteLight.Speaker, false)),
+                    _ => AgentResponse.Failure(request.Id, "argument must be mic-on, mic-off, speaker-on or speaker-off"),
+                },
                 AgentProtocol.CpuLimit => ProcessorLimit.Parse(request.Arg) is { } cap
                     ? AgentResponse.Success(request.Id, SetCpuLimit(cap))
                     : AgentResponse.Failure(request.Id, "argument must be 100, 99, 80 or 60"),
@@ -338,6 +348,29 @@ public sealed class PipeServer(
         };
     }
 
+    private object ReadKeyRegisters()
+    {
+        var (registers, error) = firmware.ReadKeyRegisters();
+        return new
+        {
+            available = registers is not null,
+            error,
+            fnLock = registers?.FnLock,
+            msiFlag = registers?.SoftwarePresent,
+            micLight = registers?.MicLight,
+            speakerLight = registers?.SpeakerLight,
+            keyFlagsRaw = registers?.KeyFlags,
+            micLightRaw = registers?.MicLightRaw,
+            speakerLightRaw = registers?.SpeakerLightRaw,
+        };
+    }
+
+    private ControlDeck.Core.Firmware.FirmwareWriteResult SetChargeLimit(int percent)
+    {
+        // Kept before the write, so a put-back after wake cannot undo it (see KeptChoices).
+        return kept.ChangeChargeLimit(percent, () => firmware.SetChargeLimit(percent));
+    }
+
     private static bool IsModeOption(string[] options) => options is [] or ["firmware-only"];
 
     /// <summary>Adds or removes the start-with-Windows entry for the tray app that ships with this agent.</summary>
@@ -374,7 +407,9 @@ public sealed class PipeServer(
 
     private ControlDeck.Core.Firmware.FirmwareWriteResult SetMode(ControlDeck.Core.Firmware.PerformanceMode mode, bool pairWindowsPowerMode)
     {
-        var result = firmware.SetPerformanceMode(mode);
+        // Kept before the write, so a put-back after wake cannot undo it (see KeptChoices).
+        var result = kept.ChangeMode(mode, pairWindowsPowerMode, () => firmware.SetPerformanceMode(mode));
+
         if (!result.Applied || !pairWindowsPowerMode)
         {
             return result;

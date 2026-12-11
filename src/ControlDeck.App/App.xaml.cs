@@ -12,6 +12,7 @@ public partial class App : Application
     private Forms.NotifyIcon? _tray;
     private PanelWindow? _panel;
     private GameModeService? _gameMode;
+    private FnKeyService? _fnKeys;
     private TemperatureAlertService? _tempAlert;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -36,7 +37,8 @@ public partial class App : Application
         }
 
         _gameMode = new GameModeService();
-        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode };
+        _fnKeys = new FnKeyService(Dispatcher);
+        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode, FnKeys = _fnKeys };
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
@@ -100,6 +102,7 @@ public partial class App : Application
         // A game still running: put the earlier profile back before the watcher goes away.
         _gameMode?.Shutdown(TimeSpan.FromSeconds(10));
         _gameMode?.Dispose();
+        _fnKeys?.Dispose();
         _tempAlert?.Dispose();
 
         if (_tray is not null)
