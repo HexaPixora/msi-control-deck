@@ -8,22 +8,14 @@ import { formatBytes } from "@/lib/utils";
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-3 border-b px-3 py-2 last:border-b-0">
-      <div className="text-muted-foreground w-[84px] shrink-0 pt-px text-[11px]">{label}</div>
-      <div className="min-w-0 flex-1 text-[12px] break-words select-text">{children}</div>
+    <div className="flex gap-3 border-b px-4 py-2 last:border-b-0">
+      <div className="text-muted-foreground w-[120px] shrink-0 pt-px text-xs">{label}</div>
+      <div className="min-w-0 flex-1 text-[13px] break-words select-text">{children}</div>
     </div>
   );
 }
 
-const Sub = ({ children }: { children: React.ReactNode }) => <div className="text-muted-foreground text-[11px]">{children}</div>;
-
-/** One line for the folded group: the model and the service version. */
-export function useAboutSummary(status: StatusReport | null): string {
-  const { reply } = useDeviceInfo(10 * 60_000);
-  const model = reply?.device?.about?.model;
-  const service = `service ${status?.agentVersion ?? "offline"}`;
-  return model ? `${model} · ${service}` : `Background ${service}`;
-}
+const Sub = ({ children }: { children: React.ReactNode }) => <div className="text-muted-foreground text-xs">{children}</div>;
 
 /**
  * The laptop's details, in place of MSI Center's My Device and System Info.
@@ -47,11 +39,11 @@ export function AboutBody({ status }: { status: StatusReport | null }) {
   return (
     <>
       {problem && !a && (
-        <div className="text-muted-foreground border-b px-3 py-2 text-[11px]">
+        <div className="text-muted-foreground border-b px-4 py-2 text-xs">
           {problem.includes("unknown command") ? "The laptop's details need the newer background service." : `The laptop's details are unavailable: ${problem}`}
         </div>
       )}
-      {!reply && !problem && <div className="text-muted-foreground border-b px-3 py-2 text-[11px]">Reading the laptop's details…</div>}
+      {!reply && !problem && <div className="text-muted-foreground border-b px-4 py-2 text-xs">Reading the laptop's details…</div>}
 
       {a && (
         <>
@@ -128,15 +120,15 @@ export function AboutBody({ status }: { status: StatusReport | null }) {
         </Line>
       )}
       <Line label="Control Deck">
-        <div className="tabular-nums">Panel {reply?.trayVersion ?? "…"}</div>
+        <div className="tabular-nums">App {reply?.trayVersion ?? "…"}</div>
         <Sub>Background service {status?.agentVersion ?? "offline"}</Sub>
       </Line>
 
       {a && (
-        <div className="flex items-center gap-3 border-b px-3 py-2.5">
+        <div className="flex items-center gap-3 border-b px-4 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="font-medium">Show serial numbers</div>
-            <div className="text-muted-foreground mt-0.5 text-[11px]">Hidden by default. When shown, Copy details includes them.</div>
+            <div className="text-muted-foreground mt-0.5 text-xs">Hidden by default. When shown, Copy details includes them.</div>
           </div>
           <Switch label="Show serial numbers" checked={serials} onChange={setSerials} />
         </div>
@@ -148,8 +140,8 @@ export function AboutBody({ status }: { status: StatusReport | null }) {
         </>
       )}
 
-      <div className="flex justify-end px-3 py-2.5">
-        <Button variant="outline" className="h-7 text-[11px]" disabled={!reply} onClick={() => void copy()} title="Copies the laptop's details as text, for a support request.">
+      <div className="flex justify-end px-4 py-2.5">
+        <Button variant="outline" className="h-7 text-xs" disabled={!reply} onClick={() => void copy()} title="Copies the laptop's details as text, for a support request.">
           <ClipboardCopy className="size-3" />
           Copy details
         </Button>

@@ -4,7 +4,7 @@ import type { DeviceInfoReply, DisplayInfo } from "./types";
 import { formatBytes } from "./utils";
 
 // Drive health and the laptop's details. The agent keeps drive readings for a
-// minute and the details for ten, and the panel shares one copy between Home
+// minute and the details for ten, and the window shares one copy between Home
 // and Settings, so asking often costs little.
 
 const keepFor = 30_000;
@@ -99,7 +99,7 @@ export function detailsText(reply: DeviceInfoReply, withSerials: boolean): strin
     for (const v of d.volumes) lines.push(`  ${v.letter} ${formatBytes(v.freeBytes)} free of ${formatBytes(v.sizeBytes)}`);
   }
 
-  add("Control Deck", `panel ${reply.trayVersion ?? "unknown"}, service ${a?.agentVersion ?? "offline"}`);
+  add("Control Deck", `app ${reply.trayVersion ?? "unknown"}, service ${a?.agentVersion ?? "offline"}`);
   if (withSerials && a) {
     add("Serial number", a.serials.system);
     add("Board serial", a.serials.board);

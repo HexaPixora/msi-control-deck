@@ -185,3 +185,6 @@ export async function applyProfile(profile: Profile, status: StatusReport, pairP
     (profile.cpu ? await applyCpu(profile.cpu, status) : null)
   );
 }
+
+/** A choice's button text, for the change messages. */
+export const optionLabel = (options: { value: string; label: string }[], value: string) => options.find((o) => o.value === value)?.label ?? value;

@@ -27,22 +27,22 @@ export function ProfilesEditor({ profiles, onChange }: { profiles: Profile[]; on
       {[...builtInProfiles, ...profiles].map((profile) => {
         const own = profiles.includes(profile);
         return (
-          <div key={profile.id} className="flex items-center gap-3 border-b px-3 py-2">
+          <div key={profile.id} className="flex items-center gap-3 border-b px-4 py-2">
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{profile.name}</div>
-              <div className="text-muted-foreground mt-0.5 text-[11px]">{describe(profile)}</div>
+              <div className="text-muted-foreground mt-0.5 text-xs">{describe(profile)}</div>
             </div>
             {own ? (
               <Button aria-label={`Remove ${profile.name}`} title="Remove" className="hover:text-destructive size-7 px-0" onClick={() => onChange(profiles.filter((p) => p !== profile))}>
                 <Trash2 className="size-3.5" />
               </Button>
             ) : (
-              <span className="text-muted-foreground text-[11px]">Built in</span>
+              <span className="text-muted-foreground text-xs">Built in</span>
             )}
           </div>
         );
       })}
-      <div className="space-y-2 px-3 py-2.5">
+      <div className="space-y-2 px-4 py-2.5">
         <div className="font-medium">New profile</div>
         <Input aria-label="Profile name" placeholder="Name, for example Gaming" maxLength={18} value={name} onChange={(e) => setName(e.target.value)} />
         <Segmented label="New profile: performance" value={mode} onChange={setMode} options={modeOptions} />
@@ -52,7 +52,7 @@ export function ProfilesEditor({ profiles, onChange }: { profiles: Profile[]; on
           <Button variant="outline" className="h-7 px-2.5" disabled={!trimmed || problem !== null} onClick={add}>
             Add profile
           </Button>
-          {trimmed && problem && <span className="text-warn text-[11px]">{problem}</span>}
+          {trimmed && problem && <span className="text-warn text-xs">{problem}</span>}
         </div>
       </div>
     </>

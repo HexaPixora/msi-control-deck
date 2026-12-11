@@ -1,13 +1,14 @@
 import { Activity } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Section, Tabs } from "@/components/ui";
 import { request } from "@/lib/bridge";
-import type { HistoryReport, HistorySample } from "@/lib/types";
+import type { HistoryReport, HistorySample, StatusReport } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Live graphs of the agent's last ten minutes, in place of MSI Center's Monitor.
-// Polled only while this section is on screen and the panel is visible; asking
-// is also what keeps the agent reading the graphics card, so it can sleep otherwise.
+// Polled only while a graph is on screen and the window is open. Only the two
+// graphs that show the graphics card's power and load ask the agent to read it,
+// so the card can sleep while the others are open.
 
 export type GraphKind = "temp" | "speed" | "fan" | "gpu" | "load";
 
@@ -92,16 +93,6 @@ const graphs: Record<GraphKind, Graph> = {
   },
 };
 
-// A tile in the status strip can ask for a graph before this section is on screen.
-let requested: GraphKind | null = null;
-const listeners = new Set<(kind: GraphKind) => void>();
-
-/** Opens a graph: picked now if the section is shown, otherwise when it mounts. */
-export function requestGraph(kind: GraphKind) {
-  requested = kind;
-  listeners.forEach((listener) => listener(kind));
-}
-
 function usePageVisible() {
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
   useEffect(() => {
@@ -112,19 +103,19 @@ function usePageVisible() {
   return visible;
 }
 
-function useHistory() {
+function useHistory(readGpu: boolean) {
   const visible = usePageVisible();
   const [report, setReport] = useState<HistoryReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setReport(await request<HistoryReport>("history"));
+      setReport(await request<HistoryReport>("history", readGpu ? undefined : "no-gpu"));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [readGpu]);
 
   useEffect(() => {
     if (!visible) return;
@@ -145,51 +136,81 @@ function ago(ms: number) {
   return `-${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+const windowOf = (report: HistoryReport | null) => (report ? report.capacity * report.intervalSeconds * 1000 : 600_000);
+
+/** The chart, or what stands in its place until the first readings arrive. */
+function ChartOrNote({ kind, report, error, height }: { kind: GraphKind; report: HistoryReport | null; error: string | null; height: string }) {
+  if (report) return <Chart key={kind} graph={graphs[kind]} samples={report.samples} windowMs={windowOf(report)} note={kind === "gpu" ? report.gpuError : null} height={height} />;
+  return (
+    <div className="text-muted-foreground flex items-center justify-center text-xs" style={{ height: `calc(${height} + 90px)` }}>
+      {error ? `Cannot read the history: ${error}` : "Reading…"}
+    </div>
+  );
+}
+
 /** The last ten minutes of temperatures, CPU speed, fan, GPU power and load. Read-only. */
 export function LiveGraphs() {
-  const [kind, setKind] = useState<GraphKind>(() => requested ?? "temp");
-  const ref = useRef<HTMLDivElement>(null);
-  const { report, error } = useHistory();
-
-  useEffect(() => {
-    const pick = (next: GraphKind) => {
-      setKind(next);
-      requested = null;
-      // Wait for the tab to draw before scrolling to the section.
-      setTimeout(() => ref.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
-    };
-    if (requested) pick(requested);
-    listeners.add(pick);
-    return () => void listeners.delete(pick);
-  }, []);
-
-  const graph = graphs[kind];
-  const windowMs = report ? report.capacity * report.intervalSeconds * 1000 : 600_000;
-  const minutes = Math.round(windowMs / 60_000);
+  const [kind, setKind] = useState<GraphKind>("temp");
+  const { report, error } = useHistory(kind === "gpu" || kind === "load");
 
   return (
-    <div ref={ref} id="live-graphs" className="shrink-0 scroll-mt-1">
-      <Section icon={<Activity />} title="History" aside={`Last ${minutes} min`}>
-        <Tabs
-          label="Graph"
-          value={kind}
-          onChange={setKind}
-          items={(Object.keys(graphs) as GraphKind[]).map((value) => ({ value, label: graphs[value].tab }))}
-        />
-        {report ? (
-          <Chart key={kind} graph={graph} samples={report.samples} windowMs={windowMs} note={kind === "gpu" ? report.gpuError : null} />
-        ) : (
-          <div className="text-muted-foreground flex h-[132px] items-center justify-center text-[11px]">{error ? `Cannot read the history: ${error}` : "Reading…"}</div>
-        )}
-      </Section>
-    </div>
+    <Section icon={<Activity />} title="History" aside={`Last ${Math.round(windowOf(report) / 60_000)} min`}>
+      <Tabs label="Graph" value={kind} onChange={setKind} items={(Object.keys(graphs) as GraphKind[]).map((value) => ({ value, label: graphs[value].tab }))} />
+      <ChartOrNote kind={kind} report={report} error={error} height="200px" />
+    </Section>
+  );
+}
+
+export function tempTone(celsius: number) {
+  if (celsius >= 90) return "text-destructive";
+  if (celsius >= 80) return "text-warn";
+  return undefined;
+}
+
+/** Home's main card: the readings now, each opening its own graph underneath. */
+export function Readings({ status }: { status: StatusReport }) {
+  const [kind, setKind] = useState<GraphKind>("temp");
+  const { report, error } = useHistory(false);
+  const state = status.firmware.state;
+  const speed = status.cpu?.speedMhz;
+
+  const tiles: { kind: GraphKind; label: string; value: string; unit: string; tone?: string; bar: string }[] = [
+    { kind: "temp", label: "CPU", value: state ? String(state.cpuTemperatureC) : "—", unit: "°C", tone: state ? tempTone(state.cpuTemperatureC) : undefined, bar: cpuTone },
+    { kind: "temp", label: "GPU", value: state ? String(state.gpuTemperatureC) : "—", unit: "°C", tone: state ? tempTone(state.gpuTemperatureC) : undefined, bar: gpuTone },
+    { kind: "fan", label: state?.coolerBoost ? "Fan, boosting" : "Fan", value: state ? state.fanRpm.toLocaleString("en-US") : "—", unit: "rpm", bar: cpuTone },
+    { kind: "speed", label: "CPU speed", value: speed != null ? (speed / 1000).toFixed(1) : "—", unit: "GHz", bar: cpuTone },
+  ];
+
+  return (
+    <section aria-label="Readings" className="bg-card flex min-w-0 flex-col overflow-hidden rounded-xl border shadow-sm">
+      <div role="group" aria-label="Choose the graph" className="grid shrink-0 grid-cols-4 divide-x border-b">
+        {tiles.map((tile) => (
+          <button
+            key={tile.label}
+            aria-pressed={kind === tile.kind}
+            onClick={() => setKind(tile.kind)}
+            className={cn("focus-inset relative min-w-0 px-3 py-3 xl:px-4 text-left transition-colors", kind === tile.kind ? "bg-accent/40" : "hover:bg-accent/30")}
+          >
+            <span className="text-muted-foreground block truncate text-xs">{tile.label}</span>
+            <span className={cn("mt-1 block text-[21px] xl:text-[25px] leading-none font-semibold whitespace-nowrap tabular-nums", tile.tone)}>
+              {tile.value}
+              <span className="text-muted-foreground ml-1 text-[13px] font-normal">{tile.unit}</span>
+            </span>
+            {kind === tile.kind && <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-0.5 bg-current", tile.bar)} />}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 px-4 pt-1 pb-3">
+        <ChartOrNote kind={kind} report={report} error={error} height="clamp(290px, 42vh, 520px)" />
+      </div>
+    </section>
   );
 }
 
 const W = 300;
 const H = 100;
 
-function Chart({ graph, samples, windowMs, note }: { graph: Graph; samples: HistorySample[]; windowMs: number; note: string | null }) {
+function Chart({ graph, samples, windowMs, note, height }: { graph: Graph; samples: HistorySample[]; windowMs: number; note: string | null; height: string }) {
   const [hover, setHover] = useState<number | null>(null);
 
   const points = useMemo(() => samples.map((s) => ({ t: Date.parse(s.at), s })), [samples]);
@@ -206,6 +227,7 @@ function Chart({ graph, samples, windowMs, note }: { graph: Graph; samples: Hist
   const spacing = points.length > 1 ? (points[points.length - 1].t - points[0].t) / (points.length - 1) : 2000;
   const paths = graph.lines.map((line) => {
     let d = "";
+    let fill = "";
     let previous: number | null = null;
     for (const p of points) {
       const v = line.pick(p.s);
@@ -214,10 +236,13 @@ function Chart({ graph, samples, windowMs, note }: { graph: Graph; samples: Hist
         continue;
       }
       const joined: boolean = previous !== null && p.t - previous <= spacing * 3 + 1000;
-      d += `${joined ? "L" : "M"}${x(p.t).toFixed(1)},${y(v).toFixed(1)}`;
+      const at = `${x(p.t).toFixed(1)},${y(v).toFixed(1)}`;
+      d += (joined ? "L" : "M") + at;
+      // The same line, closed down to the bottom edge, for the light fill under it.
+      fill += joined ? `L${at}` : `${fill ? `V${H}Z` : ""}M${x(p.t).toFixed(1)},${H}L${at}`;
       previous = p.t;
     }
-    return d;
+    return { d, fill: fill && `${fill}V${H}Z` };
   });
 
   const shown = hover !== null ? points[hover] : points[points.length - 1];
@@ -248,20 +273,21 @@ function Chart({ graph, samples, windowMs, note }: { graph: Graph; samples: Hist
             <span aria-hidden className={cn("size-2 self-center rounded-full bg-current", line.tone)} />
             <span className="text-muted-foreground">{line.label}</span>
             <span className="text-[15px] leading-none font-semibold tabular-nums">{format(shown ? line.pick(shown.s) : null, graph.digits)}</span>
-            <span className="text-muted-foreground text-[10px]">{graph.unit}</span>
+            <span className="text-muted-foreground text-[11px]">{graph.unit}</span>
           </span>
         ))}
-        <span className="text-muted-foreground ml-auto text-[10.5px] tabular-nums">{hover !== null && shown ? ago(end - shown.t) : "now"}</span>
+        <span className="text-muted-foreground ml-auto text-[11px] tabular-nums">{hover !== null && shown ? ago(end - shown.t) : "now"}</span>
       </div>
 
       <div className="flex gap-1.5">
-        <div className="text-muted-foreground flex h-[96px] w-7 shrink-0 flex-col justify-between text-right text-[9.5px] leading-none tabular-nums" aria-hidden>
+        <div className="text-muted-foreground flex w-7 shrink-0 flex-col justify-between text-right text-[11px] leading-none tabular-nums" style={{ height }} aria-hidden>
           {ticks.map((tick) => (
             <span key={tick}>{format(tick, graph.step < 1 ? 1 : 0)}</span>
           ))}
         </div>
         <div
-          className="relative h-[96px] min-w-0 flex-1 touch-none"
+          className="relative min-w-0 flex-1 touch-none"
+          style={{ height }}
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}
           role="img"
@@ -277,31 +303,34 @@ function Chart({ graph, samples, windowMs, note }: { graph: Graph; samples: Hist
               <line x1={0} x2={W} y1={y(graph.mark.at)} y2={y(graph.mark.at)} className="stroke-destructive/60" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
             )}
             {graph.lines.map((line, i) => (
-              <path key={line.label} d={paths[i]} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" className={line.tone} />
+              <path key={line.label} d={paths[i].fill} fill="currentColor" className={cn("opacity-[0.08]", line.tone)} />
+            ))}
+            {graph.lines.map((line, i) => (
+              <path key={line.label} d={paths[i].d} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" className={line.tone} />
             ))}
             {hover !== null && shown && (
               <line x1={x(shown.t)} x2={x(shown.t)} y1={0} y2={H} className="stroke-muted-foreground/60" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             )}
           </svg>
           {graph.mark && graph.mark.at > low && graph.mark.at < high && (
-            <span className="text-destructive/80 pointer-events-none absolute right-0.5 text-[9px] leading-none" style={{ top: `calc(${(y(graph.mark.at) / H) * 100}% - 11px)` }}>
+            <span className="text-destructive/80 pointer-events-none absolute left-1 text-[11px] leading-none" style={{ top: `calc(${(y(graph.mark.at) / H) * 100}% - 11px)` }}>
               {graph.mark.label}
             </span>
           )}
           {!hasData && (
-            <div className="text-muted-foreground absolute inset-0 flex items-center justify-center px-4 text-center text-[11px]">{note ?? graph.empty}</div>
+            <div className="text-muted-foreground absolute inset-0 flex items-center justify-center px-4 text-center text-xs">{note ?? graph.empty}</div>
           )}
         </div>
       </div>
 
-      <div className="text-muted-foreground mt-1 flex justify-between pl-[34px] text-[9.5px] tabular-nums" aria-hidden>
+      <div className="text-muted-foreground mt-1 flex justify-between pl-[34px] text-[11px] tabular-nums" aria-hidden>
         <span>-{Math.round(windowMs / 60_000)} min</span>
         <span>-{Math.round(windowMs / 120_000)} min</span>
         <span>now</span>
       </div>
 
       {hasData && (
-        <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-0.5 border-t pt-2 text-[11px] tabular-nums">
+        <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-0.5 border-t pt-2 text-xs tabular-nums">
           {graph.lines.map((line, i) =>
             stats[i] ? (
               <span key={line.label}>

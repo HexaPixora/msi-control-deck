@@ -16,7 +16,7 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
       <button aria-label={`${label}: lower`} className={button} disabled={value <= min} onClick={() => step(-1)}>
         <Minus className="size-3" />
       </button>
-      <span className="w-11 text-center text-[12px] font-medium tabular-nums" aria-live="polite">
+      <span className="w-11 text-center text-[13px] font-medium tabular-nums" aria-live="polite">
         {value} °C
       </span>
       <button aria-label={`${label}: higher`} className={button} disabled={value >= max} onClick={() => step(1)}>
@@ -57,21 +57,21 @@ export function CoolingThresholds({ status, onChanged }: { status: AutoBoostStat
 
   return (
     <>
-      <div className="flex items-center gap-3 border-b px-3 py-2">
+      <div className="flex items-center gap-3 border-b px-4 py-2">
         <div className="min-w-0 flex-1">
           <div className="font-medium">Fans to full at</div>
-          <div className="text-muted-foreground mt-0.5 text-[11px]">After about 10 seconds at or above this.</div>
+          <div className="text-muted-foreground mt-0.5 text-xs">After about 10 seconds at or above this.</div>
         </div>
         <Stepper label="Turn on at" value={draft.onAtC} min={Math.max(limits.onMin, draft.offBelowC + limits.gap)} max={limits.onMax} onChange={(onAtC) => void save({ ...draft, onAtC })} />
       </div>
-      <div className="flex items-center gap-3 px-3 py-2">
+      <div className="flex items-center gap-3 px-4 py-2">
         <div className="min-w-0 flex-1">
           <div className="font-medium">Back to normal below</div>
-          <div className="text-muted-foreground mt-0.5 text-[11px]">When the last minute averages under this.</div>
+          <div className="text-muted-foreground mt-0.5 text-xs">When the last minute averages under this.</div>
         </div>
         <Stepper label="Turn off below" value={draft.offBelowC} min={limits.offMin} max={draft.onAtC - limits.gap} onChange={(offBelowC) => void save({ ...draft, offBelowC })} />
       </div>
-      {(state || note) && <div className={cn("border-t px-3 py-2 text-[11px]", note ? "text-warn" : "text-muted-foreground")}>{note ?? state}</div>}
+      {(state || note) && <div className={cn("border-t px-4 py-2 text-xs", note ? "text-warn" : "text-muted-foreground")}>{note ?? state}</div>}
     </>
   );
 }

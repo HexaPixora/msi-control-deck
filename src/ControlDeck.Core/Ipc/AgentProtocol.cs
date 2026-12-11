@@ -115,8 +115,8 @@ public static class AgentProtocol
     /// <summary>
     /// Read-only: the last ten minutes of temperatures, CPU speed, fan, GPU
     /// power and load for the live graphs. Argument "latest" returns only the
-    /// newest sample; otherwise the graphs are taken to be open, and the GPU's
-    /// power and load are read for a little while.
+    /// newest sample and "no-gpu" the graphs without waking the graphics card;
+    /// otherwise the GPU's power and load are read for a little while.
     /// </summary>
     public const string History = "history";
 

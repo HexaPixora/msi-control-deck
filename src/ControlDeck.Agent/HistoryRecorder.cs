@@ -19,7 +19,7 @@ public sealed class HistoryRecorder(FirmwareMonitor firmware, CpuMeter cpuMeter,
     /// <summary>Ten minutes at <see cref="Interval"/>.</summary>
     public const int Capacity = 300;
 
-    /// <summary>The most points sent to the panel; the graphs are about 360 pixels wide.</summary>
+    /// <summary>The most points sent to the panel; the line stays smooth at any window size.</summary>
     public const int MaxPoints = 150;
 
     /// <summary>How long one request from the open graphs keeps nvidia-smi running.</summary>
@@ -35,11 +35,16 @@ public sealed class HistoryRecorder(FirmwareMonitor firmware, CpuMeter cpuMeter,
 
     /// <summary>
     /// The graphs: up to <see cref="MaxPoints"/> samples, oldest first. Also
-    /// keeps nvidia-smi running for a little while, because the panel is open.
+    /// keeps nvidia-smi running for a little while when the graph on screen shows
+    /// its readings; other graphs leave the card alone, so it can sleep.
     /// </summary>
-    public HistoryReport Graphs()
+    public HistoryReport Graphs(bool readGpu = true)
     {
-        Interlocked.Exchange(ref _watchedUntilTicks, (DateTimeOffset.UtcNow + WatchLease).UtcTicks);
+        if (readGpu)
+        {
+            Interlocked.Exchange(ref _watchedUntilTicks, (DateTimeOffset.UtcNow + WatchLease).UtcTicks);
+        }
+
         string? gpuError;
         lock (_gpuGate)
         {

@@ -319,3 +319,6 @@ export interface DeviceInfoReply {
   displays: DisplayInfo[];
   trayVersion: string | null;
 }
+
+/** The pages in the sidebar. */
+export type View = "home" | "performance" | "battery" | "games" | "apps" | "settings";

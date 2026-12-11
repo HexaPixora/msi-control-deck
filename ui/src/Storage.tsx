@@ -5,11 +5,14 @@ import { formatDriveSize, formatHours, useDeviceInfo } from "@/lib/device";
 import type { DriveReport, DriveVerdict, VolumeReport } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
-const verdictBadge: Record<DriveVerdict, { label: string; variant: "ok" | "warn" | "destructive" }> = {
+export const verdictBadge: Record<DriveVerdict, { label: string; variant: "ok" | "warn" | "destructive" }> = {
   Good: { label: "Healthy", variant: "ok" },
   Warn: { label: "Needs a look", variant: "warn" },
   Bad: { label: "Act now", variant: "destructive" },
 };
+
+export const worstVerdict = (drives: DriveReport[]) =>
+  drives.reduce<DriveVerdict>((worst, d) => (d.verdict === "Bad" || worst === "Bad" ? "Bad" : d.verdict === "Warn" || worst === "Warn" ? "Warn" : "Good"), "Good");
 
 const tone = (verdict: DriveVerdict) => (verdict === "Bad" ? "text-destructive" : verdict === "Warn" ? "text-warn" : undefined);
 
@@ -17,7 +20,7 @@ function Volume({ volume }: { volume: VolumeReport }) {
   const used = volume.sizeBytes > 0 ? 100 - volume.freePercent : 0;
   return (
     <div className="px-1">
-      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="truncate font-medium">
           {volume.letter}
           {volume.label && <span className="text-muted-foreground font-normal"> {volume.label}</span>}
@@ -40,13 +43,13 @@ function Drive({ drive }: { drive: DriveReport }) {
   const figures = drive.temperatureC != null || drive.wearPercent != null || drive.powerOnHours != null || errorsKnown;
 
   return (
-    <div className="border-t px-3 py-2.5 first:border-t-0">
+    <div className="border-t px-4 py-2.5 first:border-t-0">
       <div className="flex items-center gap-2 px-1">
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium" title={drive.firmwareVersion ? `Firmware ${drive.firmwareVersion}` : undefined}>
             {drive.model}
           </div>
-          <div className="text-muted-foreground text-[11px]">
+          <div className="text-muted-foreground text-xs">
             {formatDriveSize(drive.sizeBytes)} {drive.bus} {drive.kind}
             {drive.isSystem && " · Windows drive"}
           </div>
@@ -57,7 +60,7 @@ function Drive({ drive }: { drive: DriveReport }) {
       {drive.warnings.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1 px-1">
           {drive.warnings.map((w) => (
-            <li key={w.text} className={cn("flex items-start gap-1.5 text-[11px] leading-snug", tone(w.level))}>
+            <li key={w.text} className={cn("flex items-start gap-1.5 text-xs leading-snug", tone(w.level))}>
               {w.level === "Bad" ? <CircleAlert className="mt-px size-3 shrink-0" aria-hidden /> : <TriangleAlert className="mt-px size-3 shrink-0" aria-hidden />}
               <span>{w.text}</span>
             </li>
@@ -95,7 +98,7 @@ function Drive({ drive }: { drive: DriveReport }) {
         </div>
       )}
 
-      {drive.note && <div className="text-muted-foreground mt-1 px-1 text-[10.5px]">{drive.note}</div>}
+      {drive.note && <div className="text-muted-foreground mt-1 px-1 text-[11px]">{drive.note}</div>}
 
       {drive.volumes.length > 0 && (
         <div className="mt-2.5 flex flex-col gap-2">
@@ -113,19 +116,17 @@ export function StorageSection() {
   const { reply, error } = useDeviceInfo();
   const drives = reply?.device?.drives;
   const problem = error ?? reply?.deviceError ?? reply?.device?.drivesError;
-  const worst = drives?.reduce<DriveVerdict>((w, d) => (d.verdict === "Bad" || w === "Bad" ? "Bad" : d.verdict === "Warn" || w === "Warn" ? "Warn" : "Good"), "Good");
 
   return (
     <Section
       icon={<HardDrive />}
       title="Storage"
-      aside={drives && drives.length > 1 && worst ? <Badge variant={verdictBadge[worst].variant}>{verdictBadge[worst].label}</Badge> : undefined}
       flush
     >
       {drives && drives.length > 0 ? (
         drives.map((d) => <Drive key={d.model + d.sizeBytes} drive={d} />)
       ) : (
-        <div className="text-muted-foreground border-t px-4 py-2.5 text-[11px]">
+        <div className="text-muted-foreground border-t px-4 py-2.5 text-xs">
           {problem
             ? problem.includes("unknown command")
               ? "Drive health needs the newer background service. Update Control Deck to see it."
