@@ -11,6 +11,7 @@ public partial class App : Application
     private EventWaitHandle? _showRequest;
     private Forms.NotifyIcon? _tray;
     private PanelWindow? _panel;
+    private GameModeService? _gameMode;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -33,7 +34,8 @@ public partial class App : Application
             return;
         }
 
-        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin") };
+        _gameMode = new GameModeService();
+        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode };
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
@@ -47,6 +49,15 @@ public partial class App : Application
             ContextMenuStrip = menu,
             Visible = true,
         };
+        _gameMode.Changed += status => Dispatcher.BeginInvoke(() =>
+        {
+            if (_tray is not null)
+            {
+                // The tray tooltip is limited to 63 characters.
+                var text = status.Active ? $"Control Deck · Game Mode: {status.Game}" : "Control Deck";
+                _tray.Text = text.Length > 63 ? text[..63] : text;
+            }
+        });
         _tray.MouseClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left)
@@ -74,6 +85,10 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // A game still running: put the earlier profile back before the watcher goes away.
+        _gameMode?.Shutdown(TimeSpan.FromSeconds(10));
+        _gameMode?.Dispose();
+
         if (_tray is not null)
         {
             _tray.Visible = false;

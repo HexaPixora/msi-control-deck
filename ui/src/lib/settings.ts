@@ -1,6 +1,36 @@
 import { request } from "./bridge";
 import type { Profile } from "./profiles";
 
+/**
+ * Game Mode: what happens when a listed game starts. Read by the tray app, which watches for the games.
+ * The games are the lag detective's list (lag-status / lag-games-set), so there is one list.
+ */
+export interface GameModeSettings {
+  enabled: boolean;
+  /** A built-in or custom profile id; an unknown id means Performance. */
+  profileId: string;
+  /** Cooler Boost on as soon as the game starts, instead of waiting for the temperature rule. */
+  boostAtStart: boolean;
+  /** Windows graphics preference "High performance" (the RTX GPU) for each listed game. */
+  preferDiscreteGpu: boolean;
+  /** Game prep: "wsl --shutdown", which also stops Docker's engine. */
+  shutDownWsl: boolean;
+  /** Game prep: Free RAM after the other steps. */
+  freeMemory: boolean;
+  /** Game prep: apps to close, by app key (their executable path). */
+  closeApps: { key: string; name: string }[];
+}
+
+export const defaultGameMode: GameModeSettings = {
+  enabled: false,
+  profileId: "performance",
+  boostAtStart: true,
+  preferDiscreteGpu: true,
+  shutDownWsl: false,
+  freeMemory: false,
+  closeApps: [],
+};
+
 export interface Settings {
   theme: "dark" | "light" | "system";
   /** Panel stays open when another window is clicked. */
@@ -16,6 +46,7 @@ export interface Settings {
   refresh: "normal" | "slow";
   /** The user's own profiles; the built-in ones are not stored. */
   profiles: Profile[];
+  gameMode: GameModeSettings;
 }
 
 export const defaultSettings: Settings = {
@@ -28,6 +59,7 @@ export const defaultSettings: Settings = {
   showProtected: true,
   refresh: "normal",
   profiles: [],
+  gameMode: defaultGameMode,
 };
 
 export interface SettingsReply {
@@ -40,6 +72,8 @@ export async function loadSettings(): Promise<{ settings: Settings; autostart: b
     const reply = await request<SettingsReply>("get-settings");
     const settings = { ...defaultSettings, ...(reply.settings ?? {}) };
     if (!Array.isArray(settings.profiles)) settings.profiles = [];
+    settings.gameMode = { ...defaultGameMode, ...(settings.gameMode ?? {}) };
+    if (!Array.isArray(settings.gameMode.closeApps)) settings.gameMode.closeApps = [];
     return { settings, autostart: reply.autostart };
   } catch {
     return { settings: defaultSettings, autostart: true };

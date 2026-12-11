@@ -163,6 +163,8 @@ const coolingCheck: CoolingCheckResult = {
   gpuTooHot: true,
 };
 
+const pageLoaded = Date.now();
+
 export function mockReply(command: string, _arg?: string): Promise<unknown> {
   const data: Record<string, unknown> = {
     status,
@@ -239,6 +241,20 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
     "lag-stop": command === "lag-stop" ? lagCommand(command) : null,
     "lag-games-set": command === "lag-games-set" ? lagCommand(command, _arg) : null,
     "cooling-check": coolingCheck,
+    // Open the dev page with ?game to see the Game Mode badge; its change message repeats every 15 s.
+    "game-mode-status": {
+      enabled: true,
+      active: new URLSearchParams(location.search).has("game"),
+      game: "Sample Game",
+      gamePath: "C:\\Games\\Sample\\game.exe",
+      since: new Date(pageLoaded).toISOString(),
+      notes: ["WSL shut down", "2.1 GB freed"],
+      seq: new URLSearchParams(location.search).has("game") ? 1 + Math.floor((Date.now() - pageLoaded) / 15000) : 0,
+      message: "Game Mode on for Sample Game: Performance, Cooler Boost on, WSL shut down, 2.1 GB freed",
+      warn: false,
+    },
+    "pick-exe": { path: "C:\\Games\\Sample\\game.exe", name: "Sample Game" },
+    "game-gpu-prefer": true,
   };
   // Open the dev page with ?slow to hold answers back and look at the loading states.
   const slow = new URLSearchParams(location.search).has("slow") ? 2500 : 0;
