@@ -232,6 +232,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
             ? { applied: true, shutdownNeeded: true, message: "Shut down to finish. The laptop turns itself back on in the new graphics mode." }
             : { applied: true, shutdownNeeded: false, message: "The pending graphics switch was withdrawn." }),
     "shut-down": true,
+    "fn-keys-status": { listening: true, error: null, msiBroker: true, msiCenter: true, lastKey: "MicMute", lastKeyAt: new Date().toISOString(), lightsProblem: null },
+    "fn-keys": { available: true, error: null, fnLock: false, msiFlag: true, micLight: false, speakerLight: false, keyFlagsRaw: 0x1f, micLightRaw: 0x48, speakerLightRaw: 0x00 },
+    "fn-keys-sample": true,
+    "mute-light": { applied: true, message: "The microphone light is on." },
     "update-check": { current: "0.7.1", latest: "0.8.0", available: true, notes: null, error: null },
     "update-install": { started: true, message: "Installing 0.8.0. Control Deck will reopen when it is done." },
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
