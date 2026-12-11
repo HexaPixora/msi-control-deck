@@ -270,6 +270,18 @@ public partial class PanelWindow : Window
         return new { path, name = string.IsNullOrWhiteSpace(description) ? Path.GetFileNameWithoutExtension(path) : description.Trim() };
     }
 
+    /// <summary>Pushes an event the page did not ask for, such as the temperature alert. False when the page is not loaded.</summary>
+    internal bool PostEvent(string name, string message)
+    {
+        if (Web.CoreWebView2 is not { } core)
+        {
+            return false;
+        }
+
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { @event = name, message }, AgentProtocol.Json));
+        return true;
+    }
+
     private void Reply(object payload) =>
         Web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(payload, AgentProtocol.Json));
 }

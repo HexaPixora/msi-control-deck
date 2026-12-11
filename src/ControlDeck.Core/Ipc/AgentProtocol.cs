@@ -90,8 +90,16 @@ public static class AgentProtocol
     /// <summary>Argument: JSON array of game executable names that start a recording on their own.</summary>
     public const string LagGamesSet = "lag-games-set";
 
+    /// <summary>
+    /// Read-only: the last ten minutes of temperatures, CPU speed, fan, GPU
+    /// power and load for the live graphs. Argument "latest" returns only the
+    /// newest sample; otherwise the graphs are taken to be open, and the GPU's
+    /// power and load are read for a little while.
+    /// </summary>
+    public const string History = "history";
+
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, History };
 
     /// <summary>
     /// Commands that change the system or the agent's saved state. Only the tray
