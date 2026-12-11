@@ -38,8 +38,30 @@ export interface CpuStatus {
   error: string | null;
 }
 
+/** Battery health and power, read-only from Windows. Null: Windows does not report it. */
+export interface BatteryReport {
+  present: boolean;
+  chemistry: string | null;
+  designCapacityWh: number | null;
+  fullChargeCapacityWh: number | null;
+  remainingWh: number | null;
+  /** Design capacity lost, 0 to 100. */
+  wearPercent: number | null;
+  cycleCount: number | null;
+  pluggedIn: boolean;
+  charging: boolean;
+  discharging: boolean;
+  /** Positive while charging, negative while discharging. */
+  rateWatts: number | null;
+  /** To the charge limit when one is set. */
+  minutesToFull: number | null;
+  minutesToEmpty: number | null;
+  error: string | null;
+}
+
 export interface StatusReport {
   autoBoost?: AutoBoostStatus | null;
+  battery?: BatteryReport | null;
   cpu?: CpuStatus | null;
   firmware: { available: boolean; error: string | null; state: FirmwareState | null; readAt: string | null };
   memory: {
