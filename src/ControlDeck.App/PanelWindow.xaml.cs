@@ -47,6 +47,8 @@ public partial class PanelWindow : Window
     /// <summary>Watches for listed games; the panel only reads its state.</summary>
     internal GameModeService? GameMode { get; init; }
 
+    internal FnKeyService? FnKeys { get; init; }
+
     public void TogglePanel()
     {
         // A tray click while the panel is open first deactivates (and hides) it;
@@ -178,6 +180,7 @@ public partial class PanelWindow : Window
             {
                 var saved = SettingsStore.Save(arg);
                 _keepOpen = SettingsStore.KeepOpen;
+                FnKeys?.SettingsChanged();
                 Reply(new { id, ok = saved, data = saved, error = saved ? null : "settings could not be saved" });
                 return;
             }
@@ -186,6 +189,19 @@ public partial class PanelWindow : Window
             {
                 var outcome = await AppCloser.StopAsync(_agent, arg, force: command == "force-stop-app");
                 Reply(new { id, ok = outcome.Ok, data = outcome.Data, error = outcome.Error });
+                return;
+            }
+
+            if (command == "fn-keys-status")
+            {
+                Reply(new { id, ok = true, data = FnKeys?.Status });
+                return;
+            }
+
+            if (command == "fn-keys-sample")
+            {
+                FnKeys?.ShowSample();
+                Reply(new { id, ok = true, data = true });
                 return;
             }
 

@@ -128,6 +128,32 @@ export interface StopResult {
 }
 
 /** Game Mode as the tray app sees it. */
+/** The tray app's Fn key listener (host command "fn-keys-status"). */
+export interface FnKeyStatus {
+  listening: boolean;
+  error: string | null;
+  /** MSI's broker (microphone key, popups) is running. */
+  msiBroker: boolean;
+  /** MSI Center's service (mode key) is running. */
+  msiCenter: boolean;
+  lastKey: string | null;
+  lastKeyAt: string | null;
+  lightsProblem: string | null;
+}
+
+/** Agent command "fn-keys": the keyboard registers, read only. */
+export interface FnKeyRegisters {
+  available: boolean;
+  error: string | null;
+  fnLock: boolean | null;
+  msiFlag: boolean | null;
+  micLight: boolean | null;
+  speakerLight: boolean | null;
+  keyFlagsRaw: number | null;
+  micLightRaw: number | null;
+  speakerLightRaw: number | null;
+}
+
 export interface GameModeStatus {
   enabled: boolean;
   active: boolean;

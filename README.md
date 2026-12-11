@@ -19,6 +19,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - **Battery charge limit:** 100%, 80% or 60%, the same three limits MSI offers. A lower limit helps the battery last if the laptop is mostly plugged in.
 - **Graphics mode:** MSHybrid or Integrated only. The switch takes effect after a shutdown, and the laptop turns itself back on.
 - **Memory:** RAM in use, and a Free RAM button that trims process memory and clears the standby list. Nothing is closed.
+- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it. After start-up and sleep, the last mode and charge limit chosen in Control Deck are put back.
 
 **Apps**
 
