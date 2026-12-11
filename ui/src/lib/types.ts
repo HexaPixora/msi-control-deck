@@ -128,6 +128,32 @@ export interface StopResult {
 }
 
 /** Game Mode as the tray app sees it. */
+/** The tray app's Fn key listener (host command "fn-keys-status"). */
+export interface FnKeyStatus {
+  listening: boolean;
+  error: string | null;
+  /** MSI's broker (microphone key, popups) is running. */
+  msiBroker: boolean;
+  /** MSI Center's service (mode key) is running. */
+  msiCenter: boolean;
+  lastKey: string | null;
+  lastKeyAt: string | null;
+  lightsProblem: string | null;
+}
+
+/** Agent command "fn-keys": the keyboard registers, read only. */
+export interface FnKeyRegisters {
+  available: boolean;
+  error: string | null;
+  fnLock: boolean | null;
+  msiFlag: boolean | null;
+  micLight: boolean | null;
+  speakerLight: boolean | null;
+  keyFlagsRaw: number | null;
+  micLightRaw: number | null;
+  speakerLightRaw: number | null;
+}
+
 export interface GameModeStatus {
   enabled: boolean;
   active: boolean;
@@ -141,4 +167,138 @@ export interface GameModeStatus {
   message: string | null;
   /** Something did not take; shown as a warning. */
   warn: boolean;
+}
+
+/** One reading for the live graphs (agent `history`). Null: not read at that moment. */
+export interface HistorySample {
+  at: string;
+  cpuTemperatureC: number | null;
+  gpuTemperatureC: number | null;
+  cpuSpeedGhz: number | null;
+  fanRpm: number | null;
+  /** From nvidia-smi, read only while the graphs are on screen. */
+  gpuPowerW: number | null;
+  cpuLoadPercent: number | null;
+  gpuLoadPercent: number | null;
+}
+
+export interface HistoryReport {
+  intervalSeconds: number;
+  /** How many samples the agent keeps: capacity × interval is the window. */
+  capacity: number;
+  /** Oldest first, at most about 150. */
+  samples: HistorySample[];
+  gpuError: string | null;
+}
+
+/** How a drive, a volume or one finding is judged. */
+export type DriveVerdict = "Good" | "Warn" | "Bad";
+
+export interface DriveWarning {
+  level: DriveVerdict;
+  /** Plain words, ready to show. */
+  text: string;
+}
+
+export interface VolumeReport {
+  /** "C:". */
+  letter: string;
+  label: string | null;
+  sizeBytes: number;
+  freeBytes: number;
+  freePercent: number;
+  verdict: DriveVerdict;
+}
+
+/** One internal drive. Null: the drive or Windows does not report it. */
+export interface DriveReport {
+  model: string;
+  sizeBytes: number;
+  bus: string;
+  kind: string;
+  /** Windows' own verdict: "Healthy", "Warning", "Unhealthy" or "Unknown". */
+  health: string;
+  firmwareVersion: string | null;
+  isSystem: boolean;
+  temperatureC: number | null;
+  /** From here on the drive is judged hot. */
+  temperatureLimitC: number;
+  /** Share of the rated life used; can pass 100. */
+  wearPercent: number | null;
+  powerOnHours: number | null;
+  /** From Windows' counters (Administrator only): uncorrected read and write errors. */
+  readErrors: number | null;
+  writeErrors: number | null;
+  volumes: VolumeReport[];
+  /** Worst first. */
+  warnings: DriveWarning[];
+  verdict: DriveVerdict;
+  /** Why some figures are missing. */
+  note: string | null;
+}
+
+export interface MemoryModule {
+  slot: string | null;
+  sizeBytes: number;
+  maker: string | null;
+  partNumber: string | null;
+  speedMts: number | null;
+  ratedMts: number | null;
+}
+
+export interface GpuInfo {
+  name: string;
+  driverVersion: string | null;
+  /** The maker's own number, such as NVIDIA's "560.94", when it differs from Windows'. */
+  vendorVersion: string | null;
+  driverDate: string | null;
+  memoryBytes: number | null;
+}
+
+/** What the laptop is. Null: Windows does not report it. */
+export interface AboutReport {
+  manufacturer: string | null;
+  model: string | null;
+  board: string | null;
+  sku: string | null;
+  biosVersion: string | null;
+  /** yyyy-MM-dd. */
+  biosDate: string | null;
+  biosVendor: string | null;
+  /** The embedded controller's firmware, read through the firmware interface. */
+  controllerVersion: string | null;
+  cpu: { name: string; cores: number; threads: number } | null;
+  memory: { totalBytes: number; slotsUsed: number; slotsTotal: number | null; speedMts: number | null; ratedMts: number | null; modules: MemoryModule[] } | null;
+  gpus: GpuInfo[];
+  windows: { edition: string; release: string | null; build: string; architecture: string | null } | null;
+  batteryDesignWh: number | null;
+  batteryFullWh: number | null;
+  agentVersion: string;
+  /** Shown only behind "Show serial numbers". */
+  serials: { system: string | null; board: string | null };
+}
+
+export interface DeviceInfoReport {
+  drives: DriveReport[];
+  drivesError: string | null;
+  about: AboutReport | null;
+  aboutError: string | null;
+  readAt: string;
+}
+
+/** A screen in use, as the tray app reads it. */
+export interface DisplayInfo {
+  name: string;
+  builtIn: boolean;
+  width: number;
+  height: number;
+  refreshHz: number;
+}
+
+/** Reply to "device-info": the agent's report plus what only the tray app can see. */
+export interface DeviceInfoReply {
+  device: DeviceInfoReport | null;
+  deviceError: string | null;
+  displays: DisplayInfo[];
+  trayVersion: string | null;
 }

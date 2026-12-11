@@ -27,6 +27,19 @@ public static class FirmwareMap
 
     public const byte CoolerBoostBit = 0x80;
 
+    // Keyboard registers, from MSI's own code (OmApSvcBroker WMIEvent.SetWMIValue
+    // and its FnLock handler, read 2026-12-11) and matching msi-ec.
+    // 0xD9: bit 0 = "MSI software installed" (MSI sets it at every start and
+    // resume; Control Deck only reads it), bit 1 = Fn lock off when set.
+    // 0x2C bit 1 = mic mute light, 0x2D bit 1 = speaker mute light; MSI keeps
+    // both in step with the Windows mute state. Only bit 1 is ever changed.
+    public const byte KeyFlagsAddress = 0xD9;
+    public const byte SoftwarePresentBit = 0x01;
+    public const byte FnLockOffBit = 0x02;
+    public const byte MicLightAddress = 0x2C;
+    public const byte SpeakerLightAddress = 0x2D;
+    public const byte MuteLightBit = 0x02;
+
     // Charge limit at 0xD7, from MSI's own battery tool (MSIBatteryCalibration.exe,
     // WriteECBatteryMode_WMIACPI_2, read 2026-12-11): bit 7 is a flag MSI keeps
     // as it is, the low seven bits are the ceiling in percent. MSI writes only
@@ -60,6 +73,28 @@ public enum PerformanceMode
     LowPower,
     Middle,
     Highest,
+}
+
+/// <summary>The two mute lights on the keyboard: F5 (microphone) and F1 (speaker).</summary>
+public enum MuteLight
+{
+    Mic,
+    Speaker,
+}
+
+/// <summary>Keyboard registers as read. Reads only; see <see cref="FirmwareMap.KeyFlagsAddress"/>.</summary>
+public sealed record KeyRegisters(byte KeyFlags, byte MicLightRaw, byte SpeakerLightRaw)
+{
+    /// <summary>MSI's broker reads Fn lock as off when bit 1 is set.</summary>
+    public bool FnLock => (KeyFlags & FirmwareMap.FnLockOffBit) == 0;
+
+    public bool SoftwarePresent => (KeyFlags & FirmwareMap.SoftwarePresentBit) != 0;
+
+    public bool MicLight => (MicLightRaw & FirmwareMap.MuteLightBit) != 0;
+
+    public bool SpeakerLight => (SpeakerLightRaw & FirmwareMap.MuteLightBit) != 0;
+
+    public byte Raw(MuteLight light) => light == MuteLight.Mic ? MicLightRaw : SpeakerLightRaw;
 }
 
 public enum FanMode
