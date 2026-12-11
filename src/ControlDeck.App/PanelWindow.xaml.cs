@@ -18,6 +18,7 @@ public partial class PanelWindow : Window
     private const double EdgeMargin = 12;
 
     private readonly AgentClient _agent = new();
+    private readonly Updater _updater = new();
     private bool _webReady;
     private bool _keepOpen = SettingsStore.KeepOpen;
     private DateTime _hiddenAt = DateTime.MinValue;
@@ -140,6 +141,18 @@ public partial class PanelWindow : Window
             {
                 var dataUrl = await Task.Run(() => ExecutableIcons.GetDataUrl(arg));
                 Reply(new { id, ok = true, data = dataUrl });
+                return;
+            }
+
+            if (command == "update-check")
+            {
+                Reply(new { id, ok = true, data = await _updater.CheckAsync() });
+                return;
+            }
+
+            if (command == "update-install")
+            {
+                Reply(new { id, ok = true, data = await _updater.InstallAsync() });
                 return;
             }
 

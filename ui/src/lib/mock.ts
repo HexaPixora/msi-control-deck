@@ -126,6 +126,8 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
             ? { applied: true, shutdownNeeded: true, message: "Shut down to finish. The laptop turns itself back on in the new graphics mode." }
             : { applied: true, shutdownNeeded: false, message: "The pending graphics switch was withdrawn." }),
     "shut-down": true,
+    "update-check": { current: "0.7.1", latest: "0.8.0", available: true, notes: null, error: null },
+    "update-install": { started: true, message: "Installing 0.8.0. Control Deck will reopen when it is done." },
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
   };

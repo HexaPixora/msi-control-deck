@@ -49,6 +49,8 @@ Filename: "{sys}\sc.exe"; Parameters: "description {#ServiceName} ""Reads temper
 Filename: "{sys}\sc.exe"; Parameters: "failure {#ServiceName} reset= 86400 actions= restart/5000/restart/5000/none/0"; Flags: runhidden
 Filename: "{sys}\sc.exe"; Parameters: "start {#ServiceName}"; Flags: runhidden
 Filename: "{app}\ControlDeck.App.exe"; Description: "Open Control Deck"; Flags: postinstall nowait runasoriginaluser skipifsilent
+; An update started from the app runs silently: open the app again afterwards, as the user who started it.
+Filename: "{app}\ControlDeck.App.exe"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im ControlDeck.App.exe"; Flags: runhidden; RunOnceId: "KillApp"

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui";
 import { CoolingSection } from "@/Cooling";
 import { GraphicsSection } from "@/Graphics";
+import { UpdatesSection } from "@/Updates";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -153,9 +154,11 @@ export function SettingsView({
         </Row>
       </Section>
 
+      <UpdatesSection />
+
       <Section title="About">
-        <Row title="Control Deck">
-          <span className="text-muted-foreground tabular-nums">{status?.agentVersion ?? "agent offline"}</span>
+        <Row title="Background service">
+          <span className="text-muted-foreground tabular-nums">{status?.agentVersion ?? "offline"}</span>
         </Row>
         <Row title="Firmware">
           <span className="text-muted-foreground select-text">
