@@ -17,8 +17,11 @@ export function gamesSummary(lag: LagDetective) {
   return `${games.length} ${games.length === 1 ? "game" : "games"} · the lag detective records them`;
 }
 
-/** The shared game list: the agent's lag-status games, saved with lag-games-set. */
-export function GamesList({ lag }: { lag: LagDetective }) {
+/**
+ * The shared game list: the agent's lag-status games, saved with lag-games-set.
+ * more goes under the Add field, in the same block: other ways to add a game.
+ */
+export function GamesList({ lag, more }: { lag: LagDetective; more?: React.ReactNode }) {
   const notify = useNotify();
   const [draft, setDraft] = useState("");
   const games = lag.status?.games ?? [];
@@ -51,18 +54,21 @@ export function GamesList({ lag }: { lag: LagDetective }) {
           </Button>
         </div>
       ))}
-      <form
-        className="flex gap-1.5 px-3 py-2.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <Input aria-label="Game program name" placeholder="game.exe" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={!draft.trim() || !ready}>
-          Add
-        </Button>
-      </form>
+      <div className="space-y-2 px-3 py-2.5">
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
+          <Input aria-label="Game program name" placeholder="game.exe" value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <Button type="submit" variant="outline" disabled={!draft.trim() || !ready}>
+            Add
+          </Button>
+        </form>
+        {more}
+      </div>
     </>
   );
 }

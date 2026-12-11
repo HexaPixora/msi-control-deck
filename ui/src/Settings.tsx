@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Gamepad2, Info, LayoutDashboard, MonitorCog, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
 import { Collapsible, Segmented, Switch } from "@/components/ui";
-import { GamesList, gamesSummary } from "@/Games";
+import { GameModeSettingsBlock, GamePickers, gamesGroupSummary } from "@/GameMode";
+import { GamesList } from "@/Games";
 import type { LagDetective } from "@/LagReport";
 import { ProfilesEditor } from "@/Profiles";
 import { UpdatesBody, updatesSummary, useUpdates } from "@/Updates";
@@ -61,9 +62,9 @@ export function SettingsView({
         <ProfilesEditor profiles={settings.profiles} onChange={(profiles) => onChange({ profiles })} />
       </Collapsible>
 
-      <Collapsible icon={<Gamepad2 />} title="Games" summary={gamesSummary(lag)} {...group("games")}>
-        <GamesList lag={lag} />
-        {/* Game Mode's slot: its switch, gaming profile and prep steps go here, under the shared list (feature/game-mode). */}
+      <Collapsible icon={<Gamepad2 />} title="Games" summary={gamesGroupSummary(lag, settings.gameMode)} {...group("games")}>
+        <GamesList lag={lag} more={<GamePickers lag={lag} />} />
+        <GameModeSettingsBlock value={settings.gameMode} profiles={settings.profiles} onChange={(gameMode) => onChange({ gameMode })} lag={lag} />
       </Collapsible>
 
       <Collapsible

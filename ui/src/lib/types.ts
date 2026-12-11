@@ -126,3 +126,19 @@ export interface StopResult {
   /** The app ignored the polite close; the user may choose to force it. */
   needsForce?: boolean;
 }
+
+/** Game Mode as the tray app sees it. */
+export interface GameModeStatus {
+  enabled: boolean;
+  active: boolean;
+  game: string | null;
+  gamePath: string | null;
+  since: string | null;
+  /** What happened at the last start or end, for example a step that did not take. */
+  notes: string[];
+  /** Goes up with each start and end, so the panel shows `message` once. */
+  seq: number;
+  message: string | null;
+  /** Something did not take; shown as a warning. */
+  warn: boolean;
+}

@@ -2,6 +2,7 @@ import { BatteryCharging, Gauge, House, LayoutGrid, RefreshCw, SlidersHorizontal
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppsView, type ListTab } from "@/Apps";
 import { Home } from "@/Home";
+import { GameModeBadge, useGameModeStatus } from "@/GameMode";
 import { useCoolingCheck, useLagDetective, type DiagnosticsGroup } from "@/LagReport";
 import { Performance } from "@/Performance";
 import { BatteryView } from "@/Power";
@@ -105,6 +106,7 @@ function Deck() {
   const browserBattery = useBattery();
   const lag = useLagDetective();
   const cooling = useCoolingCheck();
+  const gameMode = useGameModeStatus();
 
   const reloadStatus = status.reload;
   const reloadApps = apps.reload;
@@ -171,7 +173,7 @@ function Deck() {
         {settings.showSensors && <StatusStrip status={status.data} battery={battery} onOpen={setView} />}
         <RunningBadges>
           <RecordingBadge lag={lag} onOpen={openLag} />
-          {/* Game Mode's badge slot (feature/game-mode). */}
+          <GameModeBadge status={gameMode} onOpen={() => openGroup("games")} />
         </RunningBadges>
         {status.data && firmware && <ProfileChips status={status.data} settings={settings} busy={busy} run={run} onEdit={editProfiles} />}
       </div>

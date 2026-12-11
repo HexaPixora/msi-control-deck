@@ -73,7 +73,7 @@ export function RecordingBadge({ lag, onOpen }: { lag: LagDetective; onOpen: () 
 
 /**
  * Small badges for things running now, under the status strip. Hidden while empty.
- * Holds the lag detective's RecordingBadge; Game Mode's badge (feature/game-mode) goes beside it.
+ * Holds the lag detective's RecordingBadge and Game Mode's GameModeBadge.
  */
 export function RunningBadges({ children }: { children: React.ReactNode }) {
   return (
