@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using ControlDeck.Core.Ipc;
 using Forms = System.Windows.Forms;
 
 namespace ControlDeck.App;
@@ -7,6 +8,7 @@ namespace ControlDeck.App;
 public partial class App : Application
 {
     private Mutex? _singleInstance;
+    private EventWaitHandle? _showRequest;
     private Forms.NotifyIcon? _tray;
     private PanelWindow? _panel;
 
@@ -15,9 +17,18 @@ public partial class App : Application
         base.OnStartup(e);
 
         // One tray app per agent pipe, so a test pair can run beside the real one.
-        _singleInstance = new Mutex(initiallyOwned: true, $@"Local\ControlDeck.App.{ControlDeck.Core.Ipc.AgentProtocol.PipeName}", out var isFirst);
+        var scope = AgentProtocol.PipeName;
+        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\ControlDeck.App.Show.{scope}");
+        _singleInstance = new Mutex(initiallyOwned: true, $@"Local\ControlDeck.App.{scope}", out var isFirst);
         if (!isFirst)
         {
+            // Already running (for example started with Windows): opening the
+            // Start Menu shortcut again just brings up the existing panel.
+            if (!e.Args.Contains("--background"))
+            {
+                _showRequest.Set();
+            }
+
             Shutdown();
             return;
         }
@@ -44,7 +55,18 @@ public partial class App : Application
             }
         };
 
-        if (e.Args.Contains("--show"))
+        var listener = new Thread(() =>
+        {
+            while (_showRequest.WaitOne())
+            {
+                Dispatcher.BeginInvoke(() => _panel.ShowPanel());
+            }
+        })
+        { IsBackground = true, Name = "show-request" };
+        listener.Start();
+
+        // "--background" is used by the start-with-Windows entry: tray icon only.
+        if (!e.Args.Contains("--background"))
         {
             _panel.ShowPanel();
         }
