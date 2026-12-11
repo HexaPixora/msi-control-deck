@@ -22,17 +22,53 @@ public class AutoBoostTests
     }
 
     [Fact]
-    public void Turns_off_only_after_a_full_minute_below_the_lower_temperature()
+    public void Turns_off_once_the_last_minute_averages_below_the_lower_temperature()
+    {
+        var rule = Heated(); // on at second 5
+
+        for (var second = 10; second < 65; second += 5)
+        {
+            Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 70, 60, true, At(second))); // cool, but not a minute yet
+        }
+
+        Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 70, 60, true, At(65)));
+        Assert.Equal(AutoBoostAction.TurnOff, rule.Evaluate(On, 70, 60, true, At(70)));
+        Assert.False(rule.Active);
+    }
+
+    [Fact]
+    public void Single_sample_spikes_do_not_keep_the_fans_on()
+    {
+        // The pattern read from the laptop with the fans at full speed: mostly 73-74, one sample in six at 79-84.
+        var rule = Heated();
+        int[] readings = [79, 74, 73, 73, 73, 84];
+
+        var actions = Enumerable.Range(0, 14)
+            .Select(i => rule.Evaluate(On with { OffBelowC = 77 }, readings[i % readings.Length], 64, true, At(10 + (i * 5))))
+            .ToList();
+
+        Assert.Contains(AutoBoostAction.TurnOff, actions);
+    }
+
+    [Fact]
+    public void Staying_warm_or_getting_hot_again_keeps_the_fans_on()
     {
         var rule = Heated();
 
-        Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 80, 70, true, At(20)));  // between the two: stay on
-        Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 70, 60, true, At(25)));  // cool, clock starts
-        Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 76, 60, true, At(50)));  // warmer again: clock resets
-        Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 70, 60, true, At(55)));
-        Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 70, 60, true, At(110)));
-        Assert.Equal(AutoBoostAction.TurnOff, rule.Evaluate(On, 70, 60, true, At(115)));
-        Assert.False(rule.Active);
+        for (var second = 10; second < 300; second += 5)
+        {
+            Assert.Equal(AutoBoostAction.None, rule.Evaluate(On, 80, 70, true, At(second))); // between the two lines
+        }
+
+        var hotAgain = Heated();
+        for (var second = 10; second < 60; second += 5)
+        {
+            hotAgain.Evaluate(On, 70, 60, true, At(second));
+        }
+
+        Assert.Equal(AutoBoostAction.None, hotAgain.Evaluate(On, 90, 60, true, At(60)));  // hot: the minute starts over
+        Assert.Equal(AutoBoostAction.None, hotAgain.Evaluate(On, 70, 60, true, At(110)));
+        Assert.Equal(AutoBoostAction.TurnOff, hotAgain.Evaluate(On, 70, 60, true, At(125)));
     }
 
     [Fact]

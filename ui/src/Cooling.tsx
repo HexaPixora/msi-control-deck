@@ -93,7 +93,7 @@ export function CoolingSection({ status, onChanged }: { status: AutoBoostStatus 
         <div className="flex items-center gap-3 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="font-medium">Turn off below</div>
-            <div className="text-muted-foreground mt-0.5 text-[11px]">After a full minute under this.</div>
+            <div className="text-muted-foreground mt-0.5 text-[11px]">When the last minute averages under this.</div>
           </div>
           <Stepper
             label="Turn off below"

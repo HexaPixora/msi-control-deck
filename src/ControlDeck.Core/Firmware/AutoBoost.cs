@@ -47,11 +47,12 @@ public sealed class AutoBoostRule
     /// <summary>Hot samples in a row before turning on, so a one-sample spike does nothing.</summary>
     public const int HotSamplesNeeded = 2;
 
-    /// <summary>How long it must stay cool before turning off, so the fans do not flap.</summary>
+    /// <summary>The average over this long must be under the lower temperature before turning off.</summary>
     public static readonly TimeSpan CoolFor = TimeSpan.FromSeconds(60);
 
     private int _hotSamples;
     private DateTimeOffset? _coolSince;
+    private readonly List<(DateTimeOffset At, int Hottest)> _recent = [];
 
     /// <summary>True while Cooler Boost is on because this rule turned it on.</summary>
     public bool Active { get; private set; }
@@ -103,6 +104,7 @@ public sealed class AutoBoostRule
 
             _hotSamples = 0;
             _coolSince = null;
+            _recent.Clear();
             Active = true;
             return AutoBoostAction.TurnOn;
         }
@@ -112,20 +114,29 @@ public sealed class AutoBoostRule
             return AutoBoostAction.None; // switched on by hand: not ours to switch off
         }
 
-        if (hottest >= settings.OffBelowC)
+        // Judge the last minute as a whole. CPU readings jump by 10 °C for a single
+        // sample even when the laptop is cool (seen on the machine: 73, 73, 84, 73),
+        // so waiting for an unbroken minute under the line would never finish.
+        _coolSince ??= now;
+        _recent.Add((now, hottest));
+        _recent.RemoveAll(sample => now - sample.At > CoolFor);
+
+        if (hottest >= settings.OnAtC)
         {
-            _coolSince = null;
+            // Properly hot again: start the minute over.
+            _coolSince = now;
+            _recent.Clear();
             return AutoBoostAction.None;
         }
 
-        _coolSince ??= now;
-        if (now - _coolSince < CoolFor)
+        if (now - _coolSince < CoolFor || _recent.Average(sample => sample.Hottest) >= settings.OffBelowC)
         {
             return AutoBoostAction.None;
         }
 
         Active = false;
         _coolSince = null;
+        _recent.Clear();
         return AutoBoostAction.TurnOff;
     }
 
@@ -148,5 +159,6 @@ public sealed class AutoBoostRule
         Paused = false;
         _hotSamples = 0;
         _coolSince = null;
+        _recent.Clear();
     }
 }
