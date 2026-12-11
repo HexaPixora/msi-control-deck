@@ -168,3 +168,25 @@ export interface GameModeStatus {
   /** Something did not take; shown as a warning. */
   warn: boolean;
 }
+
+/** One reading for the live graphs (agent `history`). Null: not read at that moment. */
+export interface HistorySample {
+  at: string;
+  cpuTemperatureC: number | null;
+  gpuTemperatureC: number | null;
+  cpuSpeedGhz: number | null;
+  fanRpm: number | null;
+  /** From nvidia-smi, read only while the graphs are on screen. */
+  gpuPowerW: number | null;
+  cpuLoadPercent: number | null;
+  gpuLoadPercent: number | null;
+}
+
+export interface HistoryReport {
+  intervalSeconds: number;
+  /** How many samples the agent keeps: capacity × interval is the window. */
+  capacity: number;
+  /** Oldest first, at most about 150. */
+  samples: HistorySample[];
+  gpuError: string | null;
+}

@@ -22,7 +22,23 @@ export const isHosted = webview !== undefined;
 const pending = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 let counter = 0;
 
+type HostEvent = { event: string; message: string };
+const eventListeners = new Map<string, Set<(message: string) => void>>();
+
+/** Listens for messages the host sends unasked, such as the temperature alert. Returns the unsubscribe. */
+export function onHostEvent(name: string, listener: (message: string) => void) {
+  const set = eventListeners.get(name) ?? new Set();
+  eventListeners.set(name, set);
+  set.add(listener);
+  return () => void set.delete(listener);
+}
+
 webview?.addEventListener("message", (event) => {
+  const pushed = event.data as unknown as Partial<HostEvent>;
+  if (typeof pushed.event === "string") {
+    eventListeners.get(pushed.event)?.forEach((listener) => listener(String(pushed.message ?? "")));
+    return;
+  }
   const reply = event.data;
   const waiter = pending.get(reply.id);
   if (!waiter) return;

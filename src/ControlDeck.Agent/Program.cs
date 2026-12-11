@@ -16,6 +16,8 @@ builder.Services.AddSingleton<FirmwareMonitor>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
 builder.Services.AddSingleton<LagRecorder>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<LagRecorder>());
+builder.Services.AddSingleton<HistoryRecorder>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<HistoryRecorder>());
 builder.Services.AddHostedService<PipeServer>();
 
 builder.Build().Run();

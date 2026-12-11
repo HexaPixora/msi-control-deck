@@ -61,7 +61,17 @@ export interface Settings {
   profiles: Profile[];
   gameMode: GameModeSettings;
   fnKeys: FnKeySettings;
+  /** Warn when the CPU stays above the limit for a minute. Read by the tray app, which shows the warning. */
+  tempAlert: TempAlertSettings;
 }
+
+export interface TempAlertSettings {
+  enabled: boolean;
+  /** °C, 70 to 100. */
+  limitC: number;
+}
+
+export const defaultTempAlert: TempAlertSettings = { enabled: false, limitC: 95 };
 
 export const defaultSettings: Settings = {
   theme: "dark",
@@ -75,6 +85,7 @@ export const defaultSettings: Settings = {
   profiles: [],
   gameMode: defaultGameMode,
   fnKeys: defaultFnKeys,
+  tempAlert: defaultTempAlert,
 };
 
 export interface SettingsReply {
@@ -90,6 +101,7 @@ export async function loadSettings(): Promise<{ settings: Settings; autostart: b
     settings.gameMode = { ...defaultGameMode, ...(settings.gameMode ?? {}) };
     if (!Array.isArray(settings.gameMode.closeApps)) settings.gameMode.closeApps = [];
     settings.fnKeys = { ...defaultFnKeys, ...(settings.fnKeys ?? {}) };
+    settings.tempAlert = { ...defaultTempAlert, ...(settings.tempAlert ?? {}) };
     return { settings, autostart: reply.autostart };
   } catch {
     return { settings: defaultSettings, autostart: true };

@@ -13,6 +13,7 @@ public partial class App : Application
     private PanelWindow? _panel;
     private GameModeService? _gameMode;
     private FnKeyService? _fnKeys;
+    private TemperatureAlertService? _tempAlert;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -60,6 +61,17 @@ public partial class App : Application
                 _tray.Text = text.Length > 63 ? text[..63] : text;
             }
         });
+        _tempAlert = new TemperatureAlertService();
+        _tempAlert.Fired += message => Dispatcher.BeginInvoke(() =>
+        {
+            // Open panel: a change message there. Hidden: a Windows notification.
+            if (_panel.IsVisible && _panel.PostEvent("temp-alert", message))
+            {
+                return;
+            }
+
+            _tray?.ShowBalloonTip(10_000, "CPU running hot", message, Forms.ToolTipIcon.Warning);
+        });
         _tray.MouseClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left)
@@ -91,6 +103,7 @@ public partial class App : Application
         _gameMode?.Shutdown(TimeSpan.FromSeconds(10));
         _gameMode?.Dispose();
         _fnKeys?.Dispose();
+        _tempAlert?.Dispose();
 
         if (_tray is not null)
         {
