@@ -71,6 +71,34 @@ public class FirmwareWriterTests
     }
 
     [Fact]
+    public void Low_power_writes_C2_to_D2_and_highest_writes_C4()
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme()); // 0xD2 reads C4
+
+        var low = Writer(transport).SetPerformanceMode(PerformanceMode.LowPower);
+        var high = Writer(transport).SetPerformanceMode(PerformanceMode.Highest);
+
+        Assert.True(low.Applied);
+        Assert.Equal(PerformanceMode.LowPower, low.State!.PerformanceMode);
+        Assert.True(high.Applied);
+        Assert.Equal(PerformanceMode.Highest, high.State!.PerformanceMode);
+        Assert.Equal(2, transport.Writes.Count);
+        Assert.Equal(new byte[] { 0xD2, 0xC2 }, transport.Writes[0][..2]);
+        Assert.Equal(new byte[] { 0xD2, 0xC4 }, transport.Writes[1][..2]);
+    }
+
+    [Fact]
+    public void Same_mode_and_unoffered_modes_send_nothing()
+    {
+        var transport = new WritableTransport(RecordedTransport.Extreme());
+
+        Assert.True(Writer(transport).SetPerformanceMode(PerformanceMode.Highest).Applied);
+        Assert.False(Writer(transport).SetPerformanceMode(PerformanceMode.Middle).Applied);
+        Assert.False(Writer(transport).SetPerformanceMode(PerformanceMode.Unknown).Applied);
+        Assert.Empty(transport.Writes);
+    }
+
+    [Fact]
     public void Unverified_controller_sends_nothing()
     {
         // Same machine, but the controller reports a different firmware version.

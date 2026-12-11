@@ -24,7 +24,13 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : Backgroun
 
     public FirmwareStatus Latest => _latest;
 
-    public FirmwareWriteResult SetCoolerBoost(bool on)
+    public FirmwareWriteResult SetCoolerBoost(bool on) =>
+        Write($"Cooler Boost {(on ? "on" : "off")}", writer => writer.SetCoolerBoost(on));
+
+    public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode) =>
+        Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode));
+
+    private FirmwareWriteResult Write(string what, Func<FirmwareWriter, FirmwareWriteResult> action)
     {
         lock (_channel)
         {
@@ -33,14 +39,13 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : Backgroun
                 return new FirmwareWriteResult(false, _latest.Error ?? "The firmware is not available.", null);
             }
 
-            var writer = new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy());
-            var result = writer.SetCoolerBoost(on);
+            var result = action(new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy()));
             if (result.State is not null)
             {
                 _latest = new FirmwareStatus(true, null, result.State, DateTimeOffset.Now);
             }
 
-            logger.LogInformation("Cooler Boost {Target}: applied={Applied} {Message}", on ? "on" : "off", result.Applied, result.Message);
+            logger.LogInformation("{What}: applied={Applied} {Message}", what, result.Applied, result.Message);
             return result;
         }
     }
