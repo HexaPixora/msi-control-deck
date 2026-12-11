@@ -269,6 +269,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
     "pick-exe": { path: "C:\\Games\\Sample\\game.exe", name: "Sample Game" },
     "game-gpu-prefer": true,
     "device-info": command === "device-info" ? deviceInfoSample() : null,
+    "screen-colour-status": { mode: sessionStorage.getItem("cd-screen") ?? "default", available: true, message: null },
+    "screen-colour-set":
+      command !== "screen-colour-set" ? null : (sessionStorage.setItem("cd-screen", _arg ?? "default"), { mode: _arg ?? "default", available: true, message: null }),
+    "open-night-light": true,
   };
   // Open the dev page with ?slow to hold answers back and look at the loading states.
   const slow = new URLSearchParams(location.search).has("slow") ? 2500 : 0;

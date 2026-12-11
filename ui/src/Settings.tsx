@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Gamepad2, Info, Keyboard, LayoutDashboard, MonitorCog, PlugZap, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
+import { Gamepad2, Info, Keyboard, LayoutDashboard, MonitorCog, PlugZap, RefreshCw, SlidersHorizontal, SunMedium, UserRound } from "lucide-react";
 import { AboutBody, useAboutSummary } from "@/About";
 import { Collapsible, Segmented, Switch } from "@/components/ui";
 import { FnKeysSettingsBlock, fnKeysSummary } from "@/FnKeys";
@@ -9,11 +9,12 @@ import { GamesList } from "@/Games";
 import type { LagDetective } from "@/LagReport";
 import { PowerSourceSettingsBlock, powerSourceSummary } from "@/PowerSource";
 import { ProfilesEditor } from "@/Profiles";
+import { ScreenColourBlock, screenSummary } from "@/Screen";
 import { UpdatesBody, updatesSummary, useUpdates } from "@/Updates";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
 
-export type SettingsGroup = "profiles" | "games" | "power" | "fnkeys" | "panel" | "home" | "behavior" | "updates" | "about";
+export type SettingsGroup = "profiles" | "games" | "power" | "fnkeys" | "screen" | "panel" | "home" | "behavior" | "updates" | "about";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -106,6 +107,10 @@ export function SettingsView({
 
       <Collapsible icon={<Keyboard />} title="Fn keys" summary={fnKeysSummary(settings.fnKeys)} {...group("fnkeys")}>
         {open.includes("fnkeys") && <FnKeysSettingsBlock value={settings.fnKeys} onChange={(fnKeys) => onChange({ fnKeys })} />}
+      </Collapsible>
+
+      <Collapsible icon={<SunMedium />} title="Screen" summary={screenSummary(settings.screenColour)} {...group("screen")}>
+        <ScreenColourBlock value={settings.screenColour} onChange={(screenColour) => onChange({ screenColour })} />
       </Collapsible>
 
       <Collapsible

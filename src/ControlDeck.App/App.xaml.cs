@@ -15,6 +15,7 @@ public partial class App : Application
     private FnKeyService? _fnKeys;
     private TemperatureAlertService? _tempAlert;
     private PowerSourceService? _powerSource;
+    private ScreenColourService? _screenColour;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -40,7 +41,16 @@ public partial class App : Application
         _gameMode = new GameModeService();
         _fnKeys = new FnKeyService(Dispatcher);
         _powerSource = new PowerSourceService(_gameMode);
-        _panel = new PanelWindow { Pinned = e.Args.Contains("--pin"), GameMode = _gameMode, FnKeys = _fnKeys, PowerSource = _powerSource };
+        _screenColour = new ScreenColourService();
+        _screenColour.ApplySaved();
+        _panel = new PanelWindow
+        {
+            Pinned = e.Args.Contains("--pin"),
+            GameMode = _gameMode,
+            FnKeys = _fnKeys,
+            PowerSource = _powerSource,
+            ScreenColour = _screenColour,
+        };
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
@@ -108,6 +118,10 @@ public partial class App : Application
         _gameMode?.Dispose();
         _fnKeys?.Dispose();
         _tempAlert?.Dispose();
+
+        // Leave the screen in its own colours once nothing is left to keep Warm on.
+        _screenColour?.Restore();
+        _screenColour?.Dispose();
 
         if (_tray is not null)
         {

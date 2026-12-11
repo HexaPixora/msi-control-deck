@@ -56,6 +56,8 @@ export interface PowerSourceSettings {
 }
 
 export const defaultPowerSource: PowerSourceSettings = { mode: "same", pluggedIn: "performance", battery: "quiet" };
+/** The built-in screen's colours, set by the tray app with a gamma ramp. */
+export type ScreenColour = "default" | "warm";
 
 export interface Settings {
   theme: "dark" | "light" | "system";
@@ -77,6 +79,7 @@ export interface Settings {
   /** Warn when the CPU stays above the limit for a minute. Read by the tray app, which shows the warning. */
   tempAlert: TempAlertSettings;
   powerSource: PowerSourceSettings;
+  screenColour: ScreenColour;
 }
 
 export interface TempAlertSettings {
@@ -101,6 +104,7 @@ export const defaultSettings: Settings = {
   fnKeys: defaultFnKeys,
   tempAlert: defaultTempAlert,
   powerSource: defaultPowerSource,
+  screenColour: "default",
 };
 
 export interface SettingsReply {
@@ -118,6 +122,7 @@ export async function loadSettings(): Promise<{ settings: Settings; autostart: b
     settings.fnKeys = { ...defaultFnKeys, ...(settings.fnKeys ?? {}) };
     settings.tempAlert = { ...defaultTempAlert, ...(settings.tempAlert ?? {}) };
     settings.powerSource = { ...defaultPowerSource, ...(settings.powerSource ?? {}) };
+    if (settings.screenColour !== "warm") settings.screenColour = "default";
     return { settings, autostart: reply.autostart };
   } catch {
     return { settings: defaultSettings, autostart: true };
