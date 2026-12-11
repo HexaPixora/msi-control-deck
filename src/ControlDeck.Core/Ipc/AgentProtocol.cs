@@ -1,0 +1,137 @@
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace ControlDeck.Core.Ipc;
+
+/// <summary>
+/// Wire format between the tray app and the agent: one JSON object per line
+/// over a local named pipe. The command list is fixed; there is no way to pass
+/// a raw firmware address through this protocol.
+/// </summary>
+public static class AgentProtocol
+{
+    private const string DefaultPipeName = "ControlDeck.Agent.v1";
+
+    /// <summary>Pipe name; <c>CONTROLDECK_PIPE</c> overrides it so a test agent can run beside the real one.</summary>
+    public static string PipeName =>
+        Environment.GetEnvironmentVariable("CONTROLDECK_PIPE") is { Length: > 0 } custom ? custom : DefaultPipeName;
+
+    public const string Status = "status";
+    public const string Apps = "apps";
+    public const string Services = "services";
+
+    /// <summary>Read-only: what the BIOS reports about the GPU switch.</summary>
+    public const string GpuSwitch = "gpu-switch";
+
+    /// <summary>Read-only: the firmware status byte and two registers MSI's software uses for a GPU switch.</summary>
+    public const string GpuSwitchFirmware = "gpu-switch-firmware";
+
+    /// <summary>Argument: the app key from <see cref="Apps"/>. Ends its processes and stops its own services.</summary>
+    public const string StopApp = "stop-app";
+
+    /// <summary>Argument: the service name from <see cref="Services"/>.</summary>
+    public const string StopService = "stop-service";
+
+    /// <summary>No argument. Trims process working sets and clears the standby list.</summary>
+    public const string FreeMemory = "free-memory";
+
+    /// <summary>Argument: "on" or "off". The only firmware write exposed; no address or value crosses the pipe.</summary>
+    public const string CoolerBoost = "cooler-boost";
+
+    /// <summary>
+    /// Argument: "highest", "balanced" or "low-power". Also sets the matching
+    /// Windows power mode unless ";firmware-only" is appended.
+    /// </summary>
+    public const string PerformanceMode = "performance-mode";
+
+    /// <summary>
+    /// Argument: "hybrid" or "integrated". Writes the BIOS graphics setting and
+    /// arms the switch in the firmware; it takes effect after a shutdown.
+    /// </summary>
+    public const string GpuSwitchSet = "gpu-switch-set";
+
+    /// <summary>Argument: JSON {"enabled", "onAtC", "offBelowC"}. The current values come with the status report.</summary>
+    public const string AutoBoostSet = "auto-boost-set";
+
+    /// <summary>Argument: "100", "80" or "60". Sets the battery charge ceiling in the firmware (0xD7) as MSI does.</summary>
+    public const string ChargeLimit = "charge-limit";
+
+    /// <summary>
+    /// Argument: "100", "99", "80" or "60". Sets the Windows "Maximum processor
+    /// state" of the active power plan, mains and battery. 99 switches Turbo Boost off.
+    /// </summary>
+    public const string CpuLimit = "cpu-limit";
+
+    /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
+    public const string Autostart = "autostart";
+
+    public static readonly IReadOnlySet<string> ReadCommands =
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware };
+
+    /// <summary>Commands that change the system. Only the tray app may send these.</summary>
+    public static readonly IReadOnlySet<string> ChangeCommands =
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit };
+
+    public static bool IsKnown(string command) =>
+        ReadCommands.Contains(command) || ChangeCommands.Contains(command);
+
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+}
+
+public sealed record AgentRequest(string Id, string Command, string? Arg = null);
+
+public sealed record AgentResponse(string Id, bool Ok, JsonElement? Data, string? Error)
+{
+    public static AgentResponse Success(string id, object data) =>
+        new(id, true, JsonSerializer.SerializeToElement(data, AgentProtocol.Json), null);
+
+    public static AgentResponse Failure(string id, string error) => new(id, false, null, error);
+}
+
+/// <summary>Client side: one short-lived connection per request.</summary>
+public sealed class AgentClient(string? pipeName = null)
+{
+    private readonly string _pipeName = pipeName ?? AgentProtocol.PipeName;
+
+    public async Task<AgentResponse> SendAsync(
+        string command,
+        TimeSpan timeout,
+        string? arg = null,
+        CancellationToken cancellation = default)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        limit.CancelAfter(timeout);
+
+        try
+        {
+            await using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(limit.Token);
+
+            var utf8 = new UTF8Encoding(false);
+            await using var writer = new StreamWriter(pipe, utf8, leaveOpen: true) { AutoFlush = true };
+            using var reader = new StreamReader(pipe, utf8, leaveOpen: true);
+
+            await writer.WriteLineAsync(JsonSerializer.Serialize(new AgentRequest(id, command, arg), AgentProtocol.Json).AsMemory(), limit.Token);
+            var line = await reader.ReadLineAsync(limit.Token);
+
+            return line is null
+                ? AgentResponse.Failure(id, "agent closed the connection")
+                : JsonSerializer.Deserialize<AgentResponse>(line, AgentProtocol.Json)
+                  ?? AgentResponse.Failure(id, "agent sent an empty reply");
+        }
+        catch (OperationCanceledException)
+        {
+            return AgentResponse.Failure(id, "agent is not running or did not answer in time");
+        }
+        catch (IOException ex)
+        {
+            return AgentResponse.Failure(id, $"agent connection failed: {ex.Message}");
+        }
+    }
+}

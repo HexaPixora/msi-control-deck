@@ -18,11 +18,27 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
         [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftHighest, FirmwareMap.ShiftLowPower],
         [FirmwareMap.FanModeAddress] = [FirmwareMap.FanAuto],
         [FirmwareMap.SuperBatteryAddress] = [FirmwareMap.SuperBatteryOff, FirmwareMap.SuperBatteryOn],
+
+        // Resting values read on this unit; only used to undo a GPU switch request.
+        [FirmwareMap.GpuSwitchRequestAddress] = [FirmwareMap.GpuSwitchIdle],
+        [FirmwareMap.GpuSwitchWakeAddress] = [FirmwareMap.GpuSwitchWakeOff],
+    };
+
+    /// <summary>
+    /// Not observed on this unit, but defined by the vendor's own software for
+    /// this machine and listed for this board by msi-ec. See FirmwareMap.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<byte, byte[]> VendorDefined = new Dictionary<byte, byte[]>
+    {
+        [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftMiddle],
+
+        // The two GPU switch writes MSI's software makes (read from its code, 2026-12-11).
+        [FirmwareMap.GpuSwitchRequestAddress] = [FirmwareMap.GpuSwitchRequested],
+        [FirmwareMap.GpuSwitchWakeAddress] = [FirmwareMap.GpuSwitchWakeOn],
     };
 
     private static readonly IReadOnlyDictionary<byte, byte[]> DocumentedOnly = new Dictionary<byte, byte[]>
     {
-        [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftMiddle],
         [FirmwareMap.FanModeAddress] = [FirmwareMap.FanSilent],
     };
 
@@ -43,7 +59,25 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
                 : WriteDecision.Deny("cooler boost write would change bits other than bit 7");
         }
 
+        if (address == FirmwareMap.ChargeLimitAddress)
+        {
+            // As MSI does: bit 7 stays as the controller holds it; the rest is one of MSI's three ceilings.
+            if (((current.ChargeLimitRaw ^ value) & FirmwareMap.ChargeLimitFlag) != 0)
+            {
+                return WriteDecision.Deny("charge limit write would change bit 7");
+            }
+
+            return FirmwareMap.ChargeLimitPercents.Contains(value & 0x7F)
+                ? WriteDecision.Allow()
+                : WriteDecision.Deny($"{value & 0x7F}% is not one of the charge limits MSI offers");
+        }
+
         if (Observed.TryGetValue(address, out var observed) && observed.Contains(value))
+        {
+            return WriteDecision.Allow();
+        }
+
+        if (VendorDefined.TryGetValue(address, out var vendor) && vendor.Contains(value))
         {
             return WriteDecision.Allow();
         }
@@ -57,6 +91,10 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
 
         return WriteDecision.Deny($"0x{address:X2} = 0x{value:X2} is not on the allowlist");
     }
+
+    /// <summary>MSI's formula: keep bit 7 of the current value, replace the low seven bits with the percentage.</summary>
+    public static byte WithChargeLimit(byte currentRaw, int percent) =>
+        (byte)((currentRaw & FirmwareMap.ChargeLimitFlag) | (percent & 0x7F));
 
     public static byte WithCoolerBoost(byte currentRaw, bool on) =>
         on ? (byte)(currentRaw | FirmwareMap.CoolerBoostBit) : (byte)(currentRaw & ~FirmwareMap.CoolerBoostBit);

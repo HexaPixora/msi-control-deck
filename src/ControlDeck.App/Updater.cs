@@ -1,0 +1,176 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Security.Cryptography;
+using ControlDeck.Core.Updates;
+
+namespace ControlDeck.App;
+
+internal sealed record UpdateStatus(string Current, string? Latest, bool Available, string? Notes, string? Error);
+
+internal sealed record UpdateInstallResult(bool Started, string Message);
+
+/// <summary>
+/// Checks the project's GitHub releases for a newer setup file, downloads it,
+/// checks its SHA-256 against the one GitHub recorded, and starts it. Windows
+/// asks for Administrator approval at that point; the setup then replaces the
+/// app and opens it again. Runs as the signed-in user, never as the service.
+/// </summary>
+internal sealed class Updater
+{
+    private static readonly HttpClient Http = CreateClient();
+
+    public static string CurrentVersion =>
+        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+
+    private static readonly string Folder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ControlDeck", "updates");
+
+    public async Task<UpdateStatus> CheckAsync()
+    {
+        var (info, error) = await FetchAsync();
+        if (info is null)
+        {
+            return new UpdateStatus(CurrentVersion, null, false, null, error);
+        }
+
+        return new UpdateStatus(CurrentVersion, info.Version, UpdateFeed.IsNewer(info.Version, CurrentVersion), info.Notes, null);
+    }
+
+    public async Task<UpdateInstallResult> InstallAsync()
+    {
+        var (info, error) = await FetchAsync();
+        if (info is null)
+        {
+            return new UpdateInstallResult(false, error ?? "No update was found.");
+        }
+
+        if (!UpdateFeed.IsNewer(info.Version, CurrentVersion))
+        {
+            return new UpdateInstallResult(false, "This is already the newest version.");
+        }
+
+        string file;
+        try
+        {
+            file = await DownloadAsync(info);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return new UpdateInstallResult(false, $"The download failed: {ex.Message}");
+        }
+
+        try
+        {
+            // /SILENT shows only a progress window. The setup stops this app, replaces the files and opens it again.
+            Process.Start(new ProcessStartInfo(file, "/SILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true, Verb = "runas" });
+            return new UpdateInstallResult(true, $"Installing {info.Version}. Control Deck will reopen when it is done.");
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            return new UpdateInstallResult(false, "The update was not installed: the Windows approval prompt was declined.");
+        }
+        catch (Win32Exception ex)
+        {
+            return new UpdateInstallResult(false, $"The setup could not be started: {ex.Message}");
+        }
+    }
+
+    // GitHub allows few anonymous requests per hour for a whole network address,
+    // so an answer is reused for a while instead of asking again on every click.
+    private static readonly TimeSpan ReuseFor = TimeSpan.FromHours(1);
+    private static (UpdateInfo? Info, string? Error, DateTimeOffset At)? _lastAnswer;
+
+    private static async Task<(UpdateInfo? Info, string? Error)> FetchAsync()
+    {
+        if (_lastAnswer is { } last && DateTimeOffset.Now - last.At < ReuseFor)
+        {
+            return (last.Info, last.Error);
+        }
+
+        var answer = await FetchFromServerAsync();
+        _lastAnswer = (answer.Info, answer.Error, DateTimeOffset.Now);
+        return answer;
+    }
+
+    private static async Task<(UpdateInfo? Info, string? Error)> FetchFromServerAsync()
+    {
+        try
+        {
+            using var response = await Http.GetAsync(UpdateFeed.LatestReleaseUrl);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return (null, "No published version was found.");
+            }
+
+            if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
+            {
+                return (null, "The update server is limiting checks from this network. Try again in an hour.");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return (null, $"The update server answered {(int)response.StatusCode}.");
+            }
+
+            var info = UpdateFeed.Parse(await response.Content.ReadAsStringAsync());
+            return info is null ? (null, "The latest release has no setup file this app accepts.") : (info, null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return (null, "The update server could not be reached.");
+        }
+    }
+
+    private static async Task<string> DownloadAsync(UpdateInfo info)
+    {
+        Directory.CreateDirectory(Folder);
+        foreach (var old in Directory.EnumerateFiles(Folder))
+        {
+            File.Delete(old);
+        }
+
+        var file = Path.Combine(Folder, $"ControlDeckSetup-{info.Version}.exe");
+        using (var response = await Http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
+        {
+            response.EnsureSuccessStatusCode();
+            await using var source = await response.Content.ReadAsStreamAsync();
+            await using var target = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None);
+
+            var buffer = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer)) > 0)
+            {
+                total += read;
+                if (total > info.SizeBytes)
+                {
+                    throw new InvalidDataException("the file is larger than the release says");
+                }
+
+                await target.WriteAsync(buffer.AsMemory(0, read));
+            }
+        }
+
+        await using var check = File.OpenRead(file);
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(check)).ToLowerInvariant();
+        if (hash != info.Sha256)
+        {
+            check.Close();
+            File.Delete(file);
+            throw new InvalidDataException("the file does not match the checksum of the release");
+        }
+
+        return file;
+    }
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ControlDeck-Updater");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
+}

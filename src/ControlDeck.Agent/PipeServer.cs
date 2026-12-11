@@ -1,0 +1,366 @@
+using System.IO.Pipes;
+using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
+using System.Text.Json;
+using ControlDeck.Core.Ipc;
+using ControlDeck.Core.Models;
+using ControlDeck.Core.Power;
+using ControlDeck.Windows.Control;
+using ControlDeck.Windows.Inspection;
+
+namespace ControlDeck.Agent;
+
+/// <summary>
+/// Answers the tray app over a local named pipe. Read commands are open to
+/// the signed-in user; commands that change the system are accepted only from
+/// the tray app, and the stop rules are applied here regardless of the caller.
+/// </summary>
+public sealed class PipeServer(
+    FirmwareMonitor firmware,
+    SystemInspector inspector,
+    ProcessStopper stopper,
+    MemoryCleaner memoryCleaner,
+    AutoBoostStore autoBoost,
+    CpuMeter cpuMeter,
+    ILogger<PipeServer> logger)
+    : BackgroundService
+{
+    private const int MaxClients = 8;
+    private static readonly string Version =
+        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+
+    private static readonly string WindowsDirectory =
+        Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+
+    /// <summary>This agent and its tray app can never be stopped through the agent.</summary>
+    private static readonly string[] OwnPaths =
+        [Environment.ProcessPath ?? "", .. CallerCheck.TrustedTrayAppPaths(AppContext.BaseDirectory)];
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        logger.LogInformation("Listening on pipe {Pipe}.", AgentProtocol.PipeName);
+        var listeners = Enumerable.Range(0, MaxClients).Select(_ => ListenAsync(stoppingToken));
+        await Task.WhenAll(listeners);
+    }
+
+    private async Task ListenAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await using var pipe = CreatePipe();
+                await pipe.WaitForConnectionAsync(stoppingToken);
+                await ServeAsync(pipe, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (IOException ex)
+            {
+                logger.LogDebug("Client disconnected: {Message}", ex.Message);
+            }
+        }
+    }
+
+    private static NamedPipeServerStream CreatePipe()
+    {
+        // Local, signed-in users may connect; nothing remote.
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.InteractiveSid, null),
+            PipeAccessRights.ReadWrite,
+            AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            WindowsIdentity.GetCurrent().User!,
+            PipeAccessRights.FullControl,
+            AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
+            PipeAccessRights.FullControl,
+            AccessControlType.Deny));
+
+        return NamedPipeServerStreamAcl.Create(
+            AgentProtocol.PipeName,
+            PipeDirection.InOut,
+            MaxClients,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous,
+            inBufferSize: 0,
+            outBufferSize: 0,
+            security);
+    }
+
+    private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken stoppingToken)
+    {
+        var utf8 = new UTF8Encoding(false);
+        using var reader = new StreamReader(pipe, utf8, leaveOpen: true);
+        await using var writer = new StreamWriter(pipe, utf8, leaveOpen: true) { AutoFlush = true };
+
+        while (await reader.ReadLineAsync(stoppingToken) is { } line)
+        {
+            var response = Handle(line, pipe);
+            await writer.WriteLineAsync(JsonSerializer.Serialize(response, AgentProtocol.Json).AsMemory(), stoppingToken);
+        }
+    }
+
+    private AgentResponse Handle(string line, NamedPipeServerStream pipe)
+    {
+        AgentRequest? request;
+        try
+        {
+            request = JsonSerializer.Deserialize<AgentRequest>(line, AgentProtocol.Json);
+        }
+        catch (JsonException)
+        {
+            return AgentResponse.Failure("", "malformed request");
+        }
+
+        if (request is null || !AgentProtocol.IsKnown(request.Command))
+        {
+            return AgentResponse.Failure(request?.Id ?? "", "unknown command");
+        }
+
+        if (AgentProtocol.ChangeCommands.Contains(request.Command))
+        {
+            var caller = CallerCheck.GetClientPath(pipe);
+            if (!CallerCheck.IsTrayApp(caller))
+            {
+                logger.LogWarning("Refused {Command} from {Caller}.", request.Command, caller ?? "unknown program");
+                return AgentResponse.Failure(request.Id, "only the Control Deck tray app may send this command");
+            }
+        }
+
+        try
+        {
+            return request.Command switch
+            {
+                AgentProtocol.Status => AgentResponse.Success(request.Id, BuildStatus()),
+                AgentProtocol.Apps => AgentResponse.Success(request.Id, BuildApps()),
+                AgentProtocol.Services => AgentResponse.Success(request.Id, BuildServices()),
+                AgentProtocol.GpuSwitch => AgentResponse.Success(request.Id, ControlDeck.Windows.Firmware.GpuSwitchReader.Read()),
+                AgentProtocol.GpuSwitchFirmware => AgentResponse.Success(request.Id, ReadGpuSwitchFirmware()),
+                AgentProtocol.StopApp =>AgentResponse.Success(request.Id, StopApp(request.Arg)),
+                AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
+                AgentProtocol.FreeMemory => AgentResponse.Success(request.Id, FreeMemory()),
+                AgentProtocol.CoolerBoost => request.Arg is "on" or "off"
+                    ? AgentResponse.Success(request.Id, firmware.SetCoolerBoost(request.Arg == "on"))
+                    : AgentResponse.Failure(request.Id, "argument must be on or off"),
+                AgentProtocol.PerformanceMode => (request.Arg ?? "").Split(';') switch
+                {
+                    ["highest", .. var o] when IsModeOption(o) => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Highest, o.Length == 0)),
+                    ["balanced", .. var o] when IsModeOption(o) => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Middle, o.Length == 0)),
+                    ["low-power", .. var o] when IsModeOption(o) => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.LowPower, o.Length == 0)),
+                    _ => AgentResponse.Failure(request.Id, "argument must be highest, balanced or low-power"),
+                },
+                AgentProtocol.GpuSwitchSet => request.Arg switch
+                {
+                    "hybrid" => AgentResponse.Success(request.Id, firmware.SwitchGpu(ControlDeck.Core.Firmware.GpuMode.Hybrid, new ControlDeck.Windows.Firmware.GpuSwitchVariable())),
+                    "integrated" => AgentResponse.Success(request.Id, firmware.SwitchGpu(ControlDeck.Core.Firmware.GpuMode.Integrated, new ControlDeck.Windows.Firmware.GpuSwitchVariable())),
+                    _ => AgentResponse.Failure(request.Id, "argument must be hybrid or integrated"),
+                },
+                AgentProtocol.AutoBoostSet => AgentResponse.Success(request.Id, SetAutoBoost(request.Arg)),
+                AgentProtocol.ChargeLimit => request.Arg is "100" or "80" or "60"
+                    ? AgentResponse.Success(request.Id, firmware.SetChargeLimit(int.Parse(request.Arg, System.Globalization.CultureInfo.InvariantCulture)))
+                    : AgentResponse.Failure(request.Id, "argument must be 100, 80 or 60"),
+                AgentProtocol.CpuLimit => ProcessorLimit.Parse(request.Arg) is { } cap
+                    ? AgentResponse.Success(request.Id, SetCpuLimit(cap))
+                    : AgentResponse.Failure(request.Id, "argument must be 100, 99, 80 or 60"),
+                AgentProtocol.Autostart => request.Arg is "on" or "off"
+                    ? AgentResponse.Success(request.Id, SetAutostart(request.Arg == "on"))
+                    : AgentResponse.Failure(request.Id, "argument must be on or off"),
+                _ => AgentResponse.Failure(request.Id, "unknown command"),
+            };
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Command {Command} failed.", request.Command);
+            return AgentResponse.Failure(request.Id, ex.Message);
+        }
+    }
+
+    private StatusReport BuildStatus() => new(
+        firmware.Latest,
+        inspector.SampleMemory(),
+        System.Diagnostics.Process.GetProcesses().Length,
+        Version,
+        SystemInspector.IsElevated(),
+        firmware.AutoBoost,
+        ReadCpu());
+
+    private CpuStatus ReadCpu()
+    {
+        var (ac, dc, planError) = ProcessorPower.Read();
+        var (speed, limit, meterError) = cpuMeter.Sample();
+        return new CpuStatus(ac, dc, speed, cpuMeter.BaseMhz, limit, planError ?? meterError);
+    }
+
+    private ActionResult SetCpuLimit(int percent)
+    {
+        var problem = ProcessorPower.SetMaxState(percent);
+        var (ac, dc, _) = ProcessorPower.Read();
+        logger.LogInformation("CPU limit {Percent}%: {Outcome}; plan now reads AC {Ac}, DC {Dc}.", percent, problem ?? "set", ac, dc);
+        if (problem is not null)
+        {
+            return new ActionResult(false, $"The CPU limit was not changed: {problem}.");
+        }
+
+        return ac == percent && dc == percent
+            ? new ActionResult(true, percent switch
+            {
+                ProcessorLimit.Turbo => "Turbo Boost is on.",
+                ProcessorLimit.NoTurbo => "Turbo Boost is off.",
+                _ => $"The CPU is capped at {percent}%.",
+            })
+            : new ActionResult(false, $"Windows reads {ac}% on mains and {dc}% on battery, not {percent}%.");
+    }
+
+    private object SetAutoBoost(string? json)
+    {
+        if (AutoBoostStore.Parse(json) is not { } settings)
+        {
+            return new ActionResult(false, "The settings could not be read.");
+        }
+
+        var problem = autoBoost.Save(settings);
+        logger.LogInformation("Automatic Cooler Boost settings {Settings}: {Outcome}", settings, problem ?? "saved");
+        return new ActionResult(problem is null, problem ?? "Saved.");
+    }
+
+    private IReadOnlyList<AppInfo> BuildApps() => AppGrouper.Group(
+        inspector.SampleProcesses(),
+        inspector.SampleRunningServices(),
+        WindowsDirectory,
+        alsoProtectedPaths: OwnPaths);
+
+    private IReadOnlyList<ServiceInfo> BuildServices() => inspector.SampleRunningServices()
+        .Select(s => s with { IsProtected = !StopPolicy.ForService(s, WindowsDirectory).Allowed })
+        .ToArray();
+
+    private StopResult StopApp(string? key)
+    {
+        // Look the app up again now: the UI's copy may be stale, and the
+        // protected flag must come from this process, not from the caller.
+        var app = BuildApps().FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (app is null)
+        {
+            return new StopResult(true, "That app is no longer running.", 0, [], []);
+        }
+
+        var decision = StopPolicy.ForApp(app);
+        if (!decision.Allowed)
+        {
+            return StopResult.Refused(decision.Reason);
+        }
+
+        // An app may host a service that is itself protected; leave such services alone.
+        var services = inspector.SampleRunningServices();
+        var stoppable = app.Services
+            .Where(name => services.FirstOrDefault(s => s.Name == name) is { } s && StopPolicy.ForService(s, WindowsDirectory).Allowed)
+            .ToArray();
+
+        var result = stopper.StopApp(app with { Services = stoppable });
+        logger.LogInformation(
+            "Stop app {App}: stopped={Stopped}, processes={Count}, services={Services}, failures={Failures}.",
+            app.Name, result.Stopped, result.ProcessesEnded, string.Join(",", result.ServicesStopped), string.Join(" | ", result.Failures));
+        return result;
+    }
+
+    /// <summary>A mode is the firmware shift mode plus the matching Windows power mode, as in MSI Center.</summary>
+    private object ReadGpuSwitchFirmware()
+    {
+        var (registers, error) = firmware.ReadGpuSwitchRegisters();
+        return new
+        {
+            available = registers is not null,
+            error,
+            apReplyHex = registers?.ApReplyHex,
+            apStatus = registers?.ApStatus,
+            switchArmed = registers?.SwitchArmed,
+            switchRegister = registers?.SwitchRegister,
+            wakeRegister = registers?.WakeRegister,
+        };
+    }
+
+    private static bool IsModeOption(string[] options) => options is [] or ["firmware-only"];
+
+    /// <summary>Adds or removes the start-with-Windows entry for the tray app that ships with this agent.</summary>
+    private ActionResult SetAutostart(bool on)
+    {
+        const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+        const string ValueName = "ControlDeck";
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(RunKey, writable: true);
+            if (key is null)
+            {
+                return new ActionResult(false, "The Windows startup list could not be opened.");
+            }
+
+            if (on)
+            {
+                var trayApp = CallerCheck.TrustedTrayAppPaths(AppContext.BaseDirectory)[0];
+                key.SetValue(ValueName, $"\"{trayApp}\" --background");
+            }
+            else
+            {
+                key.DeleteValue(ValueName, throwOnMissingValue: false);
+            }
+
+            logger.LogInformation("Start with Windows set to {On}.", on);
+            return new ActionResult(true, on ? "Control Deck starts with Windows." : "Control Deck no longer starts with Windows.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new ActionResult(false, "The agent needs Administrator rights to change this.");
+        }
+    }
+
+    private ControlDeck.Core.Firmware.FirmwareWriteResult SetMode(ControlDeck.Core.Firmware.PerformanceMode mode, bool pairWindowsPowerMode)
+    {
+        var result = firmware.SetPerformanceMode(mode);
+        if (!result.Applied || !pairWindowsPowerMode)
+        {
+            return result;
+        }
+
+        var problem = WindowsPowerMode.Apply(mode);
+        if (problem is null)
+        {
+            return result;
+        }
+
+        logger.LogWarning("Windows power mode not set for {Mode}: {Problem}", mode, problem);
+        return result with { Message = $"{result.Message} The Windows power mode was not changed: {problem}." };
+    }
+
+    private FreeMemoryResult FreeMemory()
+    {
+        var result = memoryCleaner.Free();
+        logger.LogInformation("Free memory: freed={Freed} bytes={Bytes} {Message}", result.Freed, result.FreedBytes, result.Message);
+        return result;
+    }
+
+    private StopResult StopService(string? name)
+    {
+        var service = inspector.SampleRunningServices()
+            .FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (service is null)
+        {
+            return new StopResult(true, "That service is not running.", 0, [], []);
+        }
+
+        var decision = StopPolicy.ForService(service, WindowsDirectory);
+        if (!decision.Allowed)
+        {
+            return StopResult.Refused(decision.Reason);
+        }
+
+        var result = stopper.StopService(service);
+        logger.LogInformation("Stop service {Service}: stopped={Stopped} {Message}", service.Name, result.Stopped, result.Message);
+        return result;
+    }
+}

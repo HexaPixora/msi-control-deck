@@ -1,7 +1,7 @@
 # Read-only snapshot of MSI firmware state through the MSI_ACPI WMI class.
 # Calls ONLY "Get_" methods. It cannot change any setting.
 # Run from an elevated (Administrator) PowerShell:
-#   powershell -ExecutionPolicy Bypass -File D:\Workflow\MSI\audit\Read-MsiFirmware.ps1 -Label Balanced
+#   powershell -ExecutionPolicy Bypass -File .\audit\Read-MsiFirmware.ps1 -Label Balanced
 param([Parameter(Mandatory = $true)][string]$Label)
 
 $ErrorActionPreference = 'Stop'

@@ -131,8 +131,11 @@ public class FirmwareWritePolicyTests
     public void Observed_values_are_allowed(byte address, byte value) =>
         Assert.True(_policy.Evaluate(Extreme, address, value).Allowed);
 
+    [Fact]
+    public void Vendor_defined_balanced_value_is_allowed() =>
+        Assert.True(_policy.Evaluate(Extreme, FirmwareMap.ShiftModeAddress, FirmwareMap.ShiftMiddle).Allowed);
+
     [Theory]
-    [InlineData(FirmwareMap.ShiftModeAddress, FirmwareMap.ShiftMiddle)]
     [InlineData(FirmwareMap.FanModeAddress, FirmwareMap.FanSilent)]
     public void Documented_only_values_need_opt_in(byte address, byte value)
     {
@@ -145,7 +148,10 @@ public class FirmwareWritePolicyTests
     [InlineData(0xD4, 0x8D)] // advanced fan curve mode
     [InlineData(0x50, 0x40)] // power limit
     [InlineData(0x72, 0x00)] // fan curve table
-    [InlineData(0xD7, 0xBC)] // charge limit
+    [InlineData(0xD7, 0xC6)] // charge limit 70%: MSI does not offer it
+    [InlineData(0xD7, 0x50)] // charge limit 80% with bit 7 cleared
+    [InlineData(0x60, 0x99)] // GPU Dynamic Boost: MSI does not enable it for this board
+    [InlineData(0x51, 0x40)] // power limit 2
     public void Everything_else_is_denied(byte address, byte value) =>
         Assert.False(new FirmwareWritePolicy(allowDocumentedOnlyValues: true).Evaluate(Extreme, address, value).Allowed);
 
@@ -156,6 +162,21 @@ public class FirmwareWritePolicyTests
         Assert.True(_policy.Evaluate(Extreme, FirmwareMap.CoolerBoostAddress, 0x06).Allowed);
         Assert.False(_policy.Evaluate(Extreme, FirmwareMap.CoolerBoostAddress, 0x87).Allowed);
         Assert.False(_policy.Evaluate(Extreme, FirmwareMap.CoolerBoostAddress, 0x80).Allowed);
+    }
+
+    [Theory]
+    [InlineData(0xE4)] // 100%
+    [InlineData(0xD0)] // 80%
+    [InlineData(0xBC)] // 60%
+    public void Charge_limit_allows_msi_values_with_bit_seven_kept(byte value) =>
+        Assert.True(_policy.Evaluate(Extreme, FirmwareMap.ChargeLimitAddress, value).Allowed);
+
+    [Fact]
+    public void Charge_limit_helper_keeps_bit_seven_as_read()
+    {
+        Assert.Equal(0xD0, FirmwareWritePolicy.WithChargeLimit(0xE4, 80));
+        Assert.Equal(0xBC, FirmwareWritePolicy.WithChargeLimit(0xE4, 60));
+        Assert.Equal(0x50, FirmwareWritePolicy.WithChargeLimit(0x64, 80));
     }
 
     [Fact]
@@ -171,5 +192,25 @@ public class FirmwareWritePolicyTests
     {
         Assert.Equal(0x86, FirmwareWritePolicy.WithCoolerBoost(0x06, on: true));
         Assert.Equal(0x06, FirmwareWritePolicy.WithCoolerBoost(0x86, on: false));
+    }
+}
+
+public class GpuSwitchRegisterTests
+{
+    [Fact]
+    public void Reads_status_and_both_registers_without_any_write()
+    {
+        var transport = RecordedTransport.Extreme()
+            .With("Get_AP", 0x00, "01 00 12")
+            .With("Get_Data", 0xD1, "01 30")
+            .With("Get_Data", 0xBE, "01 00");
+
+        var registers = new FirmwareReader(transport, _ => { }).ReadGpuSwitchRegisters();
+
+        Assert.Equal(0x12, registers.ApStatus);
+        Assert.True(registers.SwitchArmed);
+        Assert.Equal(0x30, registers.SwitchRegister);
+        Assert.Equal(0x00, registers.WakeRegister);
+        Assert.All(transport.Calls, call => Assert.StartsWith("Get_", call));
     }
 }

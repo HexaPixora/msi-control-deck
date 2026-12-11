@@ -1,0 +1,68 @@
+using System.IO;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace ControlDeck.App;
+
+/// <summary>
+/// The panel's settings, one small JSON file per Windows user. The UI owns the
+/// shape; the host only reads the values it acts on itself.
+/// </summary>
+internal static class SettingsStore
+{
+    private const int MaxLength = 16 * 1024;
+
+    private static readonly string FilePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ControlDeck", "settings.json");
+
+    public static JsonElement Load()
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(FilePath));
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                return document.RootElement.Clone();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            // Missing or damaged file: fall back to defaults.
+        }
+
+        using var empty = JsonDocument.Parse("{}");
+        return empty.RootElement.Clone();
+    }
+
+    public static bool Save(string? json)
+    {
+        if (json is null || json.Length > MaxLength)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, json);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    public static bool KeepOpen =>
+        Load().TryGetProperty("keepOpen", out var value) && value.ValueKind == JsonValueKind.True;
+
+    /// <summary>Whether the start-with-Windows entry exists. The agent is the one that changes it.</summary>
+    public static bool Autostart =>
+        Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run", "ControlDeck", null) is string;
+}
