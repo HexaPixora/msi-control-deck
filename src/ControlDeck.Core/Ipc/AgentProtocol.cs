@@ -12,14 +12,31 @@ namespace ControlDeck.Core.Ipc;
 /// </summary>
 public static class AgentProtocol
 {
-    public const string PipeName = "ControlDeck.Agent.v1";
+    private const string DefaultPipeName = "ControlDeck.Agent.v1";
+
+    /// <summary>Pipe name; <c>CONTROLDECK_PIPE</c> overrides it so a test agent can run beside the real one.</summary>
+    public static string PipeName =>
+        Environment.GetEnvironmentVariable("CONTROLDECK_PIPE") is { Length: > 0 } custom ? custom : DefaultPipeName;
 
     public const string Status = "status";
     public const string Apps = "apps";
     public const string Services = "services";
 
-    public static readonly IReadOnlySet<string> Commands =
+    /// <summary>Argument: the app key from <see cref="Apps"/>. Ends its processes and stops its own services.</summary>
+    public const string StopApp = "stop-app";
+
+    /// <summary>Argument: the service name from <see cref="Services"/>.</summary>
+    public const string StopService = "stop-service";
+
+    public static readonly IReadOnlySet<string> ReadCommands =
         new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services };
+
+    /// <summary>Commands that change the system. Only the tray app may send these.</summary>
+    public static readonly IReadOnlySet<string> ChangeCommands =
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService };
+
+    public static bool IsKnown(string command) =>
+        ReadCommands.Contains(command) || ChangeCommands.Contains(command);
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -27,7 +44,7 @@ public static class AgentProtocol
     };
 }
 
-public sealed record AgentRequest(string Id, string Command);
+public sealed record AgentRequest(string Id, string Command, string? Arg = null);
 
 public sealed record AgentResponse(string Id, bool Ok, JsonElement? Data, string? Error)
 {
@@ -38,9 +55,15 @@ public sealed record AgentResponse(string Id, bool Ok, JsonElement? Data, string
 }
 
 /// <summary>Client side: one short-lived connection per request.</summary>
-public sealed class AgentClient(string pipeName = AgentProtocol.PipeName)
+public sealed class AgentClient(string? pipeName = null)
 {
-    public async Task<AgentResponse> SendAsync(string command, TimeSpan timeout, CancellationToken cancellation = default)
+    private readonly string _pipeName = pipeName ?? AgentProtocol.PipeName;
+
+    public async Task<AgentResponse> SendAsync(
+        string command,
+        TimeSpan timeout,
+        string? arg = null,
+        CancellationToken cancellation = default)
     {
         var id = Guid.NewGuid().ToString("N");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -48,14 +71,14 @@ public sealed class AgentClient(string pipeName = AgentProtocol.PipeName)
 
         try
         {
-            await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(limit.Token);
 
             var utf8 = new UTF8Encoding(false);
             await using var writer = new StreamWriter(pipe, utf8, leaveOpen: true) { AutoFlush = true };
             using var reader = new StreamReader(pipe, utf8, leaveOpen: true);
 
-            await writer.WriteLineAsync(JsonSerializer.Serialize(new AgentRequest(id, command), AgentProtocol.Json).AsMemory(), limit.Token);
+            await writer.WriteLineAsync(JsonSerializer.Serialize(new AgentRequest(id, command, arg), AgentProtocol.Json).AsMemory(), limit.Token);
             var line = await reader.ReadLineAsync(limit.Token);
 
             return line is null

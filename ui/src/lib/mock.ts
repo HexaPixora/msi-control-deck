@@ -78,9 +78,22 @@ const services: ServiceInfo[] = [
   processId: 2000 + i,
   exePath: null,
   description: null,
+  isProtected: i >= 3,
 }));
 
 export function mockReply(command: string, _arg?: string): Promise<unknown> {
-  const data: Record<string, unknown> = { status, apps, services, icon: null };
-  return new Promise((resolve) => setTimeout(() => resolve(data[command] ?? null), 120));
+  const data: Record<string, unknown> = {
+    status,
+    apps,
+    services,
+    icon: null,
+    // Sample behaviour: Slack ignores the polite close, everything else stops.
+    "stop-app":
+      _arg === "Slack"
+        ? { stopped: false, needsForce: true, message: "Slack was asked to close but is still running. It may be waiting for you to save, or it keeps running in the background." }
+        : { stopped: true, message: `${_arg} stopped.` },
+    "force-stop-app": { stopped: true, message: `${_arg} stopped.` },
+    "stop-service": { stopped: true, message: `${_arg} stopped.` },
+  };
+  return new Promise((resolve) => setTimeout(() => resolve(data[command] ?? null), command.includes("stop") ? 700 : 120));
 }

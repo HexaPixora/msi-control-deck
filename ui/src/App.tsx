@@ -1,8 +1,8 @@
-import { ChevronRight, Cpu, Fan, Lock, MonitorCog, RefreshCw, Search, ShieldAlert } from "lucide-react";
+import { ChevronRight, Cpu, Fan, LoaderCircle, Lock, MonitorCog, RefreshCw, Search, ShieldAlert, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Button, Card, Input, Progress, Tabs } from "@/components/ui";
 import { isHosted, request } from "@/lib/bridge";
-import type { AppInfo, ServiceInfo, StatusReport } from "@/lib/types";
+import type { AppInfo, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 type Tab = "apps" | "services";
@@ -140,15 +140,68 @@ function Memory({ status }: { status: StatusReport }) {
   );
 }
 
-function AppRow({ app, share }: { app: AppInfo; share: number }) {
+/** Runs a stop command and keeps its outcome so the row can show it. */
+function useStop(onChanged: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<StopResult | null>(null);
+
+  const run = useCallback(
+    async (command: string, arg: string) => {
+      setBusy(true);
+      setResult(null);
+      try {
+        setResult(await request<StopResult>(command, arg));
+      } catch (e) {
+        setResult({ stopped: false, message: e instanceof Error ? e.message : String(e) });
+      } finally {
+        setBusy(false);
+        onChanged();
+      }
+    },
+    [onChanged],
+  );
+
+  return { busy, result, run, dismiss: () => setResult(null) };
+}
+
+function StopButton({ label, busy, onClick }: { label: string; busy: boolean; onClick: () => void }) {
+  return (
+    <Button aria-label={label} title={label} disabled={busy} onClick={onClick} className="hover:text-destructive mr-2 size-7 shrink-0 px-0">
+      {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Square className="size-3 fill-current" />}
+    </Button>
+  );
+}
+
+function StopNote({ result, onForce, onDismiss }: { result: StopResult; onForce?: () => void; onDismiss: () => void }) {
+  return (
+    <div role="status" className={cn("space-y-1.5 px-3 py-2 text-[11px]", result.stopped ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn")}>
+      <div>{result.message}</div>
+      {result.failures?.filter((f) => f !== result.message).map((failure) => <div key={failure}>{failure}</div>)}
+      <div className="flex gap-1.5">
+        {result.needsForce && onForce && (
+          <Button variant="outline" className="text-destructive h-6 px-2 text-[11px]" onClick={onForce}>
+            Force stop
+          </Button>
+        )}
+        <Button variant="outline" className="text-foreground h-6 px-2 text-[11px]" onClick={onDismiss}>
+          {result.needsForce ? "Leave it running" : "Dismiss"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function AppRow({ app, share, onChanged }: { app: AppInfo; share: number; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const stop = useStop(onChanged);
 
   return (
     <li className="border-b last:border-b-0">
+      <div className="hover:bg-accent/60 flex items-center">
       <button
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="hover:bg-accent/60 focus-visible:bg-accent/60 flex w-full items-center gap-2.5 px-3 py-2 text-left outline-none"
+        className="focus-visible:bg-accent/60 flex min-w-0 flex-1 items-center gap-2.5 py-2 pr-2 pl-3 text-left outline-none"
       >
         <AppIcon path={app.exePath} name={app.name} />
         <div className="min-w-0 flex-1">
@@ -170,6 +223,15 @@ function AppRow({ app, share }: { app: AppInfo; share: number }) {
         </div>
         <ChevronRight className={cn("text-muted-foreground size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
       </button>
+        {app.isProtected ? (
+          <span className="mr-2 size-7 shrink-0" />
+        ) : (
+          <StopButton label={`Stop ${app.name}`} busy={stop.busy} onClick={() => void stop.run("stop-app", app.key)} />
+        )}
+      </div>
+      {stop.result && (
+        <StopNote result={stop.result} onForce={() => void stop.run("force-stop-app", app.key)} onDismiss={stop.dismiss} />
+      )}
       {open && (
         <div className="bg-muted/40 text-muted-foreground space-y-1 px-3 py-2 pl-[50px] text-[11px]">
           {app.isProtected && <div>Protected: Windows or security component, cannot be stopped from here.</div>}
@@ -190,14 +252,27 @@ function AppRow({ app, share }: { app: AppInfo; share: number }) {
   );
 }
 
-function ServiceRow({ service }: { service: ServiceInfo }) {
+function ServiceRow({ service, onChanged }: { service: ServiceInfo; onChanged: () => void }) {
+  const stop = useStop(onChanged);
+
   return (
-    <li className="flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0">
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">{service.displayName}</div>
-        <div className="text-muted-foreground truncate text-[11px]">{service.name}</div>
+    <li className="border-b last:border-b-0">
+      <div className="flex items-center gap-2.5 py-2 pl-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate font-medium">{service.displayName}</span>
+            {service.isProtected && <Lock className="text-muted-foreground size-3 shrink-0" aria-label="Protected" />}
+          </div>
+          <div className="text-muted-foreground truncate text-[11px]">{service.name}</div>
+        </div>
+        <Badge variant="outline">{service.startMode}</Badge>
+        {service.isProtected ? (
+          <span className="mr-2 size-7 shrink-0" />
+        ) : (
+          <StopButton label={`Stop ${service.displayName}`} busy={stop.busy} onClick={() => void stop.run("stop-service", service.name)} />
+        )}
       </div>
-      <Badge variant="outline">{service.startMode}</Badge>
+      {stop.result && <StopNote result={stop.result} onDismiss={stop.dismiss} />}
     </li>
   );
 }
@@ -221,6 +296,15 @@ export default function App() {
   );
   const largest = apps.data?.[0]?.privateBytes ?? 1;
 
+  const reloadStatus = status.reload;
+  const reloadApps = apps.reload;
+  const reloadServices = services.reload;
+  const refresh = useCallback(() => {
+    void reloadStatus();
+    void reloadApps();
+    void reloadServices();
+  }, [reloadStatus, reloadApps, reloadServices]);
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-2 px-3 pt-3 pb-2">
@@ -230,11 +314,7 @@ export default function App() {
         <div className="flex-1" />
         <Button
           aria-label="Refresh"
-          onClick={() => {
-            void status.reload();
-            void apps.reload();
-            void services.reload();
-          }}
+          onClick={refresh}
         >
           <RefreshCw className="size-3.5" />
         </Button>
@@ -272,8 +352,8 @@ export default function App() {
 
       <Card className="m-3 mt-2 min-h-0 flex-1 overflow-hidden">
         <ul className="h-full overflow-y-auto">
-          {tab === "apps" && visibleApps.map((app) => <AppRow key={app.key} app={app} share={app.privateBytes / largest} />)}
-          {tab === "services" && visibleServices.map((service) => <ServiceRow key={service.name} service={service} />)}
+          {tab === "apps" && visibleApps.map((app) => <AppRow key={app.key} app={app} share={app.privateBytes / largest} onChanged={refresh} />)}
+          {tab === "services" && visibleServices.map((service) => <ServiceRow key={service.name} service={service} onChanged={refresh} />)}
           {((tab === "apps" && apps.data && visibleApps.length === 0) || (tab === "services" && services.data && visibleServices.length === 0)) && (
             <li className="text-muted-foreground px-3 py-6 text-center text-xs">Nothing matches "{query}".</li>
           )}

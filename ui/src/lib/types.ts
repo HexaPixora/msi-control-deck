@@ -48,4 +48,15 @@ export interface ServiceInfo {
   processId: number;
   exePath: string | null;
   description: string | null;
+  isProtected: boolean;
+}
+
+export interface StopResult {
+  stopped: boolean;
+  message: string;
+  processesEnded?: number;
+  servicesStopped?: string[];
+  failures?: string[];
+  /** The app ignored the polite close; the user may choose to force it. */
+  needsForce?: boolean;
 }
