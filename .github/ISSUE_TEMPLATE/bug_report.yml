@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Control Deck does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For a security problem, use the Security tab instead of this form (see SECURITY.md).
+  - type: input
+    id: laptop
+    attributes:
+      label: Laptop model
+      placeholder: MSI Cyborg 15 A13VE
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Both are under Settings, About ("Background service" and "Firmware").
+      placeholder: "Control Deck 0.9.0, firmware 15K1IMS1.113"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the panel
+        2. Click ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, or the message the panel showed. Please remove personal details first.

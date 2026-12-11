@@ -1,6 +1,6 @@
 # MSI Control Deck — full plan
 
-Status: plan only, no application code written yet. Last updated 2026-12-11.
+Status: the original design plan, written before the code (2026-12-11). Some details changed while building; the [README](../README.md) describes the app as it is.
 
 A single Windows app for the MSI Cyborg 15 A13VE that replaces MSI Center for
 performance and fan control, and adds a one-click manager for background apps,

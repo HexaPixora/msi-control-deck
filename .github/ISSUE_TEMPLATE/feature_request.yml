@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest something Control Deck could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The problem or the task, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Control Deck help?
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: Does it change a hardware setting?
+      description: Firmware changes need readings from the laptop first (see CONTRIBUTING.md).
+      options:
+        - "No"
+        - "Yes, and MSI Center can already do it"
+        - "Yes, and MSI Center cannot do it"
+        - Not sure
+    validations:
+      required: true
