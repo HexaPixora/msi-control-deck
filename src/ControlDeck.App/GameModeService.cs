@@ -67,7 +67,10 @@ internal sealed class GameModeService : IDisposable
     private int _seq;
     private DateTimeOffset _gamesReadAt = DateTimeOffset.MinValue;
 
+    /// <summary>Guards <see cref="_snapshot"/> and <see cref="_ending"/>: the power source service may replace the snapshot.</summary>
+    private readonly Lock _snapshotGate = new();
     private GameModeSnapshot? _snapshot;
+    private bool _ending;
     private DateTimeOffset? _settleAt;
     private volatile GameModeStatus _status = new(false, false, null, null, null, []);
 
@@ -102,6 +105,28 @@ internal sealed class GameModeService : IDisposable
         return exePath is not null && settings.Enabled && settings.PreferDiscreteGpu && GameModeSettings.IsExecutablePath(exePath)
             ? SetGpuPreference(exePath)
             : null;
+    }
+
+    /// <summary>
+    /// The power source changed during a game: when the game ends, put back
+    /// <paramref name="profile"/> instead of the settings from before the game.
+    /// The session file is updated too, so this holds if the tray app is
+    /// closed mid-game. Returns false when no game session is open (or it is
+    /// ending right now); the caller then applies the profile itself.
+    /// </summary>
+    public bool EndOn(GameProfile profile)
+    {
+        lock (_snapshotGate)
+        {
+            if (_snapshot is null || _ending)
+            {
+                return false;
+            }
+
+            _snapshot = _snapshot.EndingOn(profile);
+            SaveSession(_snapshot);
+            return true;
+        }
     }
 
     /// <summary>Re-reads the game list on the next check, after the user changed it.</summary>
@@ -242,8 +267,12 @@ internal sealed class GameModeService : IDisposable
         }
         else
         {
-            _snapshot = GameModeSnapshot.Take(game, state, now);
-            SaveSession(_snapshot);
+            lock (_snapshotGate)
+            {
+                _snapshot = GameModeSnapshot.Take(game, state, now);
+                SaveSession(_snapshot);
+            }
+
             problems.AddRange(await RunStepsAsync(GameModePlanner.Start(state, settings.Profile, settings.BoostAtStart, settings.PairWindowsPowerMode)).ConfigureAwait(false));
             profileApplied = true;
             _settleAt = now + SettleAfter;
@@ -295,30 +324,46 @@ internal sealed class GameModeService : IDisposable
     {
         _settleAt = null;
         _statusKey = null;
-        var problems = new List<string>();
-        var restored = false;
-        if (_snapshot is { } snapshot)
+        GameModeSnapshot? snapshot;
+        lock (_snapshotGate)
         {
-            var state = await ReadStateAsync().ConfigureAwait(false);
-            if (state is null)
-            {
-                // Keep the saved session: the next start of the tray app tries again.
-                problems.Add("The background service did not answer, so the earlier profile was not put back");
-                Finish();
-                return;
-            }
-
-            problems.AddRange(await RunStepsAsync(GameModePlanner.Restore(snapshot, state, settings.PairWindowsPowerMode)).ConfigureAwait(false));
-            restored = true;
+            // From here on the snapshot is final: a power source change now is applied by its own service.
+            snapshot = _snapshot;
+            _ending = true;
         }
 
-        _snapshot = null;
-        DeleteSession();
-        Finish();
-
-        void Finish()
+        var problems = new List<string>();
+        var restored = false;
+        try
         {
-            _status = new GameModeStatus(settings.Enabled, false, null, null, null, problems, ++_seq, GameModeReport.Ended(restored, problems), problems.Count > 0);
+            if (snapshot is not null)
+            {
+                var state = await ReadStateAsync().ConfigureAwait(false);
+                if (state is null)
+                {
+                    // Keep the saved session: the next start of the tray app tries again.
+                    problems.Add("The background service did not answer, so the earlier profile was not put back");
+                    return;
+                }
+
+                problems.AddRange(await RunStepsAsync(GameModePlanner.Restore(snapshot, state, settings.PairWindowsPowerMode)).ConfigureAwait(false));
+                restored = true;
+            }
+
+            lock (_snapshotGate)
+            {
+                _snapshot = null;
+                DeleteSession();
+            }
+        }
+        finally
+        {
+            lock (_snapshotGate)
+            {
+                _ending = false;
+            }
+
+            _status = new GameModeStatus(settings.Enabled, false, null, null, null, problems, ++_seq, GameModeReport.Ended(restored, problems, snapshot?.Profile), problems.Count > 0);
             Changed?.Invoke(_status);
         }
     }
@@ -328,44 +373,10 @@ internal sealed class GameModeService : IDisposable
             ? GameModePlanner.Start(state, settings.Profile, settings.BoostAtStart, settings.PairWindowsPowerMode)
             : [];
 
-    private async Task<MachineState?> ReadStateAsync()
-    {
-        var response = await _agent.SendAsync(AgentProtocol.Status, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-        if (!response.Ok || response.Data is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return response.Data.Value.Deserialize<StatusReport>(AgentProtocol.Json) is { } status ? MachineState.From(status) : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    private Task<MachineState?> ReadStateAsync() => AgentSteps.ReadStateAsync(_agent);
 
     /// <summary>Runs the steps in order and returns a note for each one that did not take.</summary>
-    private async Task<List<string>> RunStepsAsync(IReadOnlyList<AgentStep> steps)
-    {
-        var notes = new List<string>();
-        foreach (var step in steps)
-        {
-            var response = await _agent.SendAsync(step.Command, TimeSpan.FromSeconds(20), step.Arg).ConfigureAwait(false);
-            if (!response.Ok)
-            {
-                notes.Add($"{step.Command}: {response.Error}");
-            }
-            else if (response.Data is { ValueKind: JsonValueKind.Object } data &&
-                     data.TryGetProperty("applied", out var applied) && applied.ValueKind == JsonValueKind.False)
-            {
-                notes.Add(Message(data) ?? $"{step.Command} was not applied.");
-            }
-        }
-
-        return notes;
-    }
+    private Task<List<string>> RunStepsAsync(IReadOnlyList<AgentStep> steps) => AgentSteps.RunAsync(_agent, steps);
 
     private async Task<(bool Closed, string Note)> CloseAppAsync(CloseAppEntry app)
     {
@@ -496,10 +507,7 @@ internal sealed class GameModeService : IDisposable
             ? $"{bytes / (1024.0 * 1024 * 1024):0.0} GB freed"
             : "memory freed";
 
-    private static string? Message(JsonElement? data) =>
-        data is { ValueKind: JsonValueKind.Object } d && d.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
-            ? m.GetString()
-            : null;
+    private static string? Message(JsonElement? data) => AgentSteps.Message(data);
 
     private static GameModeSnapshot? LoadSession()
     {

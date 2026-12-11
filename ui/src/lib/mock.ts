@@ -258,6 +258,13 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       warn: false,
     },
     history: command === "history" ? mockHistory() : null,
+    // Open the dev page with ?unplug to see the power source change message; it repeats every 15 s.
+    "power-source-status": {
+      source: "battery",
+      seq: new URLSearchParams(location.search).has("unplug") ? 1 + Math.floor((Date.now() - pageLoaded) / 15000) : 0,
+      message: "Unplugged: Quiet applied",
+      warn: false,
+    },
     "pick-exe": { path: "C:\\Games\\Sample\\game.exe", name: "Sample Game" },
     "game-gpu-prefer": true,
   };

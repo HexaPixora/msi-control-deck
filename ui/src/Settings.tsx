@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Gamepad2, Info, Keyboard, LayoutDashboard, MonitorCog, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
+import { Gamepad2, Info, Keyboard, LayoutDashboard, MonitorCog, PlugZap, RefreshCw, SlidersHorizontal, UserRound } from "lucide-react";
 import { Collapsible, Segmented, Switch } from "@/components/ui";
 import { FnKeysSettingsBlock, fnKeysSummary } from "@/FnKeys";
 import { defaultTempAlert } from "@/lib/settings";
 import { GameModeSettingsBlock, GamePickers, gamesGroupSummary } from "@/GameMode";
 import { GamesList } from "@/Games";
 import type { LagDetective } from "@/LagReport";
+import { PowerSourceSettingsBlock, powerSourceSummary } from "@/PowerSource";
 import { ProfilesEditor } from "@/Profiles";
 import { UpdatesBody, updatesSummary, useUpdates } from "@/Updates";
 import type { Settings } from "@/lib/settings";
 import type { StatusReport } from "@/lib/types";
 
-export type SettingsGroup = "profiles" | "games" | "fnkeys" | "panel" | "home" | "behavior" | "updates" | "about";
+export type SettingsGroup = "profiles" | "games" | "power" | "fnkeys" | "panel" | "home" | "behavior" | "updates" | "about";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -96,6 +97,10 @@ export function SettingsView({
       <Collapsible icon={<Gamepad2 />} title="Games" summary={gamesGroupSummary(lag, settings.gameMode)} {...group("games")}>
         <GamesList lag={lag} more={<GamePickers lag={lag} />} />
         <GameModeSettingsBlock value={settings.gameMode} profiles={settings.profiles} onChange={(gameMode) => onChange({ gameMode })} lag={lag} />
+      </Collapsible>
+
+      <Collapsible icon={<PlugZap />} title="Power source" summary={powerSourceSummary(settings.powerSource, settings.profiles)} {...group("power")}>
+        <PowerSourceSettingsBlock value={settings.powerSource} profiles={settings.profiles} onChange={(powerSource) => onChange({ powerSource })} />
       </Collapsible>
 
       <Collapsible icon={<Keyboard />} title="Fn keys" summary={fnKeysSummary(settings.fnKeys)} {...group("fnkeys")}>

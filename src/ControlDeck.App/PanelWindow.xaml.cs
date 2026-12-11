@@ -48,6 +48,8 @@ public partial class PanelWindow : Window
     internal GameModeService? GameMode { get; init; }
 
     internal FnKeyService? FnKeys { get; init; }
+    /// <summary>Applies the chosen profile on a plug or unplug; the panel only reads its state.</summary>
+    internal PowerSourceService? PowerSource { get; init; }
 
     public void TogglePanel()
     {
@@ -208,6 +210,12 @@ public partial class PanelWindow : Window
             if (command == "game-mode-status")
             {
                 Reply(new { id, ok = true, data = GameMode?.Status });
+                return;
+            }
+
+            if (command == "power-source-status")
+            {
+                Reply(new { id, ok = true, data = PowerSource?.Status });
                 return;
             }
 
