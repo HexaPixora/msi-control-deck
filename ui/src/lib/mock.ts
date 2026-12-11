@@ -124,5 +124,9 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
   };
-  return new Promise((resolve) => setTimeout(() => resolve(data[command] ?? null), command.includes("stop") || command === "free-memory" ? 700 : 120));
+  // Open the dev page with ?slow to hold answers back and look at the loading states.
+  const slow = new URLSearchParams(location.search).has("slow") ? 2500 : 0;
+  return new Promise((resolve) =>
+    setTimeout(() => resolve(data[command] ?? null), slow + (command.includes("stop") || command === "free-memory" ? 700 : 120)),
+  );
 }
