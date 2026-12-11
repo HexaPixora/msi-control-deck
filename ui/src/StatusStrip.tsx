@@ -1,5 +1,5 @@
 import { BatteryCharging, BatteryMedium, Check, Cpu, Fan, LoaderCircle, MonitorCog, Pencil, Zap } from "lucide-react";
-import type { BatteryState } from "@/lib/battery";
+import type { BatteryNow } from "@/lib/battery";
 import type { Run } from "@/lib/controls";
 import { applyProfile, builtInProfiles, describe, isActive, type Profile } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
@@ -52,7 +52,7 @@ function Tile({
 }
 
 /** Live numbers at the top of every tab. Each tile opens the tab that controls it. */
-export function StatusStrip({ status, battery, onOpen }: { status: StatusReport | null; battery: BatteryState | null; onOpen: (tab: "performance" | "battery") => void }) {
+export function StatusStrip({ status, battery, onOpen }: { status: StatusReport | null; battery: BatteryNow | null; onOpen: (tab: "performance" | "battery") => void }) {
   const state = status?.firmware.state ?? null;
   const speed = status?.cpu?.speedMhz;
   const ghz = speed != null ? (speed / 1000).toFixed(1) : "—";
@@ -93,7 +93,7 @@ export function StatusStrip({ status, battery, onOpen }: { status: StatusReport 
         value={battery ? String(battery.percent) : "—"}
         unit="%"
         extra={battery?.charging && <Zap className="text-ok size-[11px] fill-current" aria-hidden />}
-        title={battery ? `Battery ${battery.percent}%, ${battery.charging ? "charging" : "on battery"}. Open Battery.` : "Battery level unknown. Open Battery."}
+        title={battery ? `Battery ${battery.percent}%, ${battery.charging ? "charging" : battery.pluggedIn ? "plugged in" : "on battery"}. Open Battery.` : "Battery level unknown. Open Battery."}
         onClick={() => onOpen("battery")}
       />
     </div>

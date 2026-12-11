@@ -24,6 +24,7 @@ public sealed class PipeServer(
     MemoryCleaner memoryCleaner,
     AutoBoostStore autoBoost,
     CpuMeter cpuMeter,
+    BatteryMeter batteryMeter,
     ILogger<PipeServer> logger)
     : BackgroundService
 {
@@ -189,7 +190,16 @@ public sealed class PipeServer(
         Version,
         SystemInspector.IsElevated(),
         firmware.AutoBoost,
-        ReadCpu());
+        ReadCpu(),
+        ReadBattery());
+
+    private BatteryReport ReadBattery()
+    {
+        var (readings, error) = batteryMeter.Sample();
+        return error is not null
+            ? BatteryReport.Missing(error)
+            : BatteryHealth.FromReadings(readings, firmware.Latest.State?.ChargeLimitPercent);
+    }
 
     private CpuStatus ReadCpu()
     {

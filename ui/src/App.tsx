@@ -8,7 +8,7 @@ import { SettingsView, type SettingsGroup } from "@/Settings";
 import { ProfileChips, StatusStrip } from "@/StatusStrip";
 import { Splash, StatusSkeleton } from "@/Loading";
 import { Badge, Button, Card, NavBar } from "@/components/ui";
-import { useBattery } from "@/lib/battery";
+import { batteryNow, useBattery } from "@/lib/battery";
 import { isHosted, request } from "@/lib/bridge";
 import { useControls } from "@/lib/controls";
 import { NotifyProvider } from "@/lib/notify";
@@ -100,7 +100,7 @@ function Deck() {
   const status = usePolled<StatusReport>("status", every.status);
   const apps = usePolled<AppInfo[]>("apps", every.apps);
   const services = usePolled<ServiceInfo[]>("services", every.services, view === "apps" && listTab === "services");
-  const battery = useBattery();
+  const browserBattery = useBattery();
 
   const reloadStatus = status.reload;
   const reloadApps = apps.reload;
@@ -126,6 +126,7 @@ function Deck() {
     setView("settings");
   };
 
+  const battery = batteryNow(status.data, browserBattery);
   const started = status.data !== null || status.error !== null;
   const firmware = status.data?.firmware.state;
 
@@ -169,7 +170,7 @@ function Deck() {
       >
         {view === "home" && needsStatus((report) => <Home status={report} settings={settings} onChanged={refresh} onOpen={setView} />)}
         {view === "performance" && needsStatus((report) => <Performance status={report} settings={settings} busy={busy} run={run} onChanged={refresh} />)}
-        {view === "battery" && needsStatus((report) => <BatteryView status={report} battery={battery} busy={busy} run={run} />)}
+        {view === "battery" && needsStatus((report) => <BatteryView status={report} battery={battery} browser={browserBattery} busy={busy} run={run} />)}
         {view === "apps" && (
           <AppsView apps={apps.data} services={services.data} tab={listTab} onTab={setListTab} query={query} onQuery={setQuery} settings={settings} onChanged={refresh} />
         )}

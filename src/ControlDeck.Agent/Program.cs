@@ -9,6 +9,7 @@ builder.Services.AddSingleton<ControlDeck.Windows.Control.ProcessStopper>();
 builder.Services.AddSingleton<ControlDeck.Windows.Control.MemoryCleaner>();
 builder.Services.AddSingleton<AutoBoostStore>();
 builder.Services.AddSingleton<CpuMeter>();
+builder.Services.AddSingleton<BatteryMeter>();
 builder.Services.AddSingleton<FirmwareMonitor>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
 builder.Services.AddHostedService<PipeServer>();

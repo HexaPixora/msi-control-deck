@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { isHosted } from "./bridge";
+import type { StatusReport } from "./types";
 
 // Battery level and charging state from the Battery Status API, which WebView2 offers
 // to the panel's https page. Read-only, no host call. Null when the browser has none.
@@ -65,8 +66,25 @@ export function useBattery(): BatteryState | null {
   return state;
 }
 
-/** "45 min", "2 h 07 min". */
-export function formatMinutes(total: number) {
-  if (total < 60) return `${total} min`;
-  return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min`;
+export interface BatteryNow {
+  percent: number;
+  charging: boolean;
+  pluggedIn: boolean;
+}
+
+/**
+ * Level and charging state for the strip and the Battery tab. The agent's report comes first:
+ * it knows a laptop held at the charge limit is plugged in but not charging, which the browser
+ * reports as charging. The browser's figures fill in when the agent has none.
+ */
+export function batteryNow(status: StatusReport | null, browser: BatteryState | null): BatteryNow | null {
+  const report = status?.battery;
+  if (report?.present && report.remainingWh != null && report.fullChargeCapacityWh) {
+    return {
+      percent: Math.min(100, Math.round((report.remainingWh / report.fullChargeCapacityWh) * 100)),
+      charging: report.charging,
+      pluggedIn: report.pluggedIn,
+    };
+  }
+  return browser ? { percent: browser.percent, charging: browser.charging, pluggedIn: browser.charging } : null;
 }
