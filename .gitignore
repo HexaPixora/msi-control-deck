@@ -484,3 +484,10 @@ $RECYCLE.BIN/
 # Local caches and temp kept on D:
 .cache/
 
+
+# UI build output and local tooling
+ui/node_modules/
+ui/dist/
+webview-data/
+.claude/
+

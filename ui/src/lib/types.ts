@@ -1,0 +1,51 @@
+export interface FirmwareState {
+  interfaceMajor: number;
+  interfaceMinor: number;
+  controllerVersion: string;
+  cpuTemperatureC: number;
+  gpuTemperatureC: number;
+  fanRpm: number;
+  performanceMode: "Unknown" | "LowPower" | "Middle" | "Highest";
+  fanMode: "Unknown" | "Auto" | "Silent" | "Advanced";
+  coolerBoost: boolean;
+  superBattery: boolean;
+  chargeLimitPercent: number | null;
+  isVerifiedController: boolean;
+}
+
+export interface StatusReport {
+  firmware: { available: boolean; error: string | null; state: FirmwareState | null; readAt: string | null };
+  memory: {
+    totalBytes: number;
+    availableBytes: number;
+    usedBytes: number;
+    commitUsedBytes: number;
+    commitLimitBytes: number;
+    systemCacheBytes: number;
+  };
+  processCount: number;
+  agentVersion: string;
+  elevated: boolean;
+}
+
+export interface AppInfo {
+  key: string;
+  name: string;
+  publisher: string | null;
+  exePath: string | null;
+  processCount: number;
+  privateBytes: number;
+  workingSetBytes: number;
+  isProtected: boolean;
+  pids: number[];
+  services: string[];
+}
+
+export interface ServiceInfo {
+  name: string;
+  displayName: string;
+  startMode: string;
+  processId: number;
+  exePath: string | null;
+  description: string | null;
+}
