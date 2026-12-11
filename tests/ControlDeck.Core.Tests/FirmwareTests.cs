@@ -176,3 +176,23 @@ public class FirmwareWritePolicyTests
         Assert.Equal(0x06, FirmwareWritePolicy.WithCoolerBoost(0x86, on: false));
     }
 }
+
+public class GpuSwitchRegisterTests
+{
+    [Fact]
+    public void Reads_status_and_both_registers_without_any_write()
+    {
+        var transport = RecordedTransport.Extreme()
+            .With("Get_AP", 0x00, "01 00 12")
+            .With("Get_Data", 0xD1, "01 30")
+            .With("Get_Data", 0xBE, "01 00");
+
+        var registers = new FirmwareReader(transport, _ => { }).ReadGpuSwitchRegisters();
+
+        Assert.Equal(0x12, registers.ApStatus);
+        Assert.True(registers.SwitchArmed);
+        Assert.Equal(0x30, registers.SwitchRegister);
+        Assert.Equal(0x00, registers.WakeRegister);
+        Assert.All(transport.Calls, call => Assert.StartsWith("Get_", call));
+    }
+}

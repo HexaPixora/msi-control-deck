@@ -25,6 +25,9 @@ public static class AgentProtocol
     /// <summary>Read-only: what the BIOS reports about the GPU switch.</summary>
     public const string GpuSwitch = "gpu-switch";
 
+    /// <summary>Read-only: the firmware status byte and two registers MSI's software uses for a GPU switch.</summary>
+    public const string GpuSwitchFirmware = "gpu-switch-firmware";
+
     /// <summary>Argument: the app key from <see cref="Apps"/>. Ends its processes and stops its own services.</summary>
     public const string StopApp = "stop-app";
 
@@ -47,7 +50,7 @@ public static class AgentProtocol
     public const string Autostart = "autostart";
 
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware };
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
