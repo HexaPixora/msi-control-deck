@@ -1,9 +1,12 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Interop;
 using ControlDeck.Core.Ipc;
 using ControlDeck.Core.Models;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace ControlDeck.App;
 
@@ -17,15 +20,30 @@ public partial class PanelWindow : Window
     private const string VirtualHost = "app.controldeck";
     private const double EdgeMargin = 12;
 
+    // Chromium stops drawing a window it believes is covered by others. A panel
+    // that is hidden and shown again can be left marked as covered and stay
+    // black, so that check is off: this window is only shown to be looked at.
+    private const string BrowserArguments = "--disable-features=CalculateNativeWinOcclusion";
+
+    // The window's own background. A panel that is nothing but this colour has drawn nothing.
+    private static readonly System.Drawing.Color Blank = System.Drawing.Color.FromArgb(9, 9, 11);
+
     private readonly AgentClient _agent = new();
     private readonly Updater _updater = new();
-    private bool _webReady;
+    private readonly Queue<DateTime> _rebuilds = new();
+    private WebView2 _web;
+    private Task? _starting;
+    private DateTime _navigationStartedAt = DateTime.MinValue;
+    private DateTime _navigatedAt = DateTime.MinValue;
+    private int _showCount;
     private bool _keepOpen = SettingsStore.KeepOpen;
     private DateTime _hiddenAt = DateTime.MinValue;
 
     public PanelWindow()
     {
         InitializeComponent();
+        _web = CreateWebView();
+        Frame.Child = _web;
         Deactivated += (_, _) =>
         {
             if (!Pinned && !_keepOpen)
@@ -66,19 +84,22 @@ public partial class PanelWindow : Window
         Show();
         Activate();
 
-        if (!_webReady)
+        var show = ++_showCount;
+        if (_web.CoreWebView2 is null)
         {
-            _webReady = true;
-            try
-            {
-                await InitializeWebAsync();
-            }
-            catch (Exception ex)
-            {
-                _webReady = false;
-                MessageBox.Show(this, $"The panel could not start its web view.\n\n{ex.Message}", "Control Deck");
-            }
+            // The first opening starts the web view; the page is checked once it has loaded.
+            await StartWebAsync();
+            return;
         }
+
+        await CheckPageAsync(show);
+    }
+
+    /// <summary>Starts the panel's web view again from nothing, the same as quitting and reopening the app.</summary>
+    public async void ReloadPanel()
+    {
+        await RebuildWebAsync("reload chosen from the tray menu", force: true);
+        ShowPanel();
     }
 
     private void HidePanel()
@@ -90,7 +111,49 @@ public partial class PanelWindow : Window
         }
     }
 
-    private async Task InitializeWebAsync()
+    private static WebView2 CreateWebView() => new() { DefaultBackgroundColor = Blank };
+
+    private Task StartWebAsync() => _starting ??= StartWebCoreAsync();
+
+    private async Task StartWebCoreAsync()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var web = _web;
+            try
+            {
+                await InitializeWebAsync(web);
+                return;
+            }
+            catch (Exception ex) when (ex is not FileNotFoundException && attempt < 3)
+            {
+                PanelLog.Write($"web view start {attempt} failed: {ex.GetType().Name}: {ex.Message}");
+                if (web != _web)
+                {
+                    return; // replaced meanwhile; the new one is started by whoever replaced it
+                }
+
+                // A browser left from the copy that was just closed, for example by
+                // an update, may still be shutting down. A control whose start
+                // failed cannot be started again, so a fresh one is used.
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                SwapWebView();
+            }
+            catch (Exception ex)
+            {
+                PanelLog.Write($"web view could not start: {ex.GetType().Name}: {ex.Message}");
+                if (web == _web)
+                {
+                    _starting = null;
+                    MessageBox.Show(this, $"The panel could not start its web view.\n\n{ex.Message}", "Control Deck");
+                }
+
+                return;
+            }
+        }
+    }
+
+    private async Task InitializeWebAsync(WebView2 web)
     {
         var root = Path.Combine(AppContext.BaseDirectory, "wwwroot");
         if (!File.Exists(Path.Combine(root, "index.html")))
@@ -100,10 +163,17 @@ public partial class PanelWindow : Window
 
         // Browser profile data stays beside the app instead of in the user profile on C:.
         var dataFolder = Path.Combine(AppContext.BaseDirectory, "webview-data");
-        var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder);
-        await Web.EnsureCoreWebView2Async(environment);
+        var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = BrowserArguments };
+        var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder, options);
+        await web.EnsureCoreWebView2Async(environment);
+        if (web != _web)
+        {
+            return;
+        }
 
-        var core = Web.CoreWebView2;
+        PanelLog.Write($"web view started, runtime {environment.BrowserVersionString}");
+
+        var core = web.CoreWebView2;
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreDevToolsEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
@@ -118,14 +188,214 @@ public partial class PanelWindow : Window
                 e.Cancel = true;
             }
         };
+        core.NavigationCompleted += (_, e) =>
+        {
+            if (web != _web)
+            {
+                return;
+            }
+
+            _navigatedAt = DateTime.UtcNow;
+            if (!e.IsSuccess)
+            {
+                PanelLog.Write($"page did not load: {e.WebErrorStatus}");
+            }
+
+            if (IsVisible)
+            {
+                _ = CheckPageAsync(_showCount);
+            }
+        };
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.WebMessageReceived += OnWebMessage;
+        core.ProcessFailed += (_, e) => OnProcessFailed(web, e);
 
+        _navigationStartedAt = DateTime.UtcNow;
+        _navigatedAt = DateTime.MinValue;
         core.Navigate($"https://{VirtualHost}/index.html");
     }
 
+    private void OnProcessFailed(WebView2 web, CoreWebView2ProcessFailedEventArgs e)
+    {
+        PanelLog.Write($"web view process failed: {e.ProcessFailedKind}, reason {e.Reason}, exit code {e.ExitCode}");
+        if (web != _web)
+        {
+            return;
+        }
+
+        if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
+            or CoreWebView2ProcessFailedKind.RenderProcessExited
+            or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+        {
+            // Not from inside the control's own event: it is replaced once this handler has returned.
+            var reason = $"its {e.ProcessFailedKind}";
+            Dispatcher.InvokeAsync(() => RebuildWebAsync(reason));
+        }
+        else if (IsVisible)
+        {
+            // The browser restarts its GPU and helper processes itself; make sure the panel draws again.
+            var show = _showCount;
+            Dispatcher.InvokeAsync(() => CheckPageAsync(show));
+        }
+    }
+
+    /// <summary>
+    /// Once the panel is open, makes sure the page still answers and has drawn
+    /// something. If it has not, the web view is built again, which is what
+    /// quitting and reopening the app would do, instead of leaving it black.
+    /// </summary>
+    private async Task CheckPageAsync(int show)
+    {
+        var web = _web;
+        if (web.CoreWebView2 is not { } core)
+        {
+            return;
+        }
+
+        if (_navigatedAt == DateTime.MinValue)
+        {
+            if (DateTime.UtcNow - _navigationStartedAt < TimeSpan.FromSeconds(10))
+            {
+                return; // still loading; checked when the load completes
+            }
+        }
+        else
+        {
+            // Give a page that has only just loaded time to draw its first screen.
+            var settle = _navigatedAt + TimeSpan.FromSeconds(2) - DateTime.UtcNow;
+            await Task.Delay(settle > TimeSpan.FromMilliseconds(600) ? settle : TimeSpan.FromMilliseconds(600));
+        }
+
+        if (web != _web || show != _showCount || !IsVisible)
+        {
+            return;
+        }
+
+        string? answer = null;
+        try
+        {
+            var probe = core.ExecuteScriptAsync("document.getElementById('root')?.childElementCount ?? 0");
+            if (await Task.WhenAny(probe, Task.Delay(TimeSpan.FromSeconds(3))) == probe)
+            {
+                answer = await probe;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        {
+        }
+
+        if (web != _web)
+        {
+            return;
+        }
+
+        if (answer is null or "0" or "null")
+        {
+            await RebuildWebAsync(answer is null ? "the page did not answer" : "the page was empty");
+        }
+        else if (IsVisible && show == _showCount && LooksBlank())
+        {
+            await RebuildWebAsync("the page answered but nothing was drawn");
+        }
+    }
+
+    private async Task RebuildWebAsync(string reason, bool force = false)
+    {
+        var now = DateTime.UtcNow;
+        while (_rebuilds.Count > 0 && now - _rebuilds.Peek() > TimeSpan.FromMinutes(5))
+        {
+            _rebuilds.Dequeue();
+        }
+
+        if (!force && _rebuilds.Count >= 3)
+        {
+            PanelLog.Write($"not rebuilding the web view ({reason}): it was already rebuilt 3 times in 5 minutes");
+            return;
+        }
+
+        _rebuilds.Enqueue(now);
+        PanelLog.Write($"rebuilding the web view: {reason}");
+        SwapWebView();
+        _starting = null;
+        await StartWebAsync();
+    }
+
+    private void SwapWebView()
+    {
+        var old = _web;
+        _web = CreateWebView();
+        Frame.Child = _web;
+        _navigationStartedAt = DateTime.UtcNow;
+        _navigatedAt = DateTime.MinValue;
+        old.Dispose();
+    }
+
+    /// <summary>True when the panel on screen shows nothing but its own background colour.</summary>
+    private bool LooksBlank()
+    {
+        try
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero || !GetWindowRect(handle, out var r))
+            {
+                return false;
+            }
+
+            var width = r.Right - r.Left;
+            var height = r.Bottom - r.Top;
+            if (width < 64 || height < 64)
+            {
+                return false;
+            }
+
+            using var bitmap = new System.Drawing.Bitmap(width, height);
+            using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+            {
+                graphics.CopyFromScreen(r.Left, r.Top, 0, 0, bitmap.Size);
+            }
+
+            // Even the start-up screen has its logo, and every view has text.
+            var drawn = 0;
+            for (var y = 8; y < height - 8; y += 8)
+            {
+                for (var x = 8; x < width - 8; x += 8)
+                {
+                    var c = bitmap.GetPixel(x, y);
+                    if (Math.Abs(c.R - Blank.R) + Math.Abs(c.G - Blank.G) + Math.Abs(c.B - Blank.B) > 12 && ++drawn >= 12)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or ExternalException or ArgumentException)
+        {
+            return false; // the screen cannot be read, for example while it is locked
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr window, out Rect rect);
+
     private async void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (sender is not CoreWebView2 core)
+        {
+            return;
+        }
+
         string id = "";
         try
         {
@@ -137,22 +407,29 @@ public partial class PanelWindow : Window
                 ? argElement.GetString()
                 : null;
 
+            if (command == "ready")
+            {
+                // The page has drawn its first screen.
+                PanelLog.Write("page ready");
+                return;
+            }
+
             if (command == "icon")
             {
                 var dataUrl = await Task.Run(() => ExecutableIcons.GetDataUrl(arg));
-                Reply(new { id, ok = true, data = dataUrl });
+                Reply(core, new { id, ok = true, data = dataUrl });
                 return;
             }
 
             if (command == "update-check")
             {
-                Reply(new { id, ok = true, data = await _updater.CheckAsync() });
+                Reply(core, new { id, ok = true, data = await _updater.CheckAsync() });
                 return;
             }
 
             if (command == "update-install")
             {
-                Reply(new { id, ok = true, data = await _updater.InstallAsync() });
+                Reply(core, new { id, ok = true, data = await _updater.InstallAsync() });
                 return;
             }
 
@@ -161,13 +438,13 @@ public partial class PanelWindow : Window
                 // A normal shutdown, not a forced one: programs with unsaved work can still stop it.
                 var tool = System.IO.Path.Combine(Environment.SystemDirectory, "shutdown.exe");
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tool, "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
-                Reply(new { id, ok = true, data = true });
+                Reply(core, new { id, ok = true, data = true });
                 return;
             }
 
             if (command == "get-settings")
             {
-                Reply(new { id, ok = true, data = new { settings = SettingsStore.Load(), autostart = SettingsStore.Autostart } });
+                Reply(core, new { id, ok = true, data = new { settings = SettingsStore.Load(), autostart = SettingsStore.Autostart } });
                 return;
             }
 
@@ -175,29 +452,29 @@ public partial class PanelWindow : Window
             {
                 var saved = SettingsStore.Save(arg);
                 _keepOpen = SettingsStore.KeepOpen;
-                Reply(new { id, ok = saved, data = saved, error = saved ? null : "settings could not be saved" });
+                Reply(core, new { id, ok = saved, data = saved, error = saved ? null : "settings could not be saved" });
                 return;
             }
 
             if (command is "stop-app" or "force-stop-app")
             {
-                Reply(await StopAppAsync(id, arg, force: command == "force-stop-app"));
+                Reply(core, await StopAppAsync(id, arg, force: command == "force-stop-app"));
                 return;
             }
 
             if (!AgentProtocol.IsKnown(command))
             {
-                Reply(new { id, ok = false, error = "unknown command" });
+                Reply(core, new { id, ok = false, error = "unknown command" });
                 return;
             }
 
             // Stopping a service can take up to its 15 second timeout.
             var response = await _agent.SendAsync(command, TimeSpan.FromSeconds(30), arg);
-            Reply(new { id, ok = response.Ok, data = response.Data, error = response.Error });
+            Reply(core, new { id, ok = response.Ok, data = response.Data, error = response.Error });
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            Reply(new { id, ok = false, error = "malformed request" });
+            Reply(core, new { id, ok = false, error = "malformed request" });
         }
     }
 
@@ -290,6 +567,15 @@ public partial class PanelWindow : Window
         return stillOpen;
     }
 
-    private void Reply(object payload) =>
-        Web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(payload, AgentProtocol.Json));
+    private static void Reply(CoreWebView2 core, object payload)
+    {
+        try
+        {
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(payload, AgentProtocol.Json));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        {
+            // The page was rebuilt or closed while the answer was being prepared.
+        }
+    }
 }

@@ -9,7 +9,7 @@ import { ProfileChips, StatusStrip } from "@/StatusStrip";
 import { Splash, StatusSkeleton } from "@/Loading";
 import { Badge, Button, Card, NavBar } from "@/components/ui";
 import { batteryNow, useBattery } from "@/lib/battery";
-import { isHosted, request } from "@/lib/bridge";
+import { announceReady, isHosted, request } from "@/lib/bridge";
 import { useControls } from "@/lib/controls";
 import { NotifyProvider } from "@/lib/notify";
 import { applyTheme, defaultSettings, intervals, loadSettings, saveSettings, type Settings } from "@/lib/settings";
@@ -60,6 +60,8 @@ function Deck() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [autostart, setAutostart] = useState(true);
   const latestSettings = useRef<Settings>(defaultSettings);
+
+  useEffect(() => announceReady(), []);
 
   useEffect(() => {
     void loadSettings().then((loaded) => {

@@ -33,10 +33,13 @@ public partial class App : Application
             return;
         }
 
+        PanelLog.Write($"Control Deck {Updater.CurrentVersion} started{(e.Args.Length > 0 ? " with " + string.Join(' ', e.Args) : "")}");
         _panel = new PanelWindow { Pinned = e.Args.Contains("--pin") };
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
+        // If the panel ever stays blank, this starts its page again without quitting.
+        menu.Items.Add("Reload panel", null, (_, _) => _panel.ReloadPanel());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Shutdown());
 
