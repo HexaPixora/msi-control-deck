@@ -1,0 +1,12 @@
+using ControlDeck.Agent;
+using ControlDeck.Windows.Inspection;
+
+// Runs as a Windows service when installed, or as a console app for development.
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddWindowsService(options => options.ServiceName = "ControlDeck.Agent");
+builder.Services.AddSingleton<SystemInspector>();
+builder.Services.AddSingleton<FirmwareMonitor>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
+builder.Services.AddHostedService<PipeServer>();
+
+builder.Build().Run();
