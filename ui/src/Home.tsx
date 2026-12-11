@@ -4,7 +4,7 @@ import { Badge, Button, Card, IconTile, Progress, Section } from "@/components/u
 import { gpuModeName, useGpuSwitch } from "@/Graphics";
 import { request } from "@/lib/bridge";
 import { useNotify } from "@/lib/notify";
-import { chargeOptions, coolingOptions, cpuOptions, currentCharge, currentCooling, currentCpu, currentMode, modeOptions } from "@/lib/profiles";
+import { chargeOptions, coolingOptions, cpuChoiceOptions, currentCharge, currentCooling, currentCpu, currentMode, modeOptions } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
 import type { FreeMemoryResult, StatusReport } from "@/lib/types";
 import { formatBytes } from "@/lib/utils";
@@ -117,7 +117,7 @@ function Overview({ status, onOpen }: { status: StatusReport; onOpen: (tab: "per
         tone={state.coolerBoost ? "text-ok" : undefined}
         onClick={() => onOpen("performance")}
       />
-      {status.cpu && <OverviewRow icon={<Cpu />} label="CPU limit" value={label(cpuOptions, currentCpu(status))} onClick={() => onOpen("performance")} />}
+      {status.cpu && <OverviewRow icon={<Cpu />} label="CPU limit" value={label(cpuChoiceOptions, currentCpu(status))} onClick={() => onOpen("performance")} />}
       <OverviewRow icon={<BatteryCharging />} label="Charge limit" value={charge} onClick={() => onOpen("battery")} />
       <OverviewRow icon={<Layers />} label="Graphics" value={graphics} tone={pending ? "text-warn" : undefined} onClick={() => onOpen("battery")} />
     </section>
