@@ -186,6 +186,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton, .enter, .toast-in, .splash-mark::after { animation: none; }
+  .skeleton, .enter, .toast-in, .splash-mark::after, .animate-pulse { animation: none; }
   .splash[data-done="true"] { animation-duration: 0.01s; }
 }

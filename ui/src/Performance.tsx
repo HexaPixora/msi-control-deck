@@ -3,26 +3,15 @@ import { Section, Segmented } from "@/components/ui";
 import { CoolingThresholds } from "@/Cooling";
 import { CpuSpeed } from "@/CpuSpeed";
 import { FirmwareMissing, UnverifiedNotice } from "@/Home";
-import { CoolingHealth, LagSection } from "@/LagReport";
+import { Diagnostics, type CoolingCheck, type DiagnosticsGroup, type LagDetective } from "@/LagReport";
 import type { Run } from "@/lib/controls";
-import { applyCooling, applyCpu, applyMode, coolingOptions, cpuChoiceOptions, currentCooling, currentCpu, currentMode, isClock, modeOptions } from "@/lib/profiles";
+import { applyCooling, applyCpu, applyMode, coolingOptions, cpuMessage, currentCooling, currentCpu, currentMode, modeOptions } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
 import type { CpuStatus, StatusReport } from "@/lib/types";
 
 const name = (options: { value: string; label: string }[], value: string) => options.find((o) => o.value === value)?.label ?? value;
 
-/** Speed now, and whether something is holding the CPU back. Read-only. */
-function CpuMeter({ cpu }: { cpu: CpuStatus }) {
-  if (cpu.error) return <div className="text-muted-foreground mt-2 text-[11px]">{cpu.error}</div>;
-  const ghz = cpu.speedMhz != null ? (cpu.speedMhz / 1000).toFixed(1) : null;
-  return (
-    <div className="text-muted-foreground mt-2 text-[11px] tabular-nums">
-      {ghz ? `${ghz} GHz now` : "Speed unknown"}
-      {cpu.baseMhz ? ` · base ${(cpu.baseMhz / 1000).toFixed(1)} GHz` : ""}
-    </div>
-  );
-}
-
+/** Speed now against the base clock, or what is holding the CPU back. Read-only. */
 function cpuAside(cpu: CpuStatus) {
   if (cpu.error) return null;
   if (cpu.maxStateAcPercent !== cpu.maxStateDcPercent) return `Plugged in ${cpu.maxStateAcPercent}%, battery ${cpu.maxStateDcPercent}%`;
@@ -32,18 +21,35 @@ function cpuAside(cpu: CpuStatus) {
         Held back to {Math.round(cpu.limitPercent)}%
       </span>
     );
-  return "Not held back";
+  const ghz = cpu.speedMhz != null ? `${(cpu.speedMhz / 1000).toFixed(1)} GHz now` : "Speed unknown";
+  return <span className="tabular-nums">{cpu.baseMhz ? `${ghz} · base ${(cpu.baseMhz / 1000).toFixed(1)}` : ghz}</span>;
 }
 
-export function Performance({ status, settings, busy, run, onChanged }: { status: StatusReport; settings: Settings; busy: string | null; run: Run; onChanged: () => void }) {
+export interface DiagnosticsProps {
+  lag: LagDetective;
+  cooling: CoolingCheck;
+  diagnostics: DiagnosticsGroup[];
+  onDiagnostics: (open: DiagnosticsGroup[]) => void;
+  onGames: () => void;
+}
+
+export function Performance({
+  status,
+  settings,
+  busy,
+  run,
+  onChanged,
+  ...diag
+}: { status: StatusReport; settings: Settings; busy: string | null; run: Run; onChanged: () => void } & DiagnosticsProps) {
+  const diagnostics = <Diagnostics lag={diag.lag} cooling={diag.cooling} open={diag.diagnostics} onOpen={diag.onDiagnostics} onGames={diag.onGames} />;
+
   const state = status.firmware.state;
   // The lag detective reads Windows and the graphics card, so it stays usable without the firmware.
   if (!state)
     return (
       <>
         <FirmwareMissing status={status} />
-        <LagSection />
-        <CoolingHealth />
+        {diagnostics}
       </>
     );
 
@@ -84,19 +90,19 @@ export function Performance({ status, settings, busy, run, onChanged }: { status
       </Section>
 
       {status.cpu && (
-        <Section icon={<Cpu />} title="CPU limit" aside={cpuAside(status.cpu)}>
+        <Section icon={<Cpu />} title="CPU speed" aside={cpuAside(status.cpu)}>
           <CpuSpeed
-            label="CPU"
+            label="CPU speed"
             value={currentCpu(status)}
+            baseMhz={status.cpu.baseMhz}
             disabled={busy !== null}
-            onChange={(cpu) => void run("cpu", () => applyCpu(cpu, status), isClock(cpu) ? `CPU capped at ${name(cpuChoiceOptions, cpu)}` : `CPU limit set to ${name(cpuChoiceOptions, cpu)}`)}
+            onChange={(cpu) => void run("cpu", () => applyCpu(cpu, status), cpuMessage(cpu))}
           />
-          <CpuMeter cpu={status.cpu} />
+          {status.cpu.error && <div className="text-warn mt-2 text-[11px]">{status.cpu.error}</div>}
         </Section>
       )}
 
-      <LagSection />
-      <CoolingHealth />
+      {diagnostics}
     </>
   );
 }
