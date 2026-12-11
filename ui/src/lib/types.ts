@@ -51,6 +51,11 @@ export interface ServiceInfo {
   isProtected: boolean;
 }
 
+export interface FirmwareWriteResult {
+  applied: boolean;
+  message: string;
+}
+
 export interface FreeMemoryResult {
   freed: boolean;
   message: string;

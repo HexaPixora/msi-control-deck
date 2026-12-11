@@ -2,7 +2,7 @@ import { ChevronRight, Cpu, Eraser, Fan, LoaderCircle, Lock, MonitorCog, Refresh
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Button, Card, Input, Progress, Tabs } from "@/components/ui";
 import { isHosted, request } from "@/lib/bridge";
-import type { AppInfo, FreeMemoryResult, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
+import type { AppInfo, FirmwareWriteResult, FreeMemoryResult, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 type Tab = "apps" | "services";
@@ -78,8 +78,24 @@ function Stat({ icon, label, value, unit, tone }: { icon: React.ReactNode; label
   );
 }
 
-function Sensors({ status }: { status: StatusReport }) {
+function Sensors({ status, onChanged }: { status: StatusReport; onChanged: () => void }) {
   const state = status.firmware.state;
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const toggleBoost = async (on: boolean) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const result = await request<FirmwareWriteResult>("cooler-boost", on ? "on" : "off");
+      if (!result.applied) setNote(result.message);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
 
   if (!state) {
     return (
@@ -107,9 +123,26 @@ function Sensors({ status }: { status: StatusReport }) {
       <div className="flex flex-wrap gap-1.5">
         <Badge>Performance: {state.performanceMode === "LowPower" ? "Low power" : state.performanceMode}</Badge>
         <Badge>Fan: {state.fanMode}</Badge>
-        <Badge variant={state.coolerBoost ? "ok" : "secondary"}>Cooler Boost {state.coolerBoost ? "on" : "off"}</Badge>
+        <button
+          role="switch"
+          aria-checked={state.coolerBoost}
+          disabled={busy}
+          onClick={() => void toggleBoost(!state.coolerBoost)}
+          title={state.coolerBoost ? "Turn Cooler Boost off" : "Turn Cooler Boost on (fans at full speed)"}
+          className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-[3px] disabled:opacity-60"
+        >
+          <Badge variant={state.coolerBoost ? "ok" : "outline"} className="hover:bg-accent cursor-pointer">
+            {busy && <LoaderCircle className="size-3 animate-spin" />}
+            Cooler Boost {state.coolerBoost ? "on" : "off"}
+          </Badge>
+        </button>
         {!state.isVerifiedController && <Badge variant="destructive">Unverified firmware {state.controllerVersion}</Badge>}
       </div>
+      {note && (
+        <div role="status" className="text-warn text-[11px]">
+          {note}
+        </div>
+      )}
     </>
   );
 }
@@ -347,7 +380,7 @@ export default function App() {
       <div className="space-y-2 px-3">
         {status.data ? (
           <>
-            <Sensors status={status.data} />
+            <Sensors status={status.data} onChanged={refresh} />
             <Memory status={status.data} onChanged={refresh} />
           </>
         ) : (

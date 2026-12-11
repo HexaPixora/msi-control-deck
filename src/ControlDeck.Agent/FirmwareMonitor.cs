@@ -17,7 +17,33 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : Backgroun
 
     private volatile FirmwareStatus _latest = new(false, "not read yet", null, null);
 
+    // One firmware call at a time: the monitoring loop and writes share this gate.
+    private readonly Lock _channel = new();
+    private WmiFirmwareTransport? _transport;
+    private FirmwareReader? _reader;
+
     public FirmwareStatus Latest => _latest;
+
+    public FirmwareWriteResult SetCoolerBoost(bool on)
+    {
+        lock (_channel)
+        {
+            if (_transport is null || _reader is null)
+            {
+                return new FirmwareWriteResult(false, _latest.Error ?? "The firmware is not available.", null);
+            }
+
+            var writer = new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy());
+            var result = writer.SetCoolerBoost(on);
+            if (result.State is not null)
+            {
+                _latest = new FirmwareStatus(true, null, result.State, DateTimeOffset.Now);
+            }
+
+            logger.LogInformation("Cooler Boost {Target}: applied={Applied} {Message}", on ? "on" : "off", result.Applied, result.Message);
+            return result;
+        }
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -29,23 +55,43 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger) : Backgroun
                 var reader = new FirmwareReader(transport);
                 logger.LogInformation("Firmware channel opened.");
 
-                for (var tick = 0; !stoppingToken.IsCancellationRequested; tick++)
+                lock (_channel)
                 {
-                    if (tick % FullReadEvery == 0 || _latest.State is null)
-                    {
-                        _latest = new FirmwareStatus(true, null, reader.ReadState(), DateTimeOffset.Now);
-                    }
-                    else
-                    {
-                        var (cpu, gpu, rpm) = reader.ReadSensors();
-                        _latest = new FirmwareStatus(
-                            true,
-                            null,
-                            _latest.State with { CpuTemperatureC = cpu, GpuTemperatureC = gpu, FanRpm = rpm },
-                            DateTimeOffset.Now);
-                    }
+                    _transport = transport;
+                    _reader = reader;
+                }
 
-                    await Task.Delay(SensorInterval, stoppingToken);
+                try
+                {
+                    for (var tick = 0; !stoppingToken.IsCancellationRequested; tick++)
+                    {
+                        lock (_channel)
+                        {
+                            if (tick % FullReadEvery == 0 || _latest.State is null)
+                            {
+                                _latest = new FirmwareStatus(true, null, reader.ReadState(), DateTimeOffset.Now);
+                            }
+                            else
+                            {
+                                var (cpu, gpu, rpm) = reader.ReadSensors();
+                                _latest = new FirmwareStatus(
+                                    true,
+                                    null,
+                                    _latest.State with { CpuTemperatureC = cpu, GpuTemperatureC = gpu, FanRpm = rpm },
+                                    DateTimeOffset.Now);
+                            }
+                        }
+
+                        await Task.Delay(SensorInterval, stoppingToken);
+                    }
+                }
+                finally
+                {
+                    lock (_channel)
+                    {
+                        _transport = null;
+                        _reader = null;
+                    }
                 }
             }
             catch (OperationCanceledException)

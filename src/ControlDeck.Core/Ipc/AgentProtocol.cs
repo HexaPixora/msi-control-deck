@@ -31,12 +31,15 @@ public static class AgentProtocol
     /// <summary>No argument. Trims process working sets and clears the standby list.</summary>
     public const string FreeMemory = "free-memory";
 
+    /// <summary>Argument: "on" or "off". The only firmware write exposed; no address or value crosses the pipe.</summary>
+    public const string CoolerBoost = "cooler-boost";
+
     public static readonly IReadOnlySet<string> ReadCommands =
         new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services };
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
