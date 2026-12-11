@@ -138,7 +138,8 @@ public sealed class PipeServer(
                 AgentProtocol.Status => AgentResponse.Success(request.Id, BuildStatus()),
                 AgentProtocol.Apps => AgentResponse.Success(request.Id, BuildApps()),
                 AgentProtocol.Services => AgentResponse.Success(request.Id, BuildServices()),
-                AgentProtocol.StopApp => AgentResponse.Success(request.Id, StopApp(request.Arg)),
+                AgentProtocol.GpuSwitch => AgentResponse.Success(request.Id, ControlDeck.Windows.Firmware.GpuSwitchReader.Read()),
+                AgentProtocol.StopApp =>AgentResponse.Success(request.Id, StopApp(request.Arg)),
                 AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
                 AgentProtocol.FreeMemory => AgentResponse.Success(request.Id, FreeMemory()),
                 AgentProtocol.CoolerBoost => request.Arg is "on" or "off"
@@ -146,9 +147,10 @@ public sealed class PipeServer(
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
                 AgentProtocol.PerformanceMode => request.Arg switch
                 {
-                    "highest" => AgentResponse.Success(request.Id, firmware.SetPerformanceMode(ControlDeck.Core.Firmware.PerformanceMode.Highest)),
-                    "low-power" => AgentResponse.Success(request.Id, firmware.SetPerformanceMode(ControlDeck.Core.Firmware.PerformanceMode.LowPower)),
-                    _ => AgentResponse.Failure(request.Id, "argument must be highest or low-power"),
+                    "highest" => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Highest)),
+                    "balanced" => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.Middle)),
+                    "low-power" => AgentResponse.Success(request.Id, SetMode(ControlDeck.Core.Firmware.PerformanceMode.LowPower)),
+                    _ => AgentResponse.Failure(request.Id, "argument must be highest, balanced or low-power"),
                 },
                 _ => AgentResponse.Failure(request.Id, "unknown command"),
             };
@@ -204,6 +206,25 @@ public sealed class PipeServer(
             "Stop app {App}: stopped={Stopped}, processes={Count}, services={Services}, failures={Failures}.",
             app.Name, result.Stopped, result.ProcessesEnded, string.Join(",", result.ServicesStopped), string.Join(" | ", result.Failures));
         return result;
+    }
+
+    /// <summary>A mode is the firmware shift mode plus the matching Windows power mode, as in MSI Center.</summary>
+    private ControlDeck.Core.Firmware.FirmwareWriteResult SetMode(ControlDeck.Core.Firmware.PerformanceMode mode)
+    {
+        var result = firmware.SetPerformanceMode(mode);
+        if (!result.Applied)
+        {
+            return result;
+        }
+
+        var problem = WindowsPowerMode.Apply(mode);
+        if (problem is null)
+        {
+            return result;
+        }
+
+        logger.LogWarning("Windows power mode not set for {Mode}: {Problem}", mode, problem);
+        return result with { Message = $"{result.Message} The Windows power mode was not changed: {problem}." };
     }
 
     private FreeMemoryResult FreeMemory()

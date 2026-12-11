@@ -131,8 +131,11 @@ public class FirmwareWritePolicyTests
     public void Observed_values_are_allowed(byte address, byte value) =>
         Assert.True(_policy.Evaluate(Extreme, address, value).Allowed);
 
+    [Fact]
+    public void Vendor_defined_balanced_value_is_allowed() =>
+        Assert.True(_policy.Evaluate(Extreme, FirmwareMap.ShiftModeAddress, FirmwareMap.ShiftMiddle).Allowed);
+
     [Theory]
-    [InlineData(FirmwareMap.ShiftModeAddress, FirmwareMap.ShiftMiddle)]
     [InlineData(FirmwareMap.FanModeAddress, FirmwareMap.FanSilent)]
     public void Documented_only_values_need_opt_in(byte address, byte value)
     {

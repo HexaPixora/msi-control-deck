@@ -20,9 +20,17 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
         [FirmwareMap.SuperBatteryAddress] = [FirmwareMap.SuperBatteryOff, FirmwareMap.SuperBatteryOn],
     };
 
-    private static readonly IReadOnlyDictionary<byte, byte[]> DocumentedOnly = new Dictionary<byte, byte[]>
+    /// <summary>
+    /// Not observed on this unit, but defined by the vendor's own software for
+    /// this machine and listed for this board by msi-ec. See FirmwareMap.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<byte, byte[]> VendorDefined = new Dictionary<byte, byte[]>
     {
         [FirmwareMap.ShiftModeAddress] = [FirmwareMap.ShiftMiddle],
+    };
+
+    private static readonly IReadOnlyDictionary<byte, byte[]> DocumentedOnly = new Dictionary<byte, byte[]>
+    {
         [FirmwareMap.FanModeAddress] = [FirmwareMap.FanSilent],
     };
 
@@ -44,6 +52,11 @@ public sealed class FirmwareWritePolicy(bool allowDocumentedOnlyValues = false)
         }
 
         if (Observed.TryGetValue(address, out var observed) && observed.Contains(value))
+        {
+            return WriteDecision.Allow();
+        }
+
+        if (VendorDefined.TryGetValue(address, out var vendor) && vendor.Contains(value))
         {
             return WriteDecision.Allow();
         }

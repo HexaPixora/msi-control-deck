@@ -19,9 +19,14 @@ public static class FirmwareMap
 
     public const byte CoolerBoostBit = 0x80;
 
-    public const byte ShiftHighest = 0xC4;   // observed (MSI Center: Extreme and Balanced)
+    public const byte ShiftHighest = 0xC4;   // observed (MSI Center: Extreme)
     public const byte ShiftLowPower = 0xC2;  // observed (MSI Center: Silent)
-    public const byte ShiftMiddle = 0xC1;    // documented only
+
+    // MSI Center's Balanced scenario. Never observed on this unit because MSI
+    // Center stopped applying modes to the firmware (watch log 2026-12-11), but
+    // it is the value MSI's own code computes for Balanced (shift type "Green",
+    // 0xC0 + 1) and the middle mode msi-ec lists for this board.
+    public const byte ShiftMiddle = 0xC1;
 
     public const byte FanAuto = 0x0D;        // observed
     public const byte FanSilent = 0x1D;      // documented only

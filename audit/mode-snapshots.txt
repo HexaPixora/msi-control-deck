@@ -1,0 +1,24 @@
+﻿=== ControlDeck-Highest (now)  2026-12-11 17:30:49
+firmware: performance=LowPower fanMode=Auto coolerBoost=False superBattery=True
+sensors:  CPU 90 C, GPU 80 C, fan 2711 RPM
+windows power mode: AC=Balanced (00000000-0000-0000-0000-000000000000), battery=Balanced (00000000-0000-0000-0000-000000000000)
+msi center record: Mode=2 ModeCH=1 Intelligent=0
+
+=== MSI Center Balanced  2026-12-11 17:35:05
+firmware: performance=LowPower fanMode=Auto coolerBoost=False superBattery=True
+sensors:  CPU 92 C, GPU 81 C, fan 2711 RPM
+windows power mode: AC=Balanced (00000000-0000-0000-0000-000000000000), battery=Balanced (00000000-0000-0000-0000-000000000000)
+msi center record: Mode=2 ModeCH=1 Intelligent=0
+
+=== MSI AI Engine on  2026-12-11 17:49:55
+firmware: performance=LowPower fanMode=Auto coolerBoost=False superBattery=True
+sensors:  CPU 91 C, GPU 81 C, fan 2711 RPM
+windows power mode: AC=Balanced (00000000-0000-0000-0000-000000000000), battery=Balanced (00000000-0000-0000-0000-000000000000)
+msi center record: Mode=2 ModeCH=1 Intelligent=0
+
+=== MSI AI Engine on (second read)  2026-12-11 17:50:56
+firmware: performance=LowPower fanMode=Auto coolerBoost=False superBattery=True
+sensors:  CPU 91 C, GPU 81 C, fan 2651 RPM
+windows power mode: AC=Balanced (00000000-0000-0000-0000-000000000000), battery=Balanced (00000000-0000-0000-0000-000000000000)
+msi center record: Mode=2 ModeCH=1 Intelligent=0
+
