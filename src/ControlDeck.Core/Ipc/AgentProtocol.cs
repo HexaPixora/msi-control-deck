@@ -75,12 +75,31 @@ public static class AgentProtocol
     /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
     public const string Autostart = "autostart";
 
-    public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware };
+    /// <summary>Read-only: the lag recorder's state, the report so far and the last saved report.</summary>
+    public const string LagStatus = "lag-status";
 
-    /// <summary>Commands that change the system. Only the tray app may send these.</summary>
+    /// <summary>Read-only: a few seconds of temperature and load readings, judged for cooling health.</summary>
+    public const string CoolingCheck = "cooling-check";
+
+    /// <summary>No argument. Starts a lag recording by hand. Reads only, but it writes a report file.</summary>
+    public const string LagStart = "lag-start";
+
+    /// <summary>No argument. Stops the recording, saves its report and returns it.</summary>
+    public const string LagStop = "lag-stop";
+
+    /// <summary>Argument: JSON array of game executable names that start a recording on their own.</summary>
+    public const string LagGamesSet = "lag-games-set";
+
+    public static readonly IReadOnlySet<string> ReadCommands =
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck };
+
+    /// <summary>
+    /// Commands that change the system or the agent's saved state. Only the tray
+    /// app may send these. The lag recorder's commands read sensors only, but
+    /// they write files beside the agent, so they are kept to the tray app too.
+    /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);

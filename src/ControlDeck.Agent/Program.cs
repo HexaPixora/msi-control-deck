@@ -12,6 +12,8 @@ builder.Services.AddSingleton<CpuMeter>();
 builder.Services.AddSingleton<BatteryMeter>();
 builder.Services.AddSingleton<FirmwareMonitor>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FirmwareMonitor>());
+builder.Services.AddSingleton<LagRecorder>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<LagRecorder>());
 builder.Services.AddHostedService<PipeServer>();
 
 builder.Build().Run();
