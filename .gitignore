@@ -489,6 +489,7 @@ $RECYCLE.BIN/
 ui/node_modules/
 ui/dist/
 webview-data/
+lag-data*/
 .claude/
 
 

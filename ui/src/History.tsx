@@ -1,0 +1,317 @@
+import { Activity } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Section, Tabs } from "@/components/ui";
+import { request } from "@/lib/bridge";
+import type { HistoryReport, HistorySample } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+// Live graphs of the agent's last ten minutes, in place of MSI Center's Monitor.
+// Polled only while this section is on screen and the panel is visible; asking
+// is also what keeps the agent reading the graphics card, so it can sleep otherwise.
+
+export type GraphKind = "temp" | "speed" | "fan" | "gpu" | "load";
+
+const POLL_MS = 2000;
+
+interface Line {
+  label: string;
+  pick: (s: HistorySample) => number | null;
+  /** Text colour class; the line and its dot use currentColor. */
+  tone: string;
+}
+
+interface Graph {
+  tab: string;
+  unit: string;
+  lines: Line[];
+  /** The y range shown at least; it grows to fit the data. */
+  floor: [number, number];
+  /** Rounds the top of the range up to a multiple of this. */
+  step: number;
+  digits: number;
+  /** A dashed reference line, for example where a temperature counts as hot. */
+  mark?: { at: number; label: string };
+  empty: string;
+}
+
+const cpuTone = "text-brand";
+const gpuTone = "text-[oklch(0.56_0.2_330)] dark:text-[oklch(0.76_0.16_330)]";
+
+const graphs: Record<GraphKind, Graph> = {
+  temp: {
+    tab: "Temp",
+    unit: "°C",
+    lines: [
+      { label: "CPU", pick: (s) => s.cpuTemperatureC, tone: cpuTone },
+      { label: "GPU", pick: (s) => s.gpuTemperatureC, tone: gpuTone },
+    ],
+    floor: [40, 100],
+    step: 10,
+    digits: 0,
+    mark: { at: 90, label: "90 hot" },
+    empty: "The firmware has not reported temperatures yet.",
+  },
+  speed: {
+    tab: "Speed",
+    unit: "GHz",
+    lines: [{ label: "CPU", pick: (s) => s.cpuSpeedGhz, tone: cpuTone }],
+    floor: [0, 5],
+    step: 1,
+    digits: 1,
+    empty: "Windows has not reported the CPU speed yet.",
+  },
+  fan: {
+    tab: "Fan",
+    unit: "rpm",
+    lines: [{ label: "Fan", pick: (s) => s.fanRpm, tone: cpuTone }],
+    floor: [0, 6000],
+    step: 1000,
+    digits: 0,
+    empty: "The firmware has not reported the fan yet.",
+  },
+  gpu: {
+    tab: "GPU W",
+    unit: "W",
+    lines: [{ label: "GPU", pick: (s) => s.gpuPowerW, tone: gpuTone }],
+    floor: [0, 40],
+    step: 10,
+    digits: 1,
+    empty: "Read only while this graph is open; the first readings take a few seconds.",
+  },
+  load: {
+    tab: "Load",
+    unit: "%",
+    lines: [
+      { label: "CPU", pick: (s) => s.cpuLoadPercent, tone: cpuTone },
+      { label: "GPU", pick: (s) => s.gpuLoadPercent, tone: gpuTone },
+    ],
+    floor: [0, 100],
+    step: 10,
+    digits: 0,
+    empty: "No load readings yet.",
+  },
+};
+
+// A tile in the status strip can ask for a graph before this section is on screen.
+let requested: GraphKind | null = null;
+const listeners = new Set<(kind: GraphKind) => void>();
+
+/** Opens a graph: picked now if the section is shown, otherwise when it mounts. */
+export function requestGraph(kind: GraphKind) {
+  requested = kind;
+  listeners.forEach((listener) => listener(kind));
+}
+
+function usePageVisible() {
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  return visible;
+}
+
+function useHistory() {
+  const visible = usePageVisible();
+  const [report, setReport] = useState<HistoryReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setReport(await request<HistoryReport>("history"));
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [visible, load]);
+
+  return { report, error };
+}
+
+const format = (value: number | null, digits: number) =>
+  value == null ? "—" : digits === 0 ? Math.round(value).toLocaleString("en-US") : value.toFixed(digits);
+
+/** Minutes and seconds before now, such as "-3:20". */
+function ago(ms: number) {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  return `-${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** The last ten minutes of temperatures, CPU speed, fan, GPU power and load. Read-only. */
+export function LiveGraphs() {
+  const [kind, setKind] = useState<GraphKind>(() => requested ?? "temp");
+  const ref = useRef<HTMLDivElement>(null);
+  const { report, error } = useHistory();
+
+  useEffect(() => {
+    const pick = (next: GraphKind) => {
+      setKind(next);
+      requested = null;
+      // Wait for the tab to draw before scrolling to the section.
+      setTimeout(() => ref.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
+    };
+    if (requested) pick(requested);
+    listeners.add(pick);
+    return () => void listeners.delete(pick);
+  }, []);
+
+  const graph = graphs[kind];
+  const windowMs = report ? report.capacity * report.intervalSeconds * 1000 : 600_000;
+  const minutes = Math.round(windowMs / 60_000);
+
+  return (
+    <div ref={ref} id="live-graphs" className="shrink-0 scroll-mt-1">
+      <Section icon={<Activity />} title="History" aside={`Last ${minutes} min`}>
+        <Tabs
+          label="Graph"
+          value={kind}
+          onChange={setKind}
+          items={(Object.keys(graphs) as GraphKind[]).map((value) => ({ value, label: graphs[value].tab }))}
+        />
+        {report ? (
+          <Chart key={kind} graph={graph} samples={report.samples} windowMs={windowMs} note={kind === "gpu" ? report.gpuError : null} />
+        ) : (
+          <div className="text-muted-foreground flex h-[132px] items-center justify-center text-[11px]">{error ? `Cannot read the history: ${error}` : "Reading…"}</div>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+const W = 300;
+const H = 100;
+
+function Chart({ graph, samples, windowMs, note }: { graph: Graph; samples: HistorySample[]; windowMs: number; note: string | null }) {
+  const [hover, setHover] = useState<number | null>(null);
+
+  const points = useMemo(() => samples.map((s) => ({ t: Date.parse(s.at), s })), [samples]);
+  const end = points.length ? points[points.length - 1].t : Date.now();
+  const start = end - windowMs;
+
+  const values = graph.lines.flatMap((line) => points.map((p) => line.pick(p.s)).filter((v): v is number => v != null));
+  const low = Math.min(graph.floor[0], ...values.map((v) => Math.floor(v / graph.step) * graph.step));
+  const high = Math.max(graph.floor[1], ...values.map((v) => Math.ceil(v / graph.step) * graph.step));
+  const x = (t: number) => ((t - start) / windowMs) * W;
+  const y = (v: number) => H - ((v - low) / (high - low || 1)) * H;
+
+  // A gap longer than a few sample spacings (agent restart, sleep, GPU not read) breaks the line.
+  const spacing = points.length > 1 ? (points[points.length - 1].t - points[0].t) / (points.length - 1) : 2000;
+  const paths = graph.lines.map((line) => {
+    let d = "";
+    let previous: number | null = null;
+    for (const p of points) {
+      const v = line.pick(p.s);
+      if (v == null || p.t < start) {
+        previous = null;
+        continue;
+      }
+      const joined: boolean = previous !== null && p.t - previous <= spacing * 3 + 1000;
+      d += `${joined ? "L" : "M"}${x(p.t).toFixed(1)},${y(v).toFixed(1)}`;
+      previous = p.t;
+    }
+    return d;
+  });
+
+  const shown = hover !== null ? points[hover] : points[points.length - 1];
+  const stats = graph.lines.map((line) => {
+    const list = points.map((p) => line.pick(p.s)).filter((v): v is number => v != null);
+    return list.length ? { avg: list.reduce((a, b) => a + b, 0) / list.length, max: Math.max(...list) } : null;
+  });
+
+  const onMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!points.length) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const t = start + ((event.clientX - box.left) / box.width) * windowMs;
+    let best = 0;
+    points.forEach((p, i) => {
+      if (Math.abs(p.t - t) < Math.abs(points[best].t - t)) best = i;
+    });
+    setHover(best);
+  };
+
+  const ticks = [high, (high + low) / 2, low];
+  const hasData = values.length > 0;
+
+  return (
+    <div className="mt-2.5">
+      <div className="mb-1.5 flex items-baseline gap-3 text-xs" aria-live="off">
+        {graph.lines.map((line) => (
+          <span key={line.label} className="flex items-baseline gap-1.5">
+            <span aria-hidden className={cn("size-2 self-center rounded-full bg-current", line.tone)} />
+            <span className="text-muted-foreground">{line.label}</span>
+            <span className="text-[15px] leading-none font-semibold tabular-nums">{format(shown ? line.pick(shown.s) : null, graph.digits)}</span>
+            <span className="text-muted-foreground text-[10px]">{graph.unit}</span>
+          </span>
+        ))}
+        <span className="text-muted-foreground ml-auto text-[10.5px] tabular-nums">{hover !== null && shown ? ago(end - shown.t) : "now"}</span>
+      </div>
+
+      <div className="flex gap-1.5">
+        <div className="text-muted-foreground flex h-[96px] w-7 shrink-0 flex-col justify-between text-right text-[9.5px] leading-none tabular-nums" aria-hidden>
+          {ticks.map((tick) => (
+            <span key={tick}>{format(tick, graph.step < 1 ? 1 : 0)}</span>
+          ))}
+        </div>
+        <div
+          className="relative h-[96px] min-w-0 flex-1 touch-none"
+          onPointerMove={onMove}
+          onPointerLeave={() => setHover(null)}
+          role="img"
+          aria-label={graph.lines
+            .map((line, i) => `${line.label} now ${format(points.length ? line.pick(points[points.length - 1].s) : null, graph.digits)} ${graph.unit}${stats[i] ? `, average ${format(stats[i]!.avg, graph.digits)}, peak ${format(stats[i]!.max, graph.digits)}` : ""}`)
+            .join("; ")}
+        >
+          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+            {ticks.map((tick) => (
+              <line key={tick} x1={0} x2={W} y1={y(tick)} y2={y(tick)} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            ))}
+            {graph.mark && graph.mark.at > low && graph.mark.at < high && (
+              <line x1={0} x2={W} y1={y(graph.mark.at)} y2={y(graph.mark.at)} className="stroke-destructive/60" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+            )}
+            {graph.lines.map((line, i) => (
+              <path key={line.label} d={paths[i]} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" className={line.tone} />
+            ))}
+            {hover !== null && shown && (
+              <line x1={x(shown.t)} x2={x(shown.t)} y1={0} y2={H} className="stroke-muted-foreground/60" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            )}
+          </svg>
+          {graph.mark && graph.mark.at > low && graph.mark.at < high && (
+            <span className="text-destructive/80 pointer-events-none absolute right-0.5 text-[9px] leading-none" style={{ top: `calc(${(y(graph.mark.at) / H) * 100}% - 11px)` }}>
+              {graph.mark.label}
+            </span>
+          )}
+          {!hasData && (
+            <div className="text-muted-foreground absolute inset-0 flex items-center justify-center px-4 text-center text-[11px]">{note ?? graph.empty}</div>
+          )}
+        </div>
+      </div>
+
+      <div className="text-muted-foreground mt-1 flex justify-between pl-[34px] text-[9.5px] tabular-nums" aria-hidden>
+        <span>-{Math.round(windowMs / 60_000)} min</span>
+        <span>-{Math.round(windowMs / 120_000)} min</span>
+        <span>now</span>
+      </div>
+
+      {hasData && (
+        <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-0.5 border-t pt-2 text-[11px] tabular-nums">
+          {graph.lines.map((line, i) =>
+            stats[i] ? (
+              <span key={line.label}>
+                {graph.lines.length > 1 && `${line.label} `}avg {format(stats[i]!.avg, graph.digits)} · peak{" "}
+                <span className="text-foreground font-medium">{format(stats[i]!.max, graph.digits)}</span> {graph.unit}
+              </span>
+            ) : null,
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

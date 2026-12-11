@@ -9,7 +9,7 @@ export function formatMinutes(minutes: number): string {
   return `${h}h ${String(m).padStart(2, "0")}m`;
 }
 
-function Figure({ label, value, detail, title, tone }: { label: string; value: string; detail?: string; title?: string; tone?: string }) {
+export function Figure({ label, value, detail, title, tone }: { label: string; value: string; detail?: string; title?: string; tone?: string }) {
   return (
     <div className="min-w-0" title={title}>
       <div className="text-muted-foreground truncate text-[10px]">{label}</div>

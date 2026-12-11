@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using ControlDeck.Core.Ipc;
-using ControlDeck.Core.Models;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -38,6 +37,7 @@ public partial class PanelWindow : Window
     private int _showCount;
     private bool _keepOpen = SettingsStore.KeepOpen;
     private DateTime _hiddenAt = DateTime.MinValue;
+    private bool _dialogOpen;
 
     public PanelWindow()
     {
@@ -46,7 +46,7 @@ public partial class PanelWindow : Window
         Frame.Child = _web;
         Deactivated += (_, _) =>
         {
-            if (!Pinned && !_keepOpen)
+            if (!Pinned && !_keepOpen && !_dialogOpen)
             {
                 HidePanel();
             }
@@ -61,6 +61,15 @@ public partial class PanelWindow : Window
 
     /// <summary>When set, the panel stays open after losing focus (development aid, "--pin").</summary>
     public bool Pinned { get; init; }
+
+    /// <summary>Watches for listed games; the panel only reads its state.</summary>
+    internal GameModeService? GameMode { get; init; }
+
+    internal FnKeyService? FnKeys { get; init; }
+    /// <summary>Applies the chosen profile on a plug or unplug; the panel only reads its state.</summary>
+    internal PowerSourceService? PowerSource { get; init; }
+    /// <summary>The built-in screen's colour choice.</summary>
+    internal ScreenColourService? ScreenColour { get; init; }
 
     public void TogglePanel()
     {
@@ -85,8 +94,15 @@ public partial class PanelWindow : Window
         Activate();
 
         var show = ++_showCount;
-        if (_web.CoreWebView2 is null)
+        if (CoreOf(_web) is null)
         {
+            if (_starting is { IsCompleted: true })
+            {
+                // It ran before and is gone, for example after its browser stopped too often.
+                await RebuildWebAsync("the web view was gone when the panel opened", force: true);
+                return;
+            }
+
             // The first opening starts the web view; the page is checked once it has loaded.
             await StartWebAsync();
             return;
@@ -112,6 +128,19 @@ public partial class PanelWindow : Window
     }
 
     private static WebView2 CreateWebView() => new() { DefaultBackgroundColor = Blank };
+
+    /// <summary>The running web view, or null when it has not started or its browser has stopped (then the property throws).</summary>
+    private static CoreWebView2? CoreOf(WebView2 web)
+    {
+        try
+        {
+            return web.CoreWebView2;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     private Task StartWebAsync() => _starting ??= StartWebCoreAsync();
 
@@ -247,7 +276,7 @@ public partial class PanelWindow : Window
     private async Task CheckPageAsync(int show)
     {
         var web = _web;
-        if (web.CoreWebView2 is not { } core)
+        if (CoreOf(web) is not { } core)
         {
             return;
         }
@@ -452,13 +481,90 @@ public partial class PanelWindow : Window
             {
                 var saved = SettingsStore.Save(arg);
                 _keepOpen = SettingsStore.KeepOpen;
+                FnKeys?.SettingsChanged();
                 Reply(core, new { id, ok = saved, data = saved, error = saved ? null : "settings could not be saved" });
                 return;
             }
 
             if (command is "stop-app" or "force-stop-app")
             {
-                Reply(core, await StopAppAsync(id, arg, force: command == "force-stop-app"));
+                var outcome = await AppCloser.StopAsync(_agent, arg, force: command == "force-stop-app");
+                Reply(core, new { id, ok = outcome.Ok, data = outcome.Data, error = outcome.Error });
+                return;
+            }
+
+            if (command == "fn-keys-status")
+            {
+                Reply(core, new { id, ok = true, data = FnKeys?.Status });
+                return;
+            }
+
+            if (command == "fn-keys-sample")
+            {
+                FnKeys?.ShowSample();
+                Reply(core, new { id, ok = true, data = true });
+                return;
+            }
+
+            if (command == "game-mode-status")
+            {
+                Reply(core, new { id, ok = true, data = GameMode?.Status });
+                return;
+            }
+
+            if (command == "power-source-status")
+            {
+                Reply(core, new { id, ok = true, data = PowerSource?.Status });
+                return;
+            }
+
+            if (command == "game-gpu-prefer")
+            {
+                var problem = GameMode?.PreferGpuNow(arg);
+                Reply(core, new { id, ok = problem is null, data = problem is null, error = problem });
+                return;
+            }
+
+            if (command == "screen-colour-status")
+            {
+                Reply(core, new { id, ok = ScreenColour is not null, data = ScreenColour?.Status });
+                return;
+            }
+
+            if (command == "screen-colour-set")
+            {
+                if (ScreenColour is null || !ControlDeck.Core.Display.ScreenColour.TryParse(arg, out var mode))
+                {
+                    Reply(core, new { id, ok = false, error = "unknown screen colour" });
+                    return;
+                }
+
+                var problem = ScreenColour.Set(mode);
+                Reply(core, new { id, ok = problem is null, data = ScreenColour.Status, error = problem });
+                return;
+            }
+
+            if (command == "open-night-light")
+            {
+                // Windows' own setting, for a schedule or a stronger warm tint.
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:nightlight") { UseShellExecute = true });
+                Reply(core, new { id, ok = true, data = true });
+                return;
+            }
+
+            if (command == "pick-exe")
+            {
+                Reply(core, new { id, ok = true, data = PickExecutable() });
+                return;
+            }
+
+            if (command == AgentProtocol.DeviceInfo)
+            {
+                // The agent cannot see the screens or this app's version, so they are added here.
+                var device = await _agent.SendAsync(command, TimeSpan.FromSeconds(30));
+                var displays = await Task.Run(DisplayReader.Read);
+                var trayVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
+                Reply(core, new { id, ok = true, data = new { device = device.Ok ? device.Data : null, deviceError = device.Error, displays, trayVersion } });
                 return;
             }
 
@@ -470,6 +576,12 @@ public partial class PanelWindow : Window
 
             // Stopping a service can take up to its 15 second timeout.
             var response = await _agent.SendAsync(command, TimeSpan.FromSeconds(30), arg);
+            if (command == AgentProtocol.LagGamesSet)
+            {
+                // Game Mode uses the same list of games.
+                GameMode?.GamesChanged();
+            }
+
             Reply(core, new { id, ok = response.Ok, data = response.Data, error = response.Error });
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
@@ -478,104 +590,65 @@ public partial class PanelWindow : Window
         }
     }
 
-    /// <summary>
-    /// Stops an app in two stages. First its windows are asked to close, the
-    /// same as clicking X, which has to happen here because the agent may run
-    /// as a service with no access to the desktop. If a window is still open
-    /// afterwards (a save prompt, or an app that hides to the tray) nothing is
-    /// ended unless the user chose Force stop. Then the agent stops the app's
-    /// services and ends whatever is left.
-    /// </summary>
-    private async Task<object> StopAppAsync(string id, string? key, bool force)
+    /// <summary>Lets the user browse to a game. Returns its path and a display name, or null when cancelled.</summary>
+    private object? PickExecutable()
     {
-        var list = await _agent.SendAsync(AgentProtocol.Apps, TimeSpan.FromSeconds(10));
-        if (!list.Ok || list.Data is null)
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            return new { id, ok = false, error = list.Error ?? "agent did not return the app list" };
-        }
+            Title = "Choose a game",
+            Filter = "Programs (*.exe)|*.exe",
+            CheckFileExists = true,
+            DereferenceLinks = true,
+        };
 
-        var app = list.Data.Value.Deserialize<List<AppInfo>>(AgentProtocol.Json)!
-            .FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
-        if (app is null)
+        // The panel hides when it loses focus; the file dialog must not close it.
+        _dialogOpen = true;
+        try
         {
-            return new { id, ok = true, data = new { stopped = true, message = "That app is no longer running." } };
-        }
-
-        if (!force && !app.IsProtected)
-        {
-            var stillOpen = await Task.Run(() => CloseWindows(app.Pids, TimeSpan.FromSeconds(5)));
-            if (stillOpen)
+            if (dialog.ShowDialog(this) != true || !ControlDeck.Core.GameMode.GameModeSettings.IsExecutablePath(dialog.FileName))
             {
-                return new
-                {
-                    id,
-                    ok = true,
-                    data = new
-                    {
-                        stopped = false,
-                        needsForce = true,
-                        message = $"{app.Name} was asked to close but is still running. It may be waiting for you to save, or it keeps running in the background.",
-                    },
-                };
+                return null;
             }
         }
+        finally
+        {
+            _dialogOpen = false;
+            Activate();
+        }
 
-        var response = await _agent.SendAsync(AgentProtocol.StopApp, TimeSpan.FromSeconds(60), app.Key);
-        return new { id, ok = response.Ok, data = response.Data, error = response.Error };
+        var path = dialog.FileName;
+        string? description = null;
+        try
+        {
+            description = System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileDescription;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Unreadable version information: the file name is used instead.
+        }
+
+        return new { path, name = string.IsNullOrWhiteSpace(description) ? Path.GetFileNameWithoutExtension(path) : description.Trim() };
     }
 
-    /// <summary>Asks every window of these processes to close; returns true if any windowed process is still alive after the wait.</summary>
-    private static bool CloseWindows(IReadOnlyList<int> pids, TimeSpan wait)
+    /// <summary>Pushes an event the page did not ask for, such as the temperature alert. False when the page is not loaded.</summary>
+    internal bool PostEvent(string name, string message)
     {
-        var windowed = new List<System.Diagnostics.Process>();
-        var refused = false;
-        foreach (var pid in pids)
-        {
-            try
-            {
-                var process = System.Diagnostics.Process.GetProcessById(pid);
-                if (process.MainWindowHandle == IntPtr.Zero)
-                {
-                    process.Dispose();
-                }
-                else if (process.CloseMainWindow())
-                {
-                    windowed.Add(process);
-                }
-                else
-                {
-                    // A dialog is open in front of the window, or the app runs
-                    // elevated and ignores us. Either way it was not closed politely.
-                    refused = true;
-                    process.Dispose();
-                }
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
-            {
-                // Gone already, or not ours to inspect.
-            }
-        }
-
-        var deadline = DateTime.UtcNow + wait;
-        while (DateTime.UtcNow < deadline && windowed.Any(p => !p.HasExited))
-        {
-            Thread.Sleep(200);
-        }
-
-        var stillOpen = refused || windowed.Any(p => !p.HasExited);
-        windowed.ForEach(p => p.Dispose());
-        return stillOpen;
+        return CoreOf(_web) is { } core && Post(core, new { @event = name, message });
     }
 
-    private static void Reply(CoreWebView2 core, object payload)
+    private static void Reply(CoreWebView2 core, object payload) => Post(core, payload);
+
+    private static bool Post(CoreWebView2 core, object payload)
     {
         try
         {
             core.PostWebMessageAsJson(JsonSerializer.Serialize(payload, AgentProtocol.Json));
+            return true;
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException)
         {
             // The page was rebuilt or closed while the answer was being prepared.
+            return false;
         }
     }
 }

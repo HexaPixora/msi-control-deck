@@ -1,7 +1,8 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button, Input, Segmented } from "@/components/ui";
-import { builtInProfiles, coolingOptions, cpuOptions, describe, modeOptions, type Cooling, type CpuLimit, type ModeArg, type Profile } from "@/lib/profiles";
+import { CpuSpeed } from "@/CpuSpeed";
+import { builtInProfiles, coolingOptions, describe, modeOptions, type Cooling, type CpuLimit, type ModeArg, type Profile } from "@/lib/profiles";
 
 const maxCustom = 6;
 
@@ -46,7 +47,7 @@ export function ProfilesEditor({ profiles, onChange }: { profiles: Profile[]; on
         <Input aria-label="Profile name" placeholder="Name, for example Gaming" maxLength={18} value={name} onChange={(e) => setName(e.target.value)} />
         <Segmented label="New profile: performance" value={mode} onChange={setMode} options={modeOptions} />
         <Segmented label="New profile: cooling" value={cooling} onChange={setCooling} options={coolingOptions} />
-        <Segmented label="New profile: CPU" value={cpu} onChange={setCpu} options={cpuOptions} />
+        <CpuSpeed label="New profile: CPU speed" value={cpu} onChange={setCpu} />
         <div className="flex items-center gap-2">
           <Button variant="outline" className="h-7 px-2.5" disabled={!trimmed || problem !== null} onClick={add}>
             Add profile

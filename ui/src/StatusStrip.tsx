@@ -1,5 +1,8 @@
 import { BatteryCharging, BatteryMedium, Check, Cpu, Fan, LoaderCircle, MonitorCog, Pencil, Zap } from "lucide-react";
+import { requestGraph, type GraphKind } from "@/History";
+import { useElapsed, type LagDetective } from "@/LagReport";
 import type { BatteryNow } from "@/lib/battery";
+import { clock } from "@/lib/lag";
 import type { Run } from "@/lib/controls";
 import { applyProfile, builtInProfiles, describe, isActive, type Profile } from "@/lib/profiles";
 import type { Settings } from "@/lib/settings";
@@ -51,12 +54,45 @@ function Tile({
   );
 }
 
+/** The lag detective's badge while it records: a running clock, and one click to the report. */
+export function RecordingBadge({ lag, onOpen }: { lag: LagDetective; onOpen: () => void }) {
+  const status = lag.status;
+  const elapsed = useElapsed(status?.recording ? status.startedAt : null);
+  if (!status?.recording) return null;
+  return (
+    <button
+      onClick={onOpen}
+      title="The lag detective is recording. Open it on the Performance tab."
+      className="border-destructive/30 bg-destructive/10 hover:bg-destructive/15 inline-flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors"
+    >
+      <span aria-hidden className="bg-destructive size-1.5 shrink-0 animate-pulse rounded-full" />
+      <span className="shrink-0 tabular-nums">Recording {clock(elapsed)}</span>
+      <span className="text-muted-foreground truncate">· {status.mode === "auto" && status.game ? status.game : "until you stop it"}</span>
+    </button>
+  );
+}
+
+/**
+ * Small badges for things running now, under the status strip. Hidden while empty.
+ * Holds the lag detective's RecordingBadge and Game Mode's GameModeBadge.
+ */
+export function RunningBadges({ children }: { children: React.ReactNode }) {
+  return (
+    <div aria-label="Running now" className="flex flex-wrap gap-1.5 px-3 empty:hidden">
+      {children}
+    </div>
+  );
+}
+
 /** Live numbers at the top of every tab. Each tile opens the tab that controls it. */
 export function StatusStrip({ status, battery, onOpen }: { status: StatusReport | null; battery: BatteryNow | null; onOpen: (tab: "performance" | "battery") => void }) {
   const state = status?.firmware.state ?? null;
   const speed = status?.cpu?.speedMhz;
   const ghz = speed != null ? (speed / 1000).toFixed(1) : "—";
-  const perf = () => onOpen("performance");
+  const graph = (kind: GraphKind) => () => {
+    onOpen("performance");
+    requestGraph(kind);
+  };
 
   return (
     <div className="grid grid-cols-5 gap-1.5 px-3" aria-label="Status">
@@ -66,8 +102,8 @@ export function StatusStrip({ status, battery, onOpen }: { status: StatusReport 
         value={state ? String(state.cpuTemperatureC) : "—"}
         unit="°C"
         tone={state ? tempTone(state.cpuTemperatureC) : undefined}
-        title={state ? `CPU ${state.cpuTemperatureC} °C. Open Performance.` : "CPU temperature unavailable. Open Performance."}
-        onClick={perf}
+        title={state ? `CPU ${state.cpuTemperatureC} °C. Open its history.` : "CPU temperature unavailable. Open its history."}
+        onClick={graph("temp")}
       />
       <Tile
         icon={<MonitorCog />}
@@ -75,18 +111,18 @@ export function StatusStrip({ status, battery, onOpen }: { status: StatusReport 
         value={state ? String(state.gpuTemperatureC) : "—"}
         unit="°C"
         tone={state ? tempTone(state.gpuTemperatureC) : undefined}
-        title={state ? `GPU ${state.gpuTemperatureC} °C. Open Performance.` : "GPU temperature unavailable. Open Performance."}
-        onClick={perf}
+        title={state ? `GPU ${state.gpuTemperatureC} °C. Open its history.` : "GPU temperature unavailable. Open its history."}
+        onClick={graph("temp")}
       />
       <Tile
         icon={<Fan className={cn(state?.coolerBoost && "animate-spin")} />}
         label="Fan"
         value={state ? String(state.fanRpm) : "—"}
         unit="rpm"
-        title={state ? `Fan ${state.fanRpm} RPM${state.coolerBoost ? ", Cooler Boost on" : ""}. Open Performance.` : "Fan speed unavailable. Open Performance."}
-        onClick={perf}
+        title={state ? `Fan ${state.fanRpm} RPM${state.coolerBoost ? ", Cooler Boost on" : ""}. Open its history.` : "Fan speed unavailable. Open its history."}
+        onClick={graph("fan")}
       />
-      <Tile icon={<Zap />} label="Speed" value={ghz} unit="GHz" title={speed != null ? `CPU running at ${ghz} GHz. Open Performance.` : "CPU speed unknown. Open Performance."} onClick={perf} />
+      <Tile icon={<Zap />} label="Speed" value={ghz} unit="GHz" title={speed != null ? `CPU running at ${ghz} GHz. Open its history.` : "CPU speed unknown. Open its history."} onClick={graph("speed")} />
       <Tile
         icon={battery?.charging ? <BatteryCharging /> : <BatteryMedium />}
         label="Battery"

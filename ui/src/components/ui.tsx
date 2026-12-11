@@ -312,6 +312,7 @@ export function Section({
 
 /** A section that folds away. Its header says what is inside, so it can stay closed. */
 export function Collapsible({
+  id: sectionId,
   icon,
   title,
   summary,
@@ -319,16 +320,18 @@ export function Collapsible({
   onToggle,
   children,
 }: {
+  /** For a link or scrollIntoView to find the section. */
+  id?: string;
   icon: React.ReactNode;
   title: string;
-  summary: string;
+  summary: React.ReactNode;
   open: boolean;
   onToggle: () => void;
   children: React.ReactNode;
 }) {
   const id = React.useId();
   return (
-    <section className="bg-card text-card-foreground shrink-0 overflow-hidden rounded-xl border shadow-sm">
+    <section id={sectionId} className="bg-card text-card-foreground shrink-0 scroll-mt-1 overflow-hidden rounded-xl border shadow-sm">
       <button aria-expanded={open} aria-controls={id} onClick={onToggle} className="focus-inset hover:bg-accent/40 flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors">
         <IconTile>{icon}</IconTile>
         <span className="min-w-0 flex-1">

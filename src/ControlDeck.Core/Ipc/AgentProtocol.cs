@@ -60,19 +60,66 @@ public static class AgentProtocol
 
     /// <summary>
     /// Argument: "100", "99", "80" or "60". Sets the Windows "Maximum processor
-    /// state" of the active power plan, mains and battery. 99 switches Turbo Boost off.
+    /// state" of the active power plan for both core classes, mains and battery,
+    /// and removes any clock cap. 99 switches Turbo Boost off.
     /// </summary>
     public const string CpuLimit = "cpu-limit";
+
+    /// <summary>
+    /// Argument: "4200", "3800", "3400", or "0" for no cap. Sets the Windows
+    /// "Maximum processor frequency" in MHz of the active power plan for both
+    /// core classes, mains and battery, with the processor state at 100.
+    /// </summary>
+    public const string CpuClock = "cpu-clock";
+
+    /// <summary>Read-only: drive health and the laptop's details (model, BIOS, CPU, memory, graphics, Windows).</summary>
+    public const string DeviceInfo = "device-info";
 
     /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
     public const string Autostart = "autostart";
 
-    public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware };
+    /// <summary>Read-only: the lag recorder's state, the report so far and the last saved report.</summary>
+    public const string LagStatus = "lag-status";
 
-    /// <summary>Commands that change the system. Only the tray app may send these.</summary>
+    /// <summary>Read-only: a few seconds of temperature and load readings, judged for cooling health.</summary>
+    public const string CoolingCheck = "cooling-check";
+
+    /// <summary>No argument. Starts a lag recording by hand. Reads only, but it writes a report file.</summary>
+    public const string LagStart = "lag-start";
+
+    /// <summary>No argument. Stops the recording, saves its report and returns it.</summary>
+    public const string LagStop = "lag-stop";
+
+    /// <summary>Argument: JSON array of game executable names that start a recording on their own.</summary>
+    public const string LagGamesSet = "lag-games-set";
+
+    /// <summary>Read-only: the keyboard registers (Fn lock and MSI's flag at 0xD9, the mute lights at 0x2C and 0x2D).</summary>
+    public const string FnKeys = "fn-keys";
+
+    /// <summary>
+    /// Argument: "mic-on", "mic-off", "speaker-on" or "speaker-off". Lights or
+    /// clears the F5 or F1 mute light: bit 1 of 0x2C or 0x2D, nothing else.
+    /// </summary>
+    public const string MuteLight = "mute-light";
+
+    /// <summary>
+    /// Read-only: the last ten minutes of temperatures, CPU speed, fan, GPU
+    /// power and load for the live graphs. Argument "latest" returns only the
+    /// newest sample; otherwise the graphs are taken to be open, and the GPU's
+    /// power and load are read for a little while.
+    /// </summary>
+    public const string History = "history";
+
+    public static readonly IReadOnlySet<string> ReadCommands =
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, History, DeviceInfo };
+
+    /// <summary>
+    /// Commands that change the system or the agent's saved state. Only the tray
+    /// app may send these. The lag recorder's commands read sensors only, but
+    /// they write files beside the agent, so they are kept to the tray app too.
+    /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
