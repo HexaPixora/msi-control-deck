@@ -58,6 +58,16 @@ public static class AgentProtocol
     /// <summary>Argument: "100", "80" or "60". Sets the battery charge ceiling in the firmware (0xD7) as MSI does.</summary>
     public const string ChargeLimit = "charge-limit";
 
+    /// <summary>Read-only: the fan speeds in the controller, the factory ones and the custom curve kept on.</summary>
+    public const string FanCurve = "fan-curve";
+
+    /// <summary>
+    /// Argument: six speeds in percent such as "45,50,58,68,76,85", each from
+    /// the factory speed of its step to 100 and never falling, or "off" for
+    /// factory speeds and automatic control.
+    /// </summary>
+    public const string FanCurveSet = "fan-curve-set";
+
     /// <summary>
     /// Argument: "100", "99", "80" or "60". Sets the Windows "Maximum processor
     /// state" of the active power plan for both core classes, mains and battery,
@@ -111,7 +121,7 @@ public static class AgentProtocol
     public const string History = "history";
 
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, History, DeviceInfo };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, History, DeviceInfo, FanCurve };
 
     /// <summary>
     /// Commands that change the system or the agent's saved state. Only the tray
@@ -119,7 +129,7 @@ public static class AgentProtocol
     /// they write files beside the agent, so they are kept to the tray app too.
     /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, FanCurveSet };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);

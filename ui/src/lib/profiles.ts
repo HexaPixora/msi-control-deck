@@ -90,11 +90,11 @@ export const chargeOptions: { value: ChargeLimit; label: string; hint: string }[
 export const modeOptions: { value: ModeArg; state: string; label: string; hint: string }[] = [
   { value: "highest", state: "Highest", label: "Extreme", hint: "Full performance, Windows power mode Best performance" },
   { value: "balanced", state: "Middle", label: "Balanced", hint: "Middle performance, Windows power mode Balanced" },
-  { value: "low-power", state: "LowPower", label: "Silent", hint: "Low power and quieter, Windows power mode Best power efficiency" },
+  { value: "low-power", state: "LowPower", label: "Super Battery", hint: "Low power and quieter, Windows power mode Best power efficiency" },
 ];
 
 export const coolingOptions: { value: Cooling; label: string; hint: string }[] = [
-  { value: "off", label: "Normal", hint: "Fans follow the firmware. Cooler Boost off." },
+  { value: "off", label: "Normal", hint: "Cooler Boost off. Fans follow the firmware, or your fan curve." },
   { value: "auto", label: "Auto", hint: "Cooler Boost turns on and off by temperature." },
   { value: "max", label: "Max", hint: "Cooler Boost on all the time." },
 ];
@@ -173,7 +173,8 @@ export async function applyCooling(cooling: Cooling, status: StatusReport): Prom
 
 export async function applyMode(mode: ModeArg, status: StatusReport, pairPower: boolean): Promise<string | null> {
   if (currentMode(status) === mode) return null;
-  const result = await request<FirmwareWriteResult>("performance-mode", pairPower ? mode : `${mode};firmware-only`);
+  // A mode change also checks the fan curve and puts it back if needed, which takes a few seconds more.
+  const result = await request<FirmwareWriteResult>("performance-mode", pairPower ? mode : `${mode};firmware-only`, 30_000);
   return result.applied ? null : result.message;
 }
 

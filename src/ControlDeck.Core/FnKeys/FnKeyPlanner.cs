@@ -122,7 +122,7 @@ public enum FnPopupIcon
     CameraOff,
     ModeExtreme,
     ModeBalanced,
-    ModeSilent,
+    ModeSuperBattery,
     KeyboardLight,
     FnLockOn,
     FnLockOff,
@@ -146,7 +146,7 @@ public static class FnPopups
     public static FnPopup Mode(Firmware.PerformanceMode mode) => new(mode switch
     {
         Firmware.PerformanceMode.Highest => FnPopupIcon.ModeExtreme,
-        Firmware.PerformanceMode.LowPower => FnPopupIcon.ModeSilent,
+        Firmware.PerformanceMode.LowPower => FnPopupIcon.ModeSuperBattery,
         _ => FnPopupIcon.ModeBalanced,
     }, FnKeyMap.ModeName(mode), "Mode");
 

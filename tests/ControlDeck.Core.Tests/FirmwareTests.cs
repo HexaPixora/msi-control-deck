@@ -136,16 +136,10 @@ public class FirmwareWritePolicyTests
         Assert.True(_policy.Evaluate(Extreme, FirmwareMap.ShiftModeAddress, FirmwareMap.ShiftMiddle).Allowed);
 
     [Theory]
-    [InlineData(FirmwareMap.FanModeAddress, FirmwareMap.FanSilent)]
-    public void Documented_only_values_need_opt_in(byte address, byte value)
-    {
-        Assert.False(_policy.Evaluate(Extreme, address, value).Allowed);
-        Assert.True(new FirmwareWritePolicy(allowDocumentedOnlyValues: true).Evaluate(Extreme, address, value).Allowed);
-    }
-
-    [Theory]
     [InlineData(0xD2, 0xC3)] // user mode: not on the list
-    [InlineData(0xD4, 0x8D)] // advanced fan curve mode
+    [InlineData(0xD4, 0x1D)] // silent fan: documented, never seen here
+    [InlineData(0xD4, 0x9D)] // the same with the curve bit
+    [InlineData(0xD4, 0x80)] // curve bit without the rest of the register
     [InlineData(0x50, 0x40)] // power limit
     [InlineData(0x72, 0x00)] // fan curve table
     [InlineData(0xD7, 0xC6)] // charge limit 70%: MSI does not offer it
@@ -153,7 +147,7 @@ public class FirmwareWritePolicyTests
     [InlineData(0x60, 0x99)] // GPU Dynamic Boost: MSI does not enable it for this board
     [InlineData(0x51, 0x40)] // power limit 2
     public void Everything_else_is_denied(byte address, byte value) =>
-        Assert.False(new FirmwareWritePolicy(allowDocumentedOnlyValues: true).Evaluate(Extreme, address, value).Allowed);
+        Assert.False(_policy.Evaluate(Extreme, address, value).Allowed);
 
     [Fact]
     public void Cooler_boost_may_only_flip_bit_seven()

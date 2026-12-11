@@ -13,6 +13,23 @@ export interface FirmwareState {
   isVerifiedController: boolean;
 }
 
+/** Reply to "fan-curve". The speeds are percent, one for each temperature. */
+export interface FanCurveStatus {
+  available: boolean;
+  error: string | null;
+  temperatures: number[];
+  factory: number[];
+  maxSpeed: number;
+  /** The speeds in the controller now. */
+  live: number[] | null;
+  /** The controller follows its speeds instead of its automatic control. */
+  on: boolean;
+  /** The curve Control Deck keeps on; null while the fan is on automatic. */
+  saved: number[] | null;
+  /** Whose speeds the controller holds. */
+  table: "factory" | "control-deck" | "unknown" | null;
+}
+
 export interface AutoBoostSettings {
   enabled: boolean;
   onAtC: number;

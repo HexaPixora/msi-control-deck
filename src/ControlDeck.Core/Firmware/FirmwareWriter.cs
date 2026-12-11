@@ -4,8 +4,8 @@ public sealed record FirmwareWriteResult(bool Applied, string Message, FirmwareS
 
 /// <summary>
 /// The only place that sends a firmware write. Every write is: read the
-/// current state, ask <see cref="FirmwareWritePolicy"/>, send one byte, read
-/// the state back and confirm the byte took. The caller must hold the firmware
+/// current state, ask <see cref="FirmwareWritePolicy"/>, send one byte (or the
+/// six fan speeds), read back and confirm it took. The caller must hold the firmware
 /// channel exclusively; the firmware method is not thread-safe.
 ///
 /// The Set_Data layout (byte 0 = controller address, byte 1 = value, reply
@@ -21,6 +21,7 @@ public sealed class FirmwareWriter(
     Action<TimeSpan>? pause = null)
 {
     private const string SetDataMethod = "Set_Data";
+    private const string SetFanMethod = "Set_Fan";
     private readonly Action<TimeSpan> _pause = pause ?? Thread.Sleep;
 
     public FirmwareWriteResult SetCoolerBoost(bool on)
@@ -90,8 +91,7 @@ public sealed class FirmwareWriter(
 
     /// <summary>
     /// Switches the firmware performance mode by writing 0xD2, as MSI's own
-    /// software does. Only the two values recorded on this laptop are offered:
-    /// C4 (MSI Center "Extreme" and "Balanced") and C2 (MSI Center "Silent").
+    /// software does: C4 (Extreme), C1 (Balanced) or C2 (Super Battery).
     /// </summary>
     public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode)
     {
@@ -127,6 +127,198 @@ public sealed class FirmwareWriter(
             ? $"the controller reads 0x{after.ShiftModeRaw:X2}, expected 0x{value:X2}"
             : "the firmware reported a failure";
         return new FirmwareWriteResult(false, $"Performance mode did not change: {reason}.", after);
+    }
+
+    /// <summary>
+    /// The mode switch, then the user's fan curve again if the mode change
+    /// reset it (<paramref name="kept"/> says whether one is on). The mode
+    /// result stands either way; the message says what became of the curve.
+    /// </summary>
+    public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode, KeptSettings kept)
+    {
+        var result = SetPerformanceMode(mode);
+        if (!result.Applied || result.State is not { } state || kept.FanSpeeds is not { } speeds)
+        {
+            return result;
+        }
+
+        try
+        {
+            var fan = SetFanCurve(speeds, kept.KnownFanTables, state);
+            return fan.Outcome == FanCurveOutcome.CurveOn
+                ? result with { State = fan.Write.State }
+                : result with { State = fan.Write.State, Message = $"{result.Message} {fan.Write.Message}" };
+        }
+        catch (Exception ex)
+        {
+            // Only the table read before any fan write can end here: the mode is set, the fan untouched.
+            return result with { Message = $"{result.Message} The fan curve could not be checked: {ex.Message}" };
+        }
+    }
+
+    /// <summary>
+    /// Turns the custom fan curve on, or changes it, in MSI's order: the six
+    /// speeds first (Set_Fan, sub-feature 1), then bit 7 of 0xD4. Each write is
+    /// read back. If any step fails, the factory speeds and automatic control
+    /// are put back. Nothing is written when the curve is already in place.
+    /// </summary>
+    /// <param name="speeds">Six speeds in percent; see <see cref="FanCurve.Problem"/>.</param>
+    /// <param name="writtenByControlDeck">Tables Control Deck wrote before, so its own curve is recognised.</param>
+    /// <param name="state">A full read made just now, or null to make one.</param>
+    public FanCurveResult SetFanCurve(IReadOnlyList<int> speeds, IReadOnlyList<string> writtenByControlDeck, FirmwareState? state = null)
+    {
+        if (FanCurve.Problem(speeds) is { } wrong)
+        {
+            return new FanCurveResult(FanCurveOutcome.Unchanged, new FirmwareWriteResult(false, $"The fan curve was not changed: {wrong}.", state));
+        }
+
+        var before = state ?? reader.ReadState();
+        var live = reader.ReadFanTable();
+        var package = live.PackageFor(speeds);
+
+        // Every answer is in before the first write goes out.
+        WriteDecision[] decisions =
+        [
+            policy.EvaluateFanTable(before, live, package),
+            policy.EvaluateFanTableOwner(live, writtenByControlDeck),
+            policy.Evaluate(before, FirmwareMap.FanModeAddress, FirmwareMap.FanFollowsCurve),
+        ];
+        if (decisions.FirstOrDefault(d => !d.Allowed) is { } refused)
+        {
+            return new FanCurveResult(FanCurveOutcome.Unchanged, new FirmwareWriteResult(false, $"The fan curve was not changed: {refused.Reason}.", before));
+        }
+
+        var tableInPlace = live.Speeds.SequenceEqual(speeds);
+        if (tableInPlace && before.FanModeRaw == FirmwareMap.FanFollowsCurve)
+        {
+            return new FanCurveResult(FanCurveOutcome.CurveOn, new FirmwareWriteResult(true, "The fan already follows this curve.", before));
+        }
+
+        var after = before;
+        string? problem;
+        try
+        {
+            problem = tableInPlace ? null : WriteFanTable(package, speeds);
+            problem ??= WriteFanMode(ref after, FirmwareMap.FanFollowsCurve);
+
+            // Once more with the curve on: the switch itself must not have changed the speeds.
+            if (problem is null && !reader.ReadFanTable().Speeds.SequenceEqual(speeds))
+            {
+                problem = "the speeds changed when the curve was turned on";
+            }
+        }
+        catch (Exception ex)
+        {
+            // Whatever went wrong, a half-made change must not stay behind.
+            problem = ex.Message.TrimEnd('.');
+        }
+
+        if (problem is null)
+        {
+            return new FanCurveResult(FanCurveOutcome.CurveOn, new FirmwareWriteResult(true, "The fan follows your curve.", after));
+        }
+
+        var back = PutFanAutomatic(after);
+        return back.Outcome == FanCurveOutcome.Automatic
+            ? new FanCurveResult(FanCurveOutcome.Automatic, new FirmwareWriteResult(
+                false, $"The fan curve was not turned on: {problem}. The fan is back on factory speeds and automatic control.", back.Write.State))
+            : new FanCurveResult(FanCurveOutcome.Unconfirmed, new FirmwareWriteResult(
+                false, $"The fan curve was not turned on: {problem}. {back.Write.Message}", back.Write.State));
+    }
+
+    /// <summary>
+    /// Back to automatic, in MSI's order: the factory speeds first, then bit 7
+    /// of 0xD4 off. The bit alone is not enough, because the controller still
+    /// uses parts of the table in automatic mode.
+    /// </summary>
+    public FanCurveResult SetFanAutomatic()
+    {
+        var before = reader.ReadState();
+        return before.IsVerifiedController
+            ? PutFanAutomatic(before)
+            : new FanCurveResult(FanCurveOutcome.Unchanged, new FirmwareWriteResult(
+                false, $"Write refused: {policy.Evaluate(before, FirmwareMap.FanModeAddress, FirmwareMap.FanAuto).Reason}.", before));
+    }
+
+    /// <summary>Both halves are tried even if the first fails: automatic control with the wrong table beats a curve nobody asked for.</summary>
+    private FanCurveResult PutFanAutomatic(FirmwareState state)
+    {
+        var problems = new List<string>();
+        Try(() =>
+        {
+            var live = reader.ReadFanTable();
+            if (live.IsFactory)
+            {
+                return null;
+            }
+
+            var package = live.PackageFor(FanCurve.Factory);
+            var decision = policy.EvaluateFanTable(state, live, package);
+            return decision.Allowed ? WriteFanTable(package, FanCurve.Factory) : decision.Reason;
+        });
+        Try(() => WriteFanMode(ref state, FirmwareMap.FanAuto));
+
+        return problems.Count == 0
+            ? new FanCurveResult(FanCurveOutcome.Automatic, new FirmwareWriteResult(true, "The fan is on factory speeds and automatic control.", state))
+            : new FanCurveResult(FanCurveOutcome.Unconfirmed, new FirmwareWriteResult(
+                false, $"Going back to automatic did not finish: {string.Join("; ", problems)}. Choose Back to automatic to try again.", state));
+
+        void Try(Func<string?> step)
+        {
+            try
+            {
+                if (step() is { } problem)
+                {
+                    problems.Add(problem);
+                }
+            }
+            catch (Exception ex)
+            {
+                problems.Add(ex.Message.TrimEnd('.'));
+            }
+        }
+    }
+
+    /// <summary>One Set_Fan and its read-back. The caller has passed <see cref="FirmwareWritePolicy.EvaluateFanTable"/>.</summary>
+    private string? WriteFanTable(byte[] package, IReadOnlyList<int> speeds)
+    {
+        var reply = transport.Invoke(SetFanMethod, package);
+        _pause(FirmwareReader.CallGap);
+        var accepted = reply.Length == FirmwareMap.PackageSize && reply[0] != 0;
+
+        var after = reader.ReadFanTable();
+        return after.Speeds.SequenceEqual(speeds)
+            ? null
+            : accepted
+                ? $"the fan table reads {FanCurve.Format(after.Speeds)}, expected {FanCurve.Format(speeds)}"
+                : "the firmware refused the fan speeds";
+    }
+
+    /// <summary>
+    /// Sets 0xD4 and reads it back, unless it already holds the value. Read
+    /// again right before the write, because the fan table write before it may
+    /// have moved it. <paramref name="state"/> ends up with the last value read.
+    /// </summary>
+    private string? WriteFanMode(ref FirmwareState state, byte value)
+    {
+        state = state with { FanModeRaw = reader.ReadFanMode() };
+        if (state.FanModeRaw == value)
+        {
+            return null;
+        }
+
+        if (policy.Evaluate(state, FirmwareMap.FanModeAddress, value) is { Allowed: false } refused)
+        {
+            return refused.Reason;
+        }
+
+        var accepted = SetData(FirmwareMap.FanModeAddress, value);
+        state = state with { FanModeRaw = reader.ReadFanMode() };
+        return state.FanModeRaw == value
+            ? null
+            : accepted
+                ? $"the fan mode reads 0x{state.FanModeRaw:X2}, expected 0x{value:X2}"
+                : "the firmware refused the fan mode";
     }
 
     /// <summary>

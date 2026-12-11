@@ -127,7 +127,7 @@ function Overview({
       <OverviewRow
         icon={<Fan />}
         label="Cooling"
-        value={state.coolerBoost ? `${cooling}, boosting` : cooling}
+        value={state.coolerBoost ? `${cooling}, boosting` : state.fanMode === "Advanced" ? `${cooling}, fan curve` : cooling}
         tone={state.coolerBoost ? "text-ok" : undefined}
         onClick={() => onOpen("performance")}
       />

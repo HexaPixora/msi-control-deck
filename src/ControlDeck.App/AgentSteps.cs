@@ -32,7 +32,7 @@ internal static class AgentSteps
         var notes = new List<string>();
         foreach (var step in steps)
         {
-            var response = await agent.SendAsync(step.Command, TimeSpan.FromSeconds(20), step.Arg).ConfigureAwait(false);
+            var response = await agent.SendAsync(step.Command, TimeSpan.FromSeconds(30), step.Arg).ConfigureAwait(false);
             if (!response.Ok)
             {
                 notes.Add($"{step.Command}: {response.Error}");

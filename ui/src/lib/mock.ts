@@ -1,5 +1,5 @@
 import type { CoolingCheckResult, LagReport, LagStatus } from "./lag";
-import type { AppInfo, HistoryReport, HistorySample, ServiceInfo, StatusReport } from "./types";
+import type { AppInfo, FanCurveStatus, HistoryReport, HistorySample, ServiceInfo, StatusReport } from "./types";
 import { deviceInfoSample } from "./device-mock";
 
 // Sample data for running the UI in a browser without the tray host.
@@ -166,6 +166,32 @@ const coolingCheck: CoolingCheckResult = {
 
 const pageLoaded = Date.now();
 
+// Open the dev page with ?fan=on, ?fan=lost, ?fan=unknown or ?fan=fail to see the fan curve's other states.
+const fanCase = new URLSearchParams(location.search).get("fan");
+const factorySpeeds = [38, 40, 45, 54, 60, 68];
+const sampleCurve = [45, 50, 58, 68, 76, 85];
+const fanCurve: FanCurveStatus = {
+  available: true,
+  error: null,
+  temperatures: [0, 51, 58, 65, 73, 78],
+  factory: factorySpeeds,
+  maxSpeed: 100,
+  live: fanCase === "on" ? sampleCurve : fanCase === "unknown" ? [50, 50, 60, 70, 80, 150] : factorySpeeds,
+  on: fanCase === "on",
+  saved: fanCase === "on" || fanCase === "lost" ? sampleCurve : null,
+  table: fanCase === "on" ? "control-deck" : fanCase === "unknown" ? "unknown" : "factory",
+};
+if (fanCurve.on) status.firmware.state!.fanMode = "Advanced";
+
+function setFanCurve(arg?: string) {
+  if (arg !== "off" && fanCase === "fail")
+    return { applied: false, message: "The fan curve was not turned on: the fan mode reads 0x0D, expected 0x8D. The fan is back on factory speeds and automatic control." };
+  const speeds = arg === "off" ? null : (arg ?? "").split(",").map(Number);
+  Object.assign(fanCurve, { live: speeds ?? factorySpeeds, on: !!speeds, saved: speeds, table: speeds ? "control-deck" : "factory" });
+  status.firmware.state!.fanMode = speeds ? "Advanced" : "Auto";
+  return { applied: true, message: speeds ? "The fan follows your curve." : "The fan is on factory speeds and automatic control." };
+}
+
 export function mockReply(command: string, _arg?: string): Promise<unknown> {
   const data: Record<string, unknown> = {
     status,
@@ -186,6 +212,8 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       status.firmware.state!.coolerBoost = _arg === "on";
       return { applied: true, message: `Cooler Boost is ${_arg}.` };
     })(),
+    "fan-curve": { ...fanCurve },
+    "fan-curve-set": command !== "fan-curve-set" ? null : setFanCurve(_arg),
     "performance-mode": command !== "performance-mode" ? null : (() => {
       status.firmware.state!.performanceMode = _arg === "highest" ? "Highest" : _arg === "balanced" ? "Middle" : "LowPower";
       return { applied: true, message: "Performance mode changed." };
@@ -277,7 +305,7 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
   // Open the dev page with ?slow to hold answers back and look at the loading states.
   const slow = new URLSearchParams(location.search).has("slow") ? 2500 : 0;
   return new Promise((resolve) =>
-    setTimeout(() => resolve(data[command] ?? null), slow + (command === "cooling-check" ? 3000 : command.includes("stop") || command === "free-memory" ? 700 : 120)),
+    setTimeout(() => resolve(data[command] ?? null), slow + (command === "cooling-check" || command === "fan-curve-set" ? 3000 : command.includes("stop") || command === "free-memory" ? 700 : 120)),
   );
 }
 

@@ -122,7 +122,7 @@ public class FnKeyPlannerTests
     {
         Assert.Equal("Microphone off", FnPopups.Mic(muted: true).Title);
         Assert.Equal("Camera on", FnPopups.Camera(true).Title);
-        Assert.Equal("Silent", FnPopups.Mode(PerformanceMode.LowPower).Title);
+        Assert.Equal("Super Battery", FnPopups.Mode(PerformanceMode.LowPower).Title);
         Assert.Equal("Fn lock on", FnPopups.FnLock(true).Title);
         Assert.Equal("Fn lock", FnPopups.FnLock(null).Title);
     }
@@ -130,7 +130,7 @@ public class FnKeyPlannerTests
     [Theory]
     [InlineData(PerformanceMode.Highest, FnPopupIcon.ModeExtreme)]
     [InlineData(PerformanceMode.Middle, FnPopupIcon.ModeBalanced)]
-    [InlineData(PerformanceMode.LowPower, FnPopupIcon.ModeSilent)]
+    [InlineData(PerformanceMode.LowPower, FnPopupIcon.ModeSuperBattery)]
     public void Each_mode_has_its_own_icon(PerformanceMode mode, FnPopupIcon icon) =>
         Assert.Equal(icon, FnPopups.Mode(mode).Icon);
 
@@ -327,7 +327,7 @@ public class KeptSettingsTests
         var json = System.Text.Json.JsonSerializer.Serialize(
             new KeptSettings("highest", true, 80), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 
-        Assert.Equal("{\"mode\":\"highest\",\"pairWindowsPowerMode\":true,\"chargeLimit\":80}", json);
+        Assert.Equal("{\"mode\":\"highest\",\"pairWindowsPowerMode\":true,\"chargeLimit\":80,\"fanCurve\":null,\"fanTables\":null}", json);
     }
 }
 
@@ -346,7 +346,7 @@ public class KeptChoicesTests
         new FirmwareReader(RecordedTransport.Extreme().With("Get_Data", 0xD2, shift), _ => { }).ReadState();
 
     private static readonly FirmwareState ShowsExtreme = Firmware("01 C4");
-    private static readonly FirmwareState ShowsSilent = Firmware("01 C2");
+    private static readonly FirmwareState ShowsSuperBattery = Firmware("01 C2");
 
     private static FirmwareWriteResult Took(FirmwareState? state = null) => new(true, "done", state);
 
@@ -355,20 +355,20 @@ public class KeptChoicesTests
     [Fact]
     public void A_put_back_just_after_the_write_leaves_the_new_mode_alone()
     {
-        // Just after wake: the user picks Silent (or presses Fn+F7) while Extreme is kept.
+        // Just after wake: the user picks Super Battery (or presses Fn+F7) while Extreme is kept.
         // The put-back runs once the write has landed but before the command returns.
         var kept = new KeptChoices(new MemoryFile(new KeptSettings("highest", true, null)));
         ReapplyPlan? during = null;
 
         kept.ChangeMode(PerformanceMode.LowPower, true, () =>
         {
-            during = kept.PlanReapply(ShowsSilent);
-            return Took(ShowsSilent);
+            during = kept.PlanReapply(ShowsSuperBattery);
+            return Took(ShowsSuperBattery);
         });
 
         Assert.NotNull(during);
         Assert.True(during!.IsEmpty); // before the fix this wrote Extreme back
-        Assert.True(kept.PlanReapply(ShowsSilent).IsEmpty);
+        Assert.True(kept.PlanReapply(ShowsSuperBattery).IsEmpty);
     }
 
     [Fact]
@@ -380,7 +380,7 @@ public class KeptChoicesTests
         kept.ChangeMode(PerformanceMode.LowPower, false, () =>
         {
             during = kept.PlanReapply(ShowsExtreme);
-            return Took(ShowsSilent);
+            return Took(ShowsSuperBattery);
         });
 
         Assert.Equal(PerformanceMode.LowPower, during!.Mode);

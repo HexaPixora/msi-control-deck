@@ -61,7 +61,7 @@ public static class FnKeyMap
 
     /// <summary>
     /// The mode key steps through Control Deck's three modes in MSI's order:
-    /// Extreme, Balanced, Silent, then back to Extreme. An unknown mode goes to Balanced.
+    /// Extreme, Balanced, Super Battery, then back to Extreme. An unknown mode goes to Balanced.
     /// </summary>
     public static PerformanceMode NextMode(PerformanceMode current) => current switch
     {
@@ -76,7 +76,7 @@ public static class FnKeyMap
     {
         PerformanceMode.Highest => "Extreme",
         PerformanceMode.Middle => "Balanced",
-        PerformanceMode.LowPower => "Silent",
+        PerformanceMode.LowPower => "Super Battery",
         _ => "Unknown",
     };
 }

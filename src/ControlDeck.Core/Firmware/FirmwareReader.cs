@@ -88,6 +88,24 @@ public sealed class FirmwareReader(IFirmwareTransport transport, Action<TimeSpan
         }
     }
 
+    /// <summary>The CPU fan speed table (Get_Fan, sub-feature 1). Reads only.</summary>
+    public FanTable ReadFanTable()
+    {
+        lock (_gate)
+        {
+            return new FanTable(Get("Get_Fan", FirmwareMap.CpuFanTable));
+        }
+    }
+
+    /// <summary>The fan mode register (0xD4) only, for the fan curve's read-back.</summary>
+    public byte ReadFanMode()
+    {
+        lock (_gate)
+        {
+            return GetData(FirmwareMap.FanModeAddress);
+        }
+    }
+
     public static string DecodeControllerVersion(byte[] reply)
     {
         // Byte 0 is status, byte 1 a flag; the text follows: 12 characters of

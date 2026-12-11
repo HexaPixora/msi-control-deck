@@ -171,6 +171,12 @@ public sealed class PipeServer(
                 AgentProtocol.ChargeLimit => request.Arg is "100" or "80" or "60"
                     ? AgentResponse.Success(request.Id, SetChargeLimit(int.Parse(request.Arg, System.Globalization.CultureInfo.InvariantCulture)))
                     : AgentResponse.Failure(request.Id, "argument must be 100, 80 or 60"),
+                AgentProtocol.FanCurve => AgentResponse.Success(request.Id, firmware.ReadFanCurve()),
+                AgentProtocol.FanCurveSet => request.Arg == "off"
+                    ? AgentResponse.Success(request.Id, SetFanCurve(null))
+                    : ControlDeck.Core.Firmware.FanCurve.Parse(request.Arg) is { } speeds
+                        ? AgentResponse.Success(request.Id, SetFanCurve(speeds))
+                        : AgentResponse.Failure(request.Id, "argument must be off, or six fan speeds from factory to 100 that never fall"),
                 AgentProtocol.FnKeys => AgentResponse.Success(request.Id, ReadKeyRegisters()),
                 AgentProtocol.MuteLight => request.Arg switch
                 {
@@ -372,6 +378,10 @@ public sealed class PipeServer(
         // Kept before the write, so a put-back after wake cannot undo it (see KeptChoices).
         return kept.ChangeChargeLimit(percent, () => firmware.SetChargeLimit(percent));
     }
+
+    private ControlDeck.Core.Firmware.FirmwareWriteResult SetFanCurve(int[]? speeds) =>
+        // Kept before the write, like the mode and the charge limit (see KeptChoices).
+        kept.ChangeFanCurve(speeds, tables => firmware.SetFanCurve(speeds, tables)).Write;
 
     private static bool IsModeOption(string[] options) => options is [] or ["firmware-only"];
 
