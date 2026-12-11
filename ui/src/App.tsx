@@ -1,5 +1,7 @@
-import { ChevronRight, Cpu, Eraser, Fan, LoaderCircle, Lock, MonitorCog, RefreshCw, Search, ShieldAlert, Square } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ChevronRight, Cpu, Eraser, Fan, LoaderCircle, Lock, MonitorCog, RefreshCw, Search, Settings as SettingsIcon, ShieldAlert, Square } from "lucide-react";
+import { SettingsView } from "@/Settings";
+import { applyTheme, defaultSettings, intervals, loadSettings, saveSettings, type Settings } from "@/lib/settings";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card, Input, Progress, Tabs } from "@/components/ui";
 import { isHosted, request } from "@/lib/bridge";
 import type { AppInfo, FirmwareWriteResult, FreeMemoryResult, ServiceInfo, StatusReport, StopResult } from "@/lib/types";
@@ -78,7 +80,7 @@ function Stat({ icon, label, value, unit, tone }: { icon: React.ReactNode; label
   );
 }
 
-function Sensors({ status, onChanged }: { status: StatusReport; onChanged: () => void }) {
+function Sensors({ status, onChanged, pairPower }: { status: StatusReport; onChanged: () => void; pairPower: boolean }) {
   const state = status.firmware.state;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -136,7 +138,7 @@ function Sensors({ status, onChanged }: { status: StatusReport; onChanged: () =>
               role="radio"
               aria-checked={state.performanceMode === mode}
               disabled={busy}
-              onClick={() => state.performanceMode !== mode && void write("performance-mode", arg)}
+              onClick={() => state.performanceMode !== mode && void write("performance-mode", pairPower ? arg : `${arg};firmware-only`)}
               title={hint}
               className={cn(
                 "focus-visible:ring-ring/50 rounded px-2 py-0.5 whitespace-nowrap outline-none focus-visible:ring-[3px] disabled:opacity-60",
@@ -247,9 +249,31 @@ function useStop(onChanged: () => void) {
   return { busy, result, run, dismiss: () => setResult(null) };
 }
 
-function StopButton({ label, busy, onClick }: { label: string; busy: boolean; onClick: () => void }) {
+function StopButton({ label, busy, onClick, confirm }: { label: string; busy: boolean; onClick: () => void; confirm?: boolean }) {
+  const [asking, setAsking] = useState(false);
+
+  if (asking) {
+    return (
+      <span className="mr-2 flex shrink-0 gap-1">
+        <Button
+          variant="outline"
+          className="text-destructive h-6 px-2 text-[11px]"
+          onClick={() => {
+            setAsking(false);
+            onClick();
+          }}
+        >
+          Stop
+        </Button>
+        <Button variant="outline" className="h-6 px-2 text-[11px]" onClick={() => setAsking(false)}>
+          Cancel
+        </Button>
+      </span>
+    );
+  }
+
   return (
-    <Button aria-label={label} title={label} disabled={busy} onClick={onClick} className="hover:text-destructive mr-2 size-7 shrink-0 px-0">
+    <Button aria-label={label} title={label} disabled={busy} onClick={confirm ? () => setAsking(true) : onClick} className="hover:text-destructive mr-2 size-7 shrink-0 px-0">
       {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Square className="size-3 fill-current" />}
     </Button>
   );
@@ -274,7 +298,7 @@ function StopNote({ result, onForce, onDismiss }: { result: StopResult; onForce?
   );
 }
 
-function AppRow({ app, share, onChanged }: { app: AppInfo; share: number; onChanged: () => void }) {
+function AppRow({ app, share, onChanged, confirm }: { app: AppInfo; share: number; onChanged: () => void; confirm: boolean }) {
   const [open, setOpen] = useState(false);
   const stop = useStop(onChanged);
 
@@ -309,7 +333,7 @@ function AppRow({ app, share, onChanged }: { app: AppInfo; share: number; onChan
         {app.isProtected ? (
           <span className="mr-2 size-7 shrink-0" />
         ) : (
-          <StopButton label={`Stop ${app.name}`} busy={stop.busy} onClick={() => void stop.run("stop-app", app.key)} />
+          <StopButton label={`Stop ${app.name}`} busy={stop.busy} confirm={confirm} onClick={() => void stop.run("stop-app", app.key)} />
         )}
       </div>
       {stop.result && (
@@ -335,7 +359,7 @@ function AppRow({ app, share, onChanged }: { app: AppInfo; share: number; onChan
   );
 }
 
-function ServiceRow({ service, onChanged }: { service: ServiceInfo; onChanged: () => void }) {
+function ServiceRow({ service, onChanged, confirm }: { service: ServiceInfo; onChanged: () => void; confirm: boolean }) {
   const stop = useStop(onChanged);
 
   return (
@@ -352,7 +376,7 @@ function ServiceRow({ service, onChanged }: { service: ServiceInfo; onChanged: (
         {service.isProtected ? (
           <span className="mr-2 size-7 shrink-0" />
         ) : (
-          <StopButton label={`Stop ${service.displayName}`} busy={stop.busy} onClick={() => void stop.run("stop-service", service.name)} />
+          <StopButton label={`Stop ${service.displayName}`} busy={stop.busy} confirm={confirm} onClick={() => void stop.run("stop-service", service.name)} />
         )}
       </div>
       {stop.result && <StopNote result={stop.result} onDismiss={stop.dismiss} />}
@@ -364,14 +388,58 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("apps");
   const [query, setQuery] = useState("");
 
-  const status = usePolled<StatusReport>("status", 3000);
-  const apps = usePolled<AppInfo[]>("apps", 5000);
-  const services = usePolled<ServiceInfo[]>("services", 15000, tab === "services");
+  const [view, setView] = useState<"main" | "settings">("main");
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [autostart, setAutostart] = useState(true);
+  const latestSettings = useRef<Settings>(defaultSettings);
+
+  useEffect(() => {
+    void loadSettings().then((loaded) => {
+      latestSettings.current = loaded.settings;
+      setSettings(loaded.settings);
+      setAutostart(loaded.autostart);
+    });
+  }, []);
+
+  useEffect(() => {
+    applyTheme(settings.theme);
+    if (settings.theme !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => applyTheme("system");
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [settings.theme]);
+
+  const changeSettings = (patch: Partial<Settings>) => {
+    // Built from the latest saved value, so two quick changes cannot overwrite each other.
+    const next = { ...latestSettings.current, ...patch };
+    latestSettings.current = next;
+    setSettings(next);
+    void saveSettings(next);
+  };
+
+  const changeAutostart = async (on: boolean): Promise<string | null> => {
+    try {
+      const result = await request<{ applied: boolean; message: string }>("autostart", on ? "on" : "off");
+      if (result.applied) setAutostart(on);
+      return result.applied ? null : result.message;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  };
+
+  const every = intervals(settings.refresh);
+  const status = usePolled<StatusReport>("status", every.status);
+  const apps = usePolled<AppInfo[]>("apps", every.apps);
+  const services = usePolled<ServiceInfo[]>("services", every.services, tab === "services");
 
   const needle = query.trim().toLowerCase();
   const visibleApps = useMemo(
-    () => (apps.data ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle) || a.publisher?.toLowerCase().includes(needle)),
-    [apps.data, needle],
+    () =>
+      (apps.data ?? []).filter(
+        (a) => (settings.showProtected || !a.isProtected) && (!needle || a.name.toLowerCase().includes(needle) || a.publisher?.toLowerCase().includes(needle)),
+      ),
+    [apps.data, needle, settings.showProtected],
   );
   const visibleServices = useMemo(
     () => (services.data ?? []).filter((s) => !needle || s.displayName.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle)),
@@ -396,6 +464,13 @@ export default function App() {
         {status.error && <Badge variant="destructive">Agent offline</Badge>}
         <div className="flex-1" />
         <Button
+          aria-label={view === "settings" ? "Back" : "Settings"}
+          title={view === "settings" ? "Back" : "Settings"}
+          onClick={() => setView(view === "settings" ? "main" : "settings")}
+        >
+          {view === "settings" ? <ArrowLeft className="size-3.5" /> : <SettingsIcon className="size-3.5" />}
+        </Button>
+        <Button
           aria-label="Refresh"
           onClick={refresh}
         >
@@ -403,11 +478,16 @@ export default function App() {
         </Button>
       </header>
 
+      {view === "settings" && (
+        <SettingsView settings={settings} onChange={changeSettings} autostart={autostart} onAutostart={changeAutostart} status={status.data} />
+      )}
+      {view === "main" && (
+        <>
       <div className="space-y-2 px-3">
         {status.data ? (
           <>
-            <Sensors status={status.data} onChanged={refresh} />
-            <Memory status={status.data} onChanged={refresh} />
+            {settings.showSensors && <Sensors status={status.data} onChanged={refresh} pairPower={settings.pairWindowsPowerMode} />}
+            {settings.showMemory && <Memory status={status.data} onChanged={refresh} />}
           </>
         ) : (
           <Card className="text-muted-foreground px-3 py-6 text-center text-xs">
@@ -435,8 +515,8 @@ export default function App() {
 
       <Card className="m-3 mt-2 min-h-0 flex-1 overflow-hidden">
         <ul className="h-full overflow-y-auto">
-          {tab === "apps" && visibleApps.map((app) => <AppRow key={app.key} app={app} share={app.privateBytes / largest} onChanged={refresh} />)}
-          {tab === "services" && visibleServices.map((service) => <ServiceRow key={service.name} service={service} onChanged={refresh} />)}
+          {tab === "apps" && visibleApps.map((app) => <AppRow key={app.key} app={app} share={app.privateBytes / largest} onChanged={refresh} confirm={settings.confirmStop} />)}
+          {tab === "services" && visibleServices.map((service) => <ServiceRow key={service.name} service={service} onChanged={refresh} confirm={settings.confirmStop} />)}
           {((tab === "apps" && apps.data && visibleApps.length === 0) || (tab === "services" && services.data && visibleServices.length === 0)) && (
             <li className="text-muted-foreground px-3 py-6 text-center text-xs">Nothing matches "{query}".</li>
           )}
@@ -445,6 +525,8 @@ export default function App() {
           )}
         </ul>
       </Card>
+        </>
+      )}
     </div>
   );
 }

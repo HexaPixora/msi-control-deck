@@ -19,6 +19,7 @@ public partial class PanelWindow : Window
 
     private readonly AgentClient _agent = new();
     private bool _webReady;
+    private bool _keepOpen = SettingsStore.KeepOpen;
     private DateTime _hiddenAt = DateTime.MinValue;
 
     public PanelWindow()
@@ -26,7 +27,7 @@ public partial class PanelWindow : Window
         InitializeComponent();
         Deactivated += (_, _) =>
         {
-            if (!Pinned)
+            if (!Pinned && !_keepOpen)
             {
                 HidePanel();
             }
@@ -139,6 +140,20 @@ public partial class PanelWindow : Window
             {
                 var dataUrl = await Task.Run(() => ExecutableIcons.GetDataUrl(arg));
                 Reply(new { id, ok = true, data = dataUrl });
+                return;
+            }
+
+            if (command == "get-settings")
+            {
+                Reply(new { id, ok = true, data = new { settings = SettingsStore.Load(), autostart = SettingsStore.Autostart } });
+                return;
+            }
+
+            if (command == "set-settings")
+            {
+                var saved = SettingsStore.Save(arg);
+                _keepOpen = SettingsStore.KeepOpen;
+                Reply(new { id, ok = saved, data = saved, error = saved ? null : "settings could not be saved" });
                 return;
             }
 

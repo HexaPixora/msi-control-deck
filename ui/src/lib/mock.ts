@@ -101,6 +101,10 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       status.firmware.state!.performanceMode = _arg === "highest" ? "Highest" : _arg === "balanced" ? "Middle" : "LowPower";
       return { applied: true, message: "Performance mode changed." };
     })(),
+    "get-settings": { settings: JSON.parse(localStorage.getItem("cd-settings") ?? "{}"), autostart: localStorage.getItem("cd-autostart") !== "off" },
+    "set-settings": command !== "set-settings" ? null : (localStorage.setItem("cd-settings", _arg ?? "{}"), true),
+    autostart: command !== "autostart" ? null : (localStorage.setItem("cd-autostart", _arg ?? "on"), { applied: true, message: "" }),
+    "gpu-switch": { available: true, error: null, switchSupported: true, integratedSupported: true, discreteSupported: false, currentMode: 0 },
     "free-memory": { freed: true, message: "Freed 2.1 GB.", freedBytes: 2.1 * GB, failures: [] },
     "stop-service": { stopped: true, message: `${_arg} stopped.` },
   };

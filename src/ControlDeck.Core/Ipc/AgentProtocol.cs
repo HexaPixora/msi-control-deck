@@ -37,15 +37,21 @@ public static class AgentProtocol
     /// <summary>Argument: "on" or "off". The only firmware write exposed; no address or value crosses the pipe.</summary>
     public const string CoolerBoost = "cooler-boost";
 
-    /// <summary>Argument: "highest", "balanced" or "low-power". Also sets the matching Windows power mode.</summary>
+    /// <summary>
+    /// Argument: "highest", "balanced" or "low-power". Also sets the matching
+    /// Windows power mode unless ";firmware-only" is appended.
+    /// </summary>
     public const string PerformanceMode = "performance-mode";
+
+    /// <summary>Argument: "on" or "off". Adds or removes the tray app's start-with-Windows entry.</summary>
+    public const string Autostart = "autostart";
 
     public static readonly IReadOnlySet<string> ReadCommands =
         new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch };
 
     /// <summary>Commands that change the system. Only the tray app may send these.</summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
