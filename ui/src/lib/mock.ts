@@ -1,0 +1,86 @@
+import type { AppInfo, ServiceInfo, StatusReport } from "./types";
+
+// Sample data for running the UI in a browser without the tray host.
+
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+
+const status: StatusReport = {
+  firmware: {
+    available: true,
+    error: null,
+    readAt: new Date().toISOString(),
+    state: {
+      interfaceMajor: 2,
+      interfaceMinor: 8,
+      controllerVersion: "15K1IMS1.113",
+      cpuTemperatureC: 71,
+      gpuTemperatureC: 58,
+      fanRpm: 3120,
+      performanceMode: "Highest",
+      fanMode: "Auto",
+      coolerBoost: false,
+      superBattery: false,
+      chargeLimitPercent: 100,
+      isVerifiedController: true,
+    },
+  },
+  memory: {
+    totalBytes: 15.7 * GB,
+    availableBytes: 3.3 * GB,
+    usedBytes: 12.4 * GB,
+    commitUsedBytes: 22.4 * GB,
+    commitLimitBytes: 31.4 * GB,
+    systemCacheBytes: 1.6 * GB,
+  },
+  processCount: 328,
+  agentVersion: "sample",
+  elevated: true,
+};
+
+const app = (name: string, publisher: string, mb: number, procs: number, extra: Partial<AppInfo> = {}): AppInfo => ({
+  key: name,
+  name,
+  publisher,
+  exePath: `C:\\Program Files\\${name}\\${name}.exe`,
+  processCount: procs,
+  privateBytes: mb * MB,
+  workingSetBytes: mb * MB * 0.6,
+  isProtected: false,
+  pids: Array.from({ length: procs }, (_, i) => 1000 + i),
+  services: [],
+  ...extra,
+});
+
+const apps: AppInfo[] = [
+  app("Firefox", "Mozilla Corporation", 4721, 28),
+  app("Visual Studio Code", "Microsoft Corporation", 2667, 21),
+  app("Docker Desktop", "Docker Inc.", 516, 6, { services: ["com.docker.service"] }),
+  app("Slack", "Slack Technologies", 685, 7),
+  app("Antimalware Service Executable", "Microsoft Corporation", 492, 1, { isProtected: true, services: ["WinDefend"] }),
+  app("Host Process for Windows Services", "Microsoft Corporation", 482, 82, { isProtected: true }),
+  app("NVIDIA Container", "NVIDIA Corporation", 261, 7, { services: ["NVDisplay.ContainerLocalSystem", "NvContainerLocalSystem"] }),
+  app("MSI Foundation Service", "Micro-Star International", 149, 1, { services: ["MSI Foundation Service"] }),
+  app("Nahimic service", "Nahimic", 38, 1, { services: ["NahimicService"] }),
+].sort((a, b) => b.privateBytes - a.privateBytes);
+
+const services: ServiceInfo[] = [
+  ["NahimicService", "Nahimic service", "Auto"],
+  ["NVDisplay.ContainerLocalSystem", "NVIDIA Display Container LS", "Auto"],
+  ["com.docker.service", "Docker Desktop Service", "Manual"],
+  ["WinDefend", "Microsoft Defender Antivirus Service", "Auto"],
+  ["Spooler", "Print Spooler", "Auto"],
+  ["WSearch", "Windows Search", "Auto"],
+].map(([name, displayName, startMode], i) => ({
+  name,
+  displayName,
+  startMode,
+  processId: 2000 + i,
+  exePath: null,
+  description: null,
+}));
+
+export function mockReply(command: string, _arg?: string): Promise<unknown> {
+  const data: Record<string, unknown> = { status, apps, services, icon: null };
+  return new Promise((resolve) => setTimeout(() => resolve(data[command] ?? null), 120));
+}
