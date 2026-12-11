@@ -21,6 +21,15 @@ public sealed record ServiceInfo(
     string? Description,
     bool IsProtected = false);
 
+/// <summary>Outcome of a Free RAM request, with memory sampled before and after.</summary>
+public sealed record FreeMemoryResult(
+    bool Freed,
+    string Message,
+    long FreedBytes,
+    MemoryOverview Before,
+    MemoryOverview After,
+    IReadOnlyList<string> Failures);
+
 /// <summary>What happened when an app or service was asked to stop.</summary>
 public sealed record StopResult(
     bool Stopped,

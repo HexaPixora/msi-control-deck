@@ -51,6 +51,13 @@ export interface ServiceInfo {
   isProtected: boolean;
 }
 
+export interface FreeMemoryResult {
+  freed: boolean;
+  message: string;
+  freedBytes: number;
+  failures: string[];
+}
+
 export interface StopResult {
   stopped: boolean;
   message: string;

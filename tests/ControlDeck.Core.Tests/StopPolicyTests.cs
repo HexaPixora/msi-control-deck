@@ -40,6 +40,7 @@ public class StopPolicyTests
     {
         Assert.Contains(AgentProtocol.StopApp, AgentProtocol.ChangeCommands);
         Assert.Contains(AgentProtocol.StopService, AgentProtocol.ChangeCommands);
+        Assert.Contains(AgentProtocol.FreeMemory, AgentProtocol.ChangeCommands);
         Assert.Empty(AgentProtocol.ReadCommands.Intersect(AgentProtocol.ChangeCommands));
         Assert.False(AgentProtocol.IsKnown("shutdown"));
     }

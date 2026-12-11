@@ -20,6 +20,7 @@ public sealed class PipeServer(
     FirmwareMonitor firmware,
     SystemInspector inspector,
     ProcessStopper stopper,
+    MemoryCleaner memoryCleaner,
     ILogger<PipeServer> logger)
     : BackgroundService
 {
@@ -139,6 +140,7 @@ public sealed class PipeServer(
                 AgentProtocol.Services => AgentResponse.Success(request.Id, BuildServices()),
                 AgentProtocol.StopApp => AgentResponse.Success(request.Id, StopApp(request.Arg)),
                 AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
+                AgentProtocol.FreeMemory => AgentResponse.Success(request.Id, FreeMemory()),
                 _ => AgentResponse.Failure(request.Id, "unknown command"),
             };
         }
@@ -192,6 +194,13 @@ public sealed class PipeServer(
         logger.LogInformation(
             "Stop app {App}: stopped={Stopped}, processes={Count}, services={Services}, failures={Failures}.",
             app.Name, result.Stopped, result.ProcessesEnded, string.Join(",", result.ServicesStopped), string.Join(" | ", result.Failures));
+        return result;
+    }
+
+    private FreeMemoryResult FreeMemory()
+    {
+        var result = memoryCleaner.Free();
+        logger.LogInformation("Free memory: freed={Freed} bytes={Bytes} {Message}", result.Freed, result.FreedBytes, result.Message);
         return result;
     }
 
