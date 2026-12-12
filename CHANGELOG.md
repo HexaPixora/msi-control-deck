@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.0.0...v1.1.0) (2026-12-12)
+
+
+### Features
+
+* show each game's title and logo ([#42](https://github.com/HexaPixora/msi-control-deck/issues/42)) ([214b39d](https://github.com/HexaPixora/msi-control-deck/commit/214b39d1436044dd9263a509faec9847855e7344))
+
+
+### Bug Fixes
+
+* keep the chosen settings after a restart, an update and sleep ([#41](https://github.com/HexaPixora/msi-control-deck/issues/41)) ([e7398c8](https://github.com/HexaPixora/msi-control-deck/commit/e7398c85e19a60774bf7a6dba667f38b69132893))
+
 ## [1.0.0](https://github.com/HexaPixora/msi-control-deck/compare/v0.9.0...v1.0.0) (2026-12-11)
 
 
