@@ -228,7 +228,7 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
       status.firmware.state!.performanceMode = _arg === "highest" ? "Highest" : _arg === "balanced" ? "Middle" : "LowPower";
       return { applied: true, message: "Performance mode changed." };
     })(),
-    "get-settings": { settings: JSON.parse(localStorage.getItem("cd-settings") ?? "{}"), autostart: localStorage.getItem("cd-autostart") !== "off" },
+    "get-settings": { settings: JSON.parse(localStorage.getItem("cd-settings") ?? "{}"), autostart: localStorage.getItem("cd-autostart") !== "off", version: "0.7.1" },
     "set-settings": command !== "set-settings" ? null : (localStorage.setItem("cd-settings", _arg ?? "{}"), true),
     autostart: command !== "autostart" ? null : (localStorage.setItem("cd-autostart", _arg ?? "on"), { applied: true, message: "" }),
     "charge-limit": command !== "charge-limit" ? null : (() => {

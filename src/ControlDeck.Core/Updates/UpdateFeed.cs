@@ -65,6 +65,15 @@ public static partial class UpdateFeed
         }
     }
 
+    /// <summary>
+    /// How long an answer is used instead of asking again. GitHub allows few
+    /// anonymous requests per hour for a whole network address, so a release is
+    /// kept for a few minutes and a refusal for an hour. Any other problem is not
+    /// kept: the next check asks again.
+    /// </summary>
+    public static TimeSpan ReuseFor(bool found, bool limited) =>
+        limited ? TimeSpan.FromHours(1) : found ? TimeSpan.FromMinutes(5) : TimeSpan.Zero;
+
     public static bool IsNewer(string candidate, string current) =>
         Version.TryParse(candidate, out var a) && Version.TryParse(current, out var b) && a > b;
 

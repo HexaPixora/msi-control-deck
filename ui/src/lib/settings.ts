@@ -105,9 +105,11 @@ export const defaultSettings: Settings = {
 export interface SettingsReply {
   settings: Partial<Settings> | null;
   autostart: boolean;
+  /** The version of the app that is running. */
+  version?: string;
 }
 
-export async function loadSettings(): Promise<{ settings: Settings; autostart: boolean }> {
+export async function loadSettings(): Promise<{ settings: Settings; autostart: boolean; version: string | null }> {
   try {
     const reply = await request<SettingsReply>("get-settings");
     const settings = { ...defaultSettings, ...(reply.settings ?? {}) };
@@ -118,9 +120,9 @@ export async function loadSettings(): Promise<{ settings: Settings; autostart: b
     settings.tempAlert = { ...defaultTempAlert, ...(settings.tempAlert ?? {}) };
     settings.powerSource = { ...defaultPowerSource, ...(settings.powerSource ?? {}) };
     if (settings.screenColour !== "warm") settings.screenColour = "default";
-    return { settings, autostart: reply.autostart };
+    return { settings, autostart: reply.autostart, version: reply.version ?? null };
   } catch {
-    return { settings: defaultSettings, autostart: true };
+    return { settings: defaultSettings, autostart: true, version: null };
   }
 }
 
