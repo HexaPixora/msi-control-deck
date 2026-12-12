@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.0...v1.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* show the running version after an update ([#46](https://github.com/HexaPixora/msi-control-deck/issues/46)) ([2a1aabe](https://github.com/HexaPixora/msi-control-deck/commit/2a1aabe2fb2cfe03d37d773a8b021cbfb5d34141))
+
 ## [1.1.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.0.0...v1.1.0) (2026-12-12)
 
 
