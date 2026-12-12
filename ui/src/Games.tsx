@@ -1,8 +1,10 @@
 import { Gamepad2, ListChecks, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { IconOrLetter } from "@/AppIcon";
 import { GameModeSettingsBlock, GamePickers } from "@/GameMode";
 import { Button, Input, Section, Switch } from "@/components/ui";
 import type { LagDetective } from "@/LagReport";
+import { gameInfo, gameTitle } from "@/lib/games";
 import { normalizeGame } from "@/lib/lag";
 import { useNotify } from "@/lib/notify";
 import type { Settings } from "@/lib/settings";
@@ -34,19 +36,26 @@ function GamesList({ lag, more }: { lag: LagDetective; more?: React.ReactNode })
         When one of these runs, the lag detective records the session on its own and stops shortly after the game closes.
       </div>
       {games.map((game) => (
-        <div key={game} className="flex items-center gap-3 border-b px-4 py-1.5">
-          <span className="min-w-0 flex-1 truncate font-medium">{game}.exe</span>
+        <div key={game} className="flex items-center gap-3 border-b px-4 py-2">
+          <IconOrLetter src={gameInfo(game)?.icon ?? null} name={gameTitle(game)} className="size-9" />
+          <div className="min-w-0 flex-1" title={gameInfo(game)?.path ?? undefined}>
+            <div className="truncate font-medium">{gameTitle(game)}</div>
+            <div className="text-muted-foreground truncate text-xs">
+              {game}.exe{gameInfo(game) && !gameInfo(game)?.path && " · title and logo appear after its next start"}
+            </div>
+          </div>
           <Button
-            aria-label={`Remove ${game}.exe`}
+            aria-label={`Remove ${gameTitle(game)}`}
             title="Remove"
             className="text-muted-foreground hover:text-destructive size-7 shrink-0 px-0"
             disabled={!ready}
-            onClick={() => void lag.setGames(games.filter((g) => g !== game), `${game}.exe removed from Games`)}
+            onClick={() => void lag.setGames(games.filter((g) => g !== game), `${gameTitle(game)} removed from Games`)}
           >
             <Trash2 className="size-3.5" />
           </Button>
         </div>
       ))}
+      {lag.status && games.length === 0 && <div className="text-muted-foreground border-b px-4 py-6 text-center">No games yet. Add a running one, or browse to its .exe.</div>}
       <div className="space-y-2 px-4 py-2.5">
         <form
           className="flex gap-1.5"

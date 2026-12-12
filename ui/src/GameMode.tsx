@@ -1,5 +1,6 @@
 import { FolderOpen, Gamepad2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AppIcon } from "@/AppIcon";
 import { Button, Switch } from "@/components/ui";
 import type { LagDetective } from "@/LagReport";
 import { request } from "@/lib/bridge";
@@ -119,7 +120,7 @@ function RunningPicker({
         {choices.map((app) => (
           <li key={app.key}>
             <button className="focus-inset hover:bg-accent/60 flex w-full items-center gap-2 px-4 py-1.5 text-left" onClick={() => onPick(app)}>
-              <Plus className="text-muted-foreground size-3 shrink-0" />
+              <AppIcon path={app.exePath} name={app.name} className="size-5" />
               <span className="truncate">{app.name}</span>
               <span className="text-muted-foreground ml-auto truncate pl-2 text-xs">{exeName(app.exePath!)}</span>
             </button>
@@ -163,18 +164,20 @@ export function GamePickers({ lag }: { lag: LagDetective }) {
   const games = lag.status?.games ?? [];
   const ready = lag.status !== null && !lag.busy;
 
-  const addGame = async (path: string) => {
+  const addGame = async (path: string, title: string) => {
     const name = normalizeGame(exeName(path));
     if (games.includes(name)) return notify(`${name}.exe is already on the list`, "warn");
     if (games.length >= maxGames) return notify(`The list holds up to ${maxGames} games`, "warn");
-    await lag.setGames([...games, name], `${name}.exe added to Games`);
+    // First, so the new row has its title and logo at once.
+    await request("game-added", path).catch(() => undefined);
+    await lag.setGames([...games, name], `${title} added to Games`);
     await request("game-gpu-prefer", path).catch((e) => notify(e instanceof Error ? e.message : String(e), "warn"));
   };
 
   const browse = async () => {
     try {
       const picked = await request<{ path: string; name: string } | null>("pick-exe", undefined, 10 * 60 * 1000);
-      if (picked) await addGame(picked.path);
+      if (picked) await addGame(picked.path, picked.name);
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), "warn");
     }
@@ -195,7 +198,7 @@ export function GamePickers({ lag }: { lag: LagDetective }) {
         <RunningPicker
           className="rounded-md border"
           skip={(app) => games.includes(normalizeGame(exeName(app.exePath!)))}
-          onPick={(app) => void addGame(app.exePath!)}
+          onPick={(app) => void addGame(app.exePath!, app.name)}
           onClose={() => setPicking(false)}
         />
       )}

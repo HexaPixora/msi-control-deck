@@ -171,6 +171,14 @@ export interface FnKeyRegisters {
   speakerLightRaw: number | null;
 }
 
+/** A listed game as found on this laptop; title, path and icon are null when it was not found. */
+export interface GameInfo {
+  exe: string;
+  title: string | null;
+  path: string | null;
+  icon: string | null;
+}
+
 export interface GameModeStatus {
   enabled: boolean;
   active: boolean;

@@ -2,6 +2,7 @@ import { Activity, ChevronRight, Circle, LoaderCircle, Square, Thermometer } fro
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Collapsible, Progress } from "@/components/ui";
 import { request } from "@/lib/bridge";
+import { gameTitle } from "@/lib/games";
 import { clock, duration, percent, reportOutcome, type CoolingCheckResult, type LagReport, type LagStatus } from "@/lib/lag";
 import { useNotify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export function useLagDetective() {
       setStatus(next);
       if (!announce || was === null || was === next.recording) return;
       // Started or stopped on its own: a listed game opened or closed.
-      if (next.recording) notify(next.game ? `Recording started: ${next.game} is running` : "Recording started");
+      if (next.recording) notify(next.game ? `Recording started: ${gameTitle(next.game)} is running` : "Recording started");
       else notify(`Report ready: ${reportOutcome(next.lastReport)}`);
     },
     [notify],
@@ -172,7 +173,7 @@ function Report({ report, live }: { report: LagReport; live: boolean }) {
     <div>
       <div className="flex items-center gap-2 border-b px-4 py-2">
         <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{live ? "So far" : report.game ? report.game : "Last session"}</div>
+          <div className="truncate font-medium">{live ? "So far" : report.game ? gameTitle(report.game) : "Last session"}</div>
           <div className="text-muted-foreground text-xs">
             {duration(report.totalSeconds)}
             {!live && ` · ${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`}
@@ -228,7 +229,7 @@ function Report({ report, live }: { report: LagReport; live: boolean }) {
 
 /** "eldenring or cs2", "eldenring, cs2 or 3 more", with the names stressed. */
 function gameNames(games: string[]) {
-  const name = (game: string) => <span className="text-foreground font-medium">{game}</span>;
+  const name = (game: string) => <span className="text-foreground font-medium">{gameTitle(game)}</span>;
   if (games.length === 1) return name(games[0]);
   if (games.length === 2)
     return (
@@ -251,7 +252,7 @@ function LagBody({ lag, onGames }: { lag: LagDetective; onGames: () => void }) {
 
   const hint = recording
     ? status?.mode === "auto" && status.game
-      ? `Recording while ${status.game} runs. It stops shortly after the game closes.`
+      ? `Recording while ${gameTitle(status.game)} runs. It stops shortly after the game closes.`
       : "Recording. Play as usual, then press Stop."
     : report
       ? "Press Record before you play again, or let one of your games start it."
@@ -316,11 +317,11 @@ function lagSummary(lag: LagDetective, elapsed: number): React.ReactNode {
       <span className="inline-flex items-center gap-1.5">
         <span aria-hidden className="bg-destructive size-1.5 shrink-0 animate-pulse rounded-full" />
         <span className="tabular-nums">Recording {clock(elapsed)}</span>
-        <span>· {status.mode === "auto" && status.game ? status.game : "until you stop it"}</span>
+        <span>· {status.mode === "auto" && status.game ? gameTitle(status.game) : "until you stop it"}</span>
       </span>
     );
   const last = status.lastReport;
-  if (last) return `Last: ${last.game ?? "session"} · ${duration(last.totalSeconds)} · ${reportOutcome(last)}`;
+  if (last) return `Last: ${last.game ? gameTitle(last.game) : "session"} · ${duration(last.totalSeconds)} · ${reportOutcome(last)}`;
   return status.games.length ? "Waiting for one of your games" : "Not used yet";
 }
 

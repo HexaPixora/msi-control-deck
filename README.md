@@ -40,6 +40,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 **Games**
 
+- **Your games:** pick a game by its .exe or from the running apps. The list shows its title and logo, read from the game's own file.
 - **Game Mode:** when a game on your list starts, it applies a gaming profile and can shut down WSL, close apps and free memory. When the game ends, your earlier settings come back.
 - The lag detective records the same games on its own.
 
@@ -52,7 +53,8 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 **Settings**
 
-- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it. After start-up and sleep, the last mode, charge limit and fan curve chosen in Control Deck are put back.
+- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it.
+- **Your choices stay:** the mode, charge limit, cooling and fan curve you chose are put back after a restart, an update and sleep, also when MSI Center writes its own over them.
 - **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
 - **This laptop:** each internal drive with Windows' own health verdict, then model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.
 - Theme, start with Windows, ask before stopping, what is shown, and refresh speed.
