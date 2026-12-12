@@ -1,7 +1,7 @@
 // Shapes of the agent's lag recorder and cooling check (see LagModels.cs and CoolingCheck.cs).
 
 export interface LagFinding {
-  /** cpu-heat, cpu-limit, gpu-heat, gpu-power, memory or background */
+  /** cpu-heat, cpu-limit, gpu-heat, gpu-power, memory, disk-reads or background */
   cause: string;
   severity: "high" | "medium" | "low";
   share: number;
@@ -44,10 +44,14 @@ export interface LagReport {
     averageHardFaultsPerSecond: number | null;
     peakHardFaultsPerSecond: number | null;
     totalBytes: number;
+    /** Heavy reading from the drive while memory was not full; missing in reports from before 1.1.2. */
+    heavyReadShare?: number;
   };
   worstMinutes: { minute: number; startsAt: string; problemShare: number; mainCause: string; cpuTemperatureC: number | null; gpuTemperatureC: number | null }[];
   topBackground: { name: string; averageCpuPercent: number }[];
   findings: LagFinding[];
+  /** Missing in reports from before 1.1.2. */
+  fan?: { maxRpm: number | null; fullShareWhileHot: number | null } | null;
 }
 
 export interface LagStatus {

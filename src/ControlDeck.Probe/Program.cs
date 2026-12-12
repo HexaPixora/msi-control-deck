@@ -31,15 +31,17 @@ if (args is ["lag", var secondsText] && int.TryParse(secondsText, out var second
     {
         await Task.Delay(1000);
         double? cpuTemperature = null;
+        int? fanRpm = null;
         var status = await agent.SendAsync("status", TimeSpan.FromSeconds(3));
         if (status.Ok && status.Data is { } data &&
             data.TryGetProperty("firmware", out var fw) && fw.TryGetProperty("state", out var st) &&
             st.ValueKind == System.Text.Json.JsonValueKind.Object)
         {
             cpuTemperature = st.GetProperty("cpuTemperatureC").GetInt32();
+            fanRpm = st.GetProperty("fanRpm").GetInt32();
         }
 
-        var (sample, _) = sampler.Sample(cpuTemperature);
+        var (sample, _) = sampler.Sample(cpuTemperature, fanRpm);
         samples.Add(sample);
         Console.Error.WriteLine($"{i + 1,3}s CPU {sample.CpuTemperatureC} C {sample.CpuSpeedMhz} MHz limit {sample.CpuLimitPercent}% busy {sample.CpuBusyPercent}% | GPU {sample.GpuTemperatureC} C {sample.GpuPowerW} W {sample.GpuClockMhz} MHz {sample.GpuUtilizationPercent}% {sample.GpuReasons} | RAM {sample.MemoryUsedBytes / 1048576} MB faults {sample.HardFaultsPerSecond}/s | {string.Join(", ", sample.TopProcesses.Take(3).Select(p => $"{p.Name} {p.CpuPercent}%"))}");
     }

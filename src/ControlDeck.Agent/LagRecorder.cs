@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ControlDeck.Core.Firmware;
 using ControlDeck.Core.Ipc;
 using ControlDeck.Core.Performance;
 using ControlDeck.Windows.Inspection;
@@ -25,7 +26,7 @@ public sealed class LagRecorder(
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan GameGoneAfter = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan CpuTemperatureMaxAge = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan FirmwareMaxAge = TimeSpan.FromSeconds(15);
     private const int GameCheckEvery = 5; // seconds between game checks while idle
 
     private static readonly JsonSerializerOptions FileJson = new(AgentProtocol.Json) { WriteIndented = true };
@@ -49,7 +50,8 @@ public sealed class LagRecorder(
     private sealed class Session(string mode, string? game)
     {
         public string Mode { get; } = mode;
-        public string? Game { get; } = game;
+        /// <summary>Filled in later for a recording started by hand, once a listed game is seen running.</summary>
+        public string? Game { get; set; } = game;
         public DateTimeOffset StartedAt { get; } = DateTimeOffset.Now;
         public List<LagSample> Samples { get; } = [];
         public bool Trimmed { get; set; }
@@ -97,11 +99,9 @@ public sealed class LagRecorder(
         {
             if (_session is { } session)
             {
-                if (session.Mode == "auto")
-                {
-                    // Do not start again straight away while the same game is still open.
-                    _suppressedGame = session.Game;
-                }
+                // Do not start again straight away while the same game is still open:
+                // the new recording would replace the report just made.
+                _suppressedGame = session.Game;
 
                 Finish(session);
             }
@@ -199,12 +199,18 @@ public sealed class LagRecorder(
         {
             if (_session is { } session)
             {
-                var (sample, running) = Sampler.Sample(CpuTemperature());
+                var (sample, running) = Sampler.Sample(CpuTemperature(), FanRpm());
                 session.Samples.Add(sample);
                 if (session.Samples.Count > MaxSamples)
                 {
                     session.Samples.RemoveRange(0, session.Samples.Count - MaxSamples);
                     session.Trimmed = true;
+                }
+
+                if (session.Game is null && GameList.FindRunning(running, Games) is { } seen)
+                {
+                    session.Game = seen;
+                    logger.LogInformation("The recording started by hand is for {Game}.", seen);
                 }
 
                 if (session.Mode == "auto" && session.Game is { } game)
@@ -279,15 +285,21 @@ public sealed class LagRecorder(
             report.TotalSeconds, report.SampleCount, report.Findings.Count);
     }
 
-    private static LagReport Report(Session session, DateTimeOffset endedAt) =>
-        LagAnalyzer.Build(session.Samples, session.Game, session.StartedAt, endedAt, session.Trimmed);
+    // A recording started by hand can span several games, so none of the listed ones counts as background there.
+    private LagReport Report(Session session, DateTimeOffset endedAt) =>
+        LagAnalyzer.Build(
+            session.Samples, session.Game, session.StartedAt, endedAt, session.Trimmed,
+            session.Mode == "manual" ? Games : null);
 
-    private double? CpuTemperature() =>
+    private FirmwareState? FreshState() =>
         firmware.Latest is { Available: true, State: { } state, ReadAt: { } readAt } &&
-        DateTimeOffset.Now - readAt <= CpuTemperatureMaxAge &&
-        state.CpuTemperatureC > 0
-            ? state.CpuTemperatureC
+        DateTimeOffset.Now - readAt <= FirmwareMaxAge
+            ? state
             : null;
+
+    private double? CpuTemperature() => FreshState() is { CpuTemperatureC: > 0 } state ? state.CpuTemperatureC : null;
+
+    private int? FanRpm() => FreshState()?.FanRpm;
 
     private IReadOnlyList<string> LoadGames()
     {
