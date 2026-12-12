@@ -150,7 +150,7 @@ public sealed class LagRecorder(
             Thread.Sleep(Interval);
             var (busy, _, _) = load.Sample();
             var (gpu, _) = NvidiaSmi.ReadOnce(TimeSpan.FromSeconds(5));
-            readings.Add(new CoolingReading(CpuTemperature(), busy, gpu?.TemperatureC, gpu?.UtilizationPercent));
+            readings.Add(new CoolingReading(CpuTemperature(), busy, gpu?.TemperatureC, gpu?.UtilizationPercent, FanRpm()));
         }
 
         var result = CoolingCheck.Evaluate(readings);

@@ -403,7 +403,7 @@ public class GameListTests
 
 public class CoolingCheckTests
 {
-    private static CoolingReading R(double? cpu, double? busy, double? gpu, int? gpuUse) => new(cpu, busy, gpu, gpuUse);
+    private static CoolingReading R(double? cpu, double? busy, double? gpu, int? gpuUse, int? fan = null) => new(cpu, busy, gpu, gpuUse, fan);
 
     [Fact]
     public void Hot_at_light_load_needs_service()
@@ -415,6 +415,46 @@ public class CoolingCheckTests
         Assert.True(result.CpuTooHot);
         Assert.True(result.GpuTooHot);
         Assert.Contains("thermal paste", result.Tip);
+    }
+
+    [Fact]
+    public void A_fan_at_full_speed_does_not_make_a_hot_laptop_healthy()
+    {
+        // Real readings on this laptop, with Cooler Boost on, that used to pass as healthy.
+        var result = CoolingCheck.Evaluate([R(83.5, 12.15, 67.875, 0, 7058)]);
+
+        Assert.Equal(CoolingVerdict.NeedsService, result.Verdict);
+        Assert.True(result.CpuTooHot);
+        Assert.True(result.GpuTooHot);
+        Assert.Equal(7058, result.FanRpm);
+        Assert.Contains("even with the fan at full speed", result.Message);
+        Assert.Contains("(over 80 °C)", result.Message);
+    }
+
+    [Theory]
+    [InlineData(7058)]
+    [InlineData(5000)]
+    public void Cool_with_a_fast_fan_is_not_called_healthy(int fan)
+    {
+        var result = CoolingCheck.Evaluate([R(60, 5, 50, 0, fan)]);
+
+        Assert.Equal(CoolingVerdict.FanFast, result.Verdict);
+        Assert.Contains("Cooler Boost off", result.Tip);
+    }
+
+    [Theory]
+    [InlineData(4999)]
+    [InlineData(0)]
+    [InlineData(null)]
+    public void Cool_with_a_normal_or_unread_fan_is_healthy(int? fan) =>
+        Assert.Equal(CoolingVerdict.Healthy, CoolingCheck.Evaluate([R(60, 5, 50, 0, fan)]).Verdict);
+
+    [Fact]
+    public void The_lower_limits_need_the_fan_at_full_speed()
+    {
+        Assert.Equal(CoolingVerdict.FanFast, CoolingCheck.Evaluate([R(83, 5, 60, 0, 6000)]).Verdict);
+        Assert.Equal(CoolingVerdict.NeedsService, CoolingCheck.Evaluate([R(86, 5, 60, 0, 6000)]).Verdict);
+        Assert.DoesNotContain("full speed", CoolingCheck.Evaluate([R(86, 5, 60, 0, 6000)]).Message);
     }
 
     [Fact]
