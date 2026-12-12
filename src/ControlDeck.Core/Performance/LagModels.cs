@@ -21,7 +21,8 @@ public sealed record LagSample(
     long MemoryUsedBytes,
     long MemoryTotalBytes,
     double? HardFaultsPerSecond,
-    IReadOnlyList<ProcessCpu> TopProcesses);
+    IReadOnlyList<ProcessCpu> TopProcesses,
+    int? FanRpm = null);
 
 public sealed record CpuSummary(
     // Share of the session (0 to 1) with the CPU hot or held back.
@@ -46,12 +47,20 @@ public sealed record GpuSummary(
     bool Available);
 
 public sealed record MemorySummary(
+    // Share of the session (0 to 1) with memory nearly full.
     double PressureShare,
     double AverageUsedShare,
     double PeakUsedShare,
     double? AverageHardFaultsPerSecond,
     double? PeakHardFaultsPerSecond,
-    long TotalBytes);
+    long TotalBytes,
+    // Share with heavy reading from the drive while memory was not full. Zero in reports from before 1.1.2.
+    double HeavyReadShare = 0);
+
+public sealed record FanSummary(
+    int? MaxRpm,
+    // Of the seconds with the CPU or graphics card too hot, the share with the fan already at full speed.
+    double? FullShareWhileHot);
 
 /// <summary>One minute of the session, counted from the start (minute 0 is the first).</summary>
 public sealed record WorstMinute(
@@ -80,7 +89,9 @@ public sealed record LagReport(
     MemorySummary Memory,
     IReadOnlyList<WorstMinute> WorstMinutes,
     IReadOnlyList<ProcessUse> TopBackground,
-    IReadOnlyList<LagFinding> Findings);
+    IReadOnlyList<LagFinding> Findings,
+    // Null in reports from before 1.1.2.
+    FanSummary? Fan = null);
 
 /// <summary>What the agent's recorder is doing, for the panel.</summary>
 public sealed record LagStatus(

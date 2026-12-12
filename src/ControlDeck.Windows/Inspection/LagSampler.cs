@@ -4,7 +4,7 @@ namespace ControlDeck.Windows.Inspection;
 
 /// <summary>
 /// Takes one second of lag readings from Windows and nvidia-smi. The CPU
-/// temperature is passed in, because it comes from the firmware reader the
+/// temperature and fan speed are passed in, because they come from the firmware reader the
 /// agent already runs. Reads only.
 /// </summary>
 public sealed class LagSampler(CpuMeter cpuMeter, LoadMeter loadMeter, SystemInspector inspector) : IDisposable
@@ -31,7 +31,7 @@ public sealed class LagSampler(CpuMeter cpuMeter, LoadMeter loadMeter, SystemIns
         _gpu = null;
     }
 
-    public (LagSample Sample, IReadOnlyList<string> Running) Sample(double? cpuTemperatureC)
+    public (LagSample Sample, IReadOnlyList<string> Running) Sample(double? cpuTemperatureC, int? fanRpm)
     {
         var (speed, limit, _) = cpuMeter.Sample();
         var (busy, hardFaults, _) = loadMeter.Sample();
@@ -64,7 +64,8 @@ public sealed class LagSampler(CpuMeter cpuMeter, LoadMeter loadMeter, SystemIns
             used,
             total,
             hardFaults,
-            top);
+            top,
+            fanRpm);
         return (sample, running);
     }
 

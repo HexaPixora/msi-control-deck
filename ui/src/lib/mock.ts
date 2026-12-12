@@ -112,7 +112,7 @@ const lagReport: LagReport = {
   trimmed: false,
   cpu: { throttledShare: 0.46, hotShare: 0.41, limitedShare: 0.12, averageTemperatureC: 92.4, maxTemperatureC: 96, averageSpeedMhz: 2210, lowestLimitPercent: 71, available: true },
   gpu: { cappedShare: 0.88, powerCapShare: 0.84, thermalShare: 0.33, averageTemperatureC: 79.1, maxTemperatureC: 84, averagePowerW: 43.6, averageClockMhz: 2205, averageUtilizationPercent: 91, available: true },
-  memory: { pressureShare: 0.18, averageUsedShare: 0.83, peakUsedShare: 0.94, averageHardFaultsPerSecond: 412, peakHardFaultsPerSecond: 3920, totalBytes: 15.7 * GB },
+  memory: { pressureShare: 0.18, averageUsedShare: 0.83, peakUsedShare: 0.94, averageHardFaultsPerSecond: 412, peakHardFaultsPerSecond: 3920, totalBytes: 15.7 * GB, heavyReadShare: 0.08 },
   worstMinutes: [
     { minute: 31, startsAt: "", problemShare: 1, mainCause: "gpu", cpuTemperatureC: 95.5, gpuTemperatureC: 83.6 },
     { minute: 12, startsAt: "", problemShare: 0.97, mainCause: "cpu", cpuTemperatureC: 95.8, gpuTemperatureC: 80.2 },
@@ -126,12 +126,14 @@ const lagReport: LagReport = {
   ],
   findings: [
     { cause: "gpu-power", severity: "high", share: 0.84, message: "The graphics card hit its power limit while busy for 84% of the session (about 44 W on average).", tip: "The power limit is fixed on this laptop. Keep the charger plugged in, lower graphics settings or cap the frame rate." },
-    { cause: "cpu-heat", severity: "high", share: 0.41, message: "CPU was at 95 °C or more for 41% of the session.", tip: "Clean the fans and vents or use a cooling stand. If that does not help, the thermal paste likely needs replacing." },
-    { cause: "gpu-heat", severity: "high", share: 0.33, message: "The graphics card slowed itself down because of heat while busy for 33% of the session.", tip: "Clean the fans or use a cooling stand, and turn on Cooler Boost while playing." },
-    { cause: "memory", severity: "medium", share: 0.18, message: "Memory was nearly full or being read back from disk for 18% of the session.", tip: "Close browsers, WSL or Docker and other heavy apps before playing, or use Free RAM." },
+    { cause: "cpu-heat", severity: "high", share: 0.41, message: "CPU was at 95 °C or more for 41% of the session, with the fan already at full speed.", tip: "The cooling cannot keep up, and no fan setting will change that. Have the fan and vents cleaned and the thermal paste replaced. Until then, cap the frame rate and lower the graphics settings." },
+    { cause: "gpu-heat", severity: "high", share: 0.33, message: "The graphics card slowed itself down because of heat while busy for 33% of the session, with the fan already at full speed.", tip: "Same cause and same fix as the CPU heat: the two share one fan." },
+    { cause: "memory", severity: "medium", share: 0.18, message: "Memory was nearly full for 18% of the session.", tip: "Close browsers, WSL or Docker and other heavy apps before playing, or use Free RAM." },
     { cause: "cpu-limit", severity: "medium", share: 0.12, message: "Windows held the CPU below full speed for 12% of the session.", tip: "Plug in the charger, choose the Highest performance mode while playing, and keep the CPU limit at 100%." },
     { cause: "background", severity: "medium", share: 0.062, message: "firefox used 6% of the CPU in the background.", tip: "Close firefox while playing, or stop it from the Apps list." },
+    { cause: "disk-reads", severity: "low", share: 0.08, message: "Windows read a lot from the drive for 8% of the session while memory was not full.", tip: "This is usually the game loading its files. If it stutters when you enter new areas, lower the texture quality." },
   ],
+  fan: { maxRpm: 7164, fullShareWhileHot: 0.93 },
 };
 
 // cs2 has a title and logo; the other games are not found, so they keep their file name and a letter.

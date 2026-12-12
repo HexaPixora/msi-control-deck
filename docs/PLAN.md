@@ -208,6 +208,9 @@ back, and roll back on failure. Applying the same profile twice changes nothing.
 
 ## 5. Removing MSI Center
 
+Done on 2026-12-12. What was removed, what has to stay and what is open:
+[REMOVING-MSI-CENTER.md](REMOVING-MSI-CENTER.md). The plan as written before:
+
 Only after the app has run all three profiles reliably for at least a week.
 
 What is lost with MSI Center and how it is covered:

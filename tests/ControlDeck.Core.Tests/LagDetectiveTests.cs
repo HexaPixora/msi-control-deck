@@ -157,19 +157,20 @@ public class LagAnalyzerTests
     }
 
     [Fact]
-    public void Memory_pressure_is_nearly_full_or_heavy_paging()
+    public void Memory_pressure_is_nearly_full_and_heavy_reading_is_counted_apart()
     {
         LagSample[] samples =
         [
             Sample(0, usedGb: 15),             // 94% used
-            Sample(1, usedGb: 8, faults: 1500), // paging hard
+            Sample(1, usedGb: 8, faults: 1500), // reading hard, memory has room
             Sample(2, usedGb: 8, faults: 999),
-            Sample(3, usedGb: 14),             // 87.5%: under the line
+            Sample(3, usedGb: 15, faults: 1500), // full: the reading is explained by that
         ];
 
         var report = LagAnalyzer.Build(samples, null, Start, Start.AddSeconds(4));
 
         Assert.Equal(0.5, report.Memory.PressureShare);
+        Assert.Equal(0.25, report.Memory.HeavyReadShare);
         Assert.Equal(15.0 / 16, report.Memory.PeakUsedShare);
         Assert.Equal(1500, report.Memory.PeakHardFaultsPerSecond);
         Assert.Equal(16 * Gb, report.Memory.TotalBytes);
@@ -241,6 +242,88 @@ public class LagAnalyzerTests
         Assert.Equal("CPU was at 95 °C or more for 40% of the session.", heat.Message);
         Assert.Contains("cooling stand", heat.Tip);
         Assert.All(report.Findings, f => Assert.False(string.IsNullOrWhiteSpace(f.Tip)));
+    }
+
+    /// <summary>
+    /// A real 15 minute session on this laptop: CPU at its limit, fan at full
+    /// speed, memory 76% used at most, and the game loading its files.
+    /// </summary>
+    private static LagSample[] HotGame(int? fanRpm) =>
+        Enumerable.Range(0, 100).Select(s => Sample(
+            s,
+            cpuC: s < 65 ? 95 : 90,
+            gpu: s < 22 ? GpuClockReasons.SoftwareThermal : GpuClockReasons.None,
+            usedGb: 12,
+            faults: s < 24 ? 5000 : 10,
+            top: [new ProcessCpu("RDR2", 24), new ProcessCpu("SearchIndexer", 3)]) with { FanRpm = fanRpm }).ToArray();
+
+    [Fact]
+    public void A_named_game_is_never_told_to_close_and_room_in_memory_is_not_blamed()
+    {
+        var report = LagAnalyzer.Build(HotGame(7058), "rdr2", Start, Start.AddSeconds(100));
+
+        Assert.Equal(["cpu-heat", "disk-reads", "gpu-heat"], report.Findings.Select(f => f.Cause));
+        Assert.Equal(0, report.Memory.PressureShare);
+        Assert.DoesNotContain(report.TopBackground, p => p.Name == "RDR2");
+        Assert.DoesNotContain(report.Findings, f => f.Message.Contains("RDR2") || f.Tip.Contains("RDR2"));
+    }
+
+    [Fact]
+    public void A_fan_at_full_speed_points_to_the_cooling_and_not_to_cooler_boost()
+    {
+        var report = LagAnalyzer.Build(HotGame(7058), "rdr2", Start, Start.AddSeconds(100));
+
+        Assert.Equal(new FanSummary(7058, 1), report.Fan);
+        var heat = report.Findings.Where(f => f.Cause is "cpu-heat" or "gpu-heat").ToArray();
+        Assert.Equal(2, heat.Length);
+        Assert.All(heat, f => Assert.EndsWith("with the fan already at full speed.", f.Message));
+        Assert.All(heat, f => Assert.DoesNotContain("Cooler Boost", f.Tip));
+        Assert.Contains("thermal paste", heat[0].Tip);
+    }
+
+    [Fact]
+    public void A_slower_fan_points_to_cooler_boost_first()
+    {
+        var report = LagAnalyzer.Build(HotGame(4660), "rdr2", Start, Start.AddSeconds(100));
+
+        var heat = report.Findings.Single(f => f.Cause == "cpu-heat");
+        Assert.DoesNotContain("full speed", heat.Message);
+        Assert.Contains("turn on Cooler Boost", heat.Tip);
+    }
+
+    [Fact]
+    public void Without_a_fan_reading_nothing_is_said_about_the_fan()
+    {
+        var report = LagAnalyzer.Build(HotGame(null), "rdr2", Start, Start.AddSeconds(100));
+
+        Assert.Equal(new FanSummary(null, null), report.Fan);
+        Assert.DoesNotContain("full speed", report.Findings.Single(f => f.Cause == "cpu-heat").Tip);
+    }
+
+    [Fact]
+    public void With_no_known_game_a_busy_app_may_be_the_game()
+    {
+        var report = LagAnalyzer.Build(HotGame(7058), null, Start, Start.AddSeconds(100));
+
+        var app = report.Findings.Single(f => f.Cause == "background");
+        Assert.Equal("low", app.Severity);
+        Assert.Equal("RDR2 used 24% of the CPU.", app.Message);
+        Assert.StartsWith("If RDR2 is your game, add it on the Games page", app.Tip);
+    }
+
+    [Fact]
+    public void A_report_saved_by_an_older_version_still_opens()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(
+            LagAnalyzer.Build(HotGame(7058), "rdr2", Start, Start.AddSeconds(100)), AgentProtocol.Json))!;
+        Assert.True(json.AsObject().Remove("fan"));
+        Assert.True(json["memory"]!.AsObject().Remove("heavyReadShare"));
+
+        var report = System.Text.Json.JsonSerializer.Deserialize<LagReport>(json.ToJsonString(), AgentProtocol.Json)!;
+
+        Assert.Null(report.Fan);
+        Assert.Equal(0, report.Memory.HeavyReadShare);
+        Assert.Equal(3, report.Findings.Count);
     }
 
     [Fact]
