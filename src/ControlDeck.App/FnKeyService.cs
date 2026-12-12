@@ -70,6 +70,10 @@ internal sealed class FnKeyService : IDisposable
     private int _modeSteps;
     private PerformanceMode? _wantedMode;
 
+    /// <summary>MSI writes the mode well within this; a further press starts the wait again.</summary>
+    private static readonly TimeSpan MsiModeDelay = TimeSpan.FromSeconds(3);
+    private int _msiModePresses;
+
     private string? _lastKey;
     private DateTimeOffset? _lastKeyAt;
 
@@ -168,7 +172,14 @@ internal sealed class FnKeyService : IDisposable
         _lastKey = key.Key == FnKey.Unknown ? $"code {key.Code}" : key.Key.ToString();
         _lastKeyAt = DateTimeOffset.Now;
 
-        switch (FnKeyPlanner.Plan(key, _settings, _msi))
+        var action = FnKeyPlanner.Plan(key, _settings, _msi);
+        if (key.Key == FnKey.ModeKey && action == FnAction.None && _msi.Center)
+        {
+            _ = KeepMsiModeAsync();
+            return;
+        }
+
+        switch (action)
         {
             case FnAction.ToggleMic:
                 var muted = AudioMute.ToggleMic();
@@ -264,6 +275,20 @@ internal sealed class FnKeyService : IDisposable
             _modeBusy = false;
             _wantedMode = null;
             _modeSteps = 0;
+        }
+    }
+
+    /// <summary>
+    /// MSI Center switches the mode for this press. Once it has, the agent records
+    /// the new mode as the user's choice, so a restart does not bring the old one back.
+    /// </summary>
+    private async Task KeepMsiModeAsync()
+    {
+        var press = ++_msiModePresses;
+        await Task.Delay(MsiModeDelay);
+        if (press == _msiModePresses)
+        {
+            await _agent.SendAsync(AgentProtocol.KeepMode, TimeSpan.FromSeconds(30));
         }
     }
 

@@ -46,8 +46,7 @@ public sealed class AutoBoostStore(ILogger<AutoBoostStore> logger)
             _current = settings;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Json));
+                ControlDeck.Core.Storage.SettingsFile.Write(FilePath, JsonSerializer.Serialize(settings, Json));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

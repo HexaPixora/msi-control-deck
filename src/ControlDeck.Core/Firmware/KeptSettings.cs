@@ -14,7 +14,9 @@ namespace ControlDeck.Core.Firmware;
 /// The last few fan tables Control Deck wrote, newest first, separated by ";".
 /// They tell its own curve in the controller from another program's.
 /// </param>
-public sealed record KeptSettings(string? Mode, bool PairWindowsPowerMode, int? ChargeLimit, string? FanCurve = null, string? FanTables = null)
+/// <param name="CoolerBoost">True while Cooler Boost is switched on by hand (cooling "Max"). The temperature rule keeps its own file.</param>
+public sealed record KeptSettings(
+    string? Mode, bool PairWindowsPowerMode, int? ChargeLimit, string? FanCurve = null, string? FanTables = null, bool CoolerBoost = false)
 {
     private const int FanTablesKept = 4;
 
@@ -56,22 +58,27 @@ public sealed record KeptSettings(string? Mode, bool PairWindowsPowerMode, int? 
         PairWindowsPowerMode,
         ChargeLimit is { } limit && FirmwareMap.ChargeLimitPercents.Contains(limit) ? limit : null,
         FanSpeeds is null ? null : FanCurve,
-        KnownFanTables is { Count: > 0 } tables ? string.Join(';', tables.Take(FanTablesKept)) : null);
+        KnownFanTables is { Count: > 0 } tables ? string.Join(';', tables.Take(FanTablesKept)) : null,
+        CoolerBoost);
 }
 
 /// <summary>
 /// What has to be written so the firmware holds the kept choices again, in this
-/// order: mode, charge limit, fan curve. The curve comes last because a mode
-/// change may reset it.
+/// order: mode, charge limit, Cooler Boost, fan curve. The curve comes last
+/// because a mode change may reset it.
 /// </summary>
 /// <param name="FanCurve">
 /// The kept curve, whenever one is on: whether it is still in place takes a
 /// read of the fan table, and <see cref="FirmwareWriter.SetFanCurve"/> writes
 /// nothing if it is.
 /// </param>
-public sealed record ReapplyPlan(PerformanceMode? Mode, bool PairWindowsPowerMode, int? ChargeLimit, IReadOnlyList<int>? FanCurve = null)
+/// <param name="CoolerBoost">True when it has to be switched on again. It is never switched off here.</param>
+public sealed record ReapplyPlan(
+    PerformanceMode? Mode, bool PairWindowsPowerMode, int? ChargeLimit, IReadOnlyList<int>? FanCurve = null, bool CoolerBoost = false)
 {
-    public bool IsEmpty => Mode is null && ChargeLimit is null && FanCurve is null;
+    public static ReapplyPlan Nothing { get; } = new(null, false, null);
+
+    public bool IsEmpty => Mode is null && ChargeLimit is null && FanCurve is null && !CoolerBoost;
 
     /// <summary>Only what differs from the firmware right now: a value already in place is not written again.</summary>
     public static ReapplyPlan For(FirmwareState now, KeptSettings kept)
@@ -79,7 +86,7 @@ public sealed record ReapplyPlan(PerformanceMode? Mode, bool PairWindowsPowerMod
         var clean = kept.Cleaned();
         var mode = clean.KeptMode is { } wanted && now.PerformanceMode != wanted ? wanted : (PerformanceMode?)null;
         var limit = clean.ChargeLimit is { } percent && now.ChargeLimitPercent != percent ? percent : (int?)null;
-        return new ReapplyPlan(mode, clean.PairWindowsPowerMode, limit, clean.FanSpeeds);
+        return new ReapplyPlan(mode, clean.PairWindowsPowerMode, limit, clean.FanSpeeds, clean.CoolerBoost && !now.CoolerBoost);
     }
 }
 
@@ -113,6 +120,8 @@ public sealed class KeptChoices(IKeptSettingsFile file)
     private long _modeVersion;
     private long _chargeVersion;
     private long _fanVersion;
+    private long _boostVersion;
+    private int _boostOffReads;
 
     public KeptSettings Current
     {
@@ -127,6 +136,88 @@ public sealed class KeptChoices(IKeptSettingsFile file)
 
     /// <summary>What the put-back would write now, for the firmware as just read.</summary>
     public ReapplyPlan PlanReapply(FirmwareState now) => ReapplyPlan.For(now, Current);
+
+    /// <summary>
+    /// Called once when the agent starts. A mode or charge limit with no record
+    /// (chosen before the agent kept them, as after the update from 0.9.0) is
+    /// recorded as the laptop holds it now, so the next restart does not lose it.
+    /// The Windows power mode is left alone: nobody asked for a pairing here.
+    /// </summary>
+    public void AdoptMissing(FirmwareState now)
+    {
+        if (!now.IsVerifiedController)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            var next = _current ??= file.Load().Cleaned();
+            if (next.Mode is null && KeptSettings.ModeArg(now.PerformanceMode) is { } mode)
+            {
+                next = next with { Mode = mode, PairWindowsPowerMode = false };
+            }
+
+            if (next.ChargeLimit is null)
+            {
+                next = next with { ChargeLimit = now.ChargeLimitPercent };
+            }
+
+            Store(next.Cleaned());
+        }
+    }
+
+    /// <summary>Records a mode chosen with MSI's own key, which is already in the firmware.</summary>
+    public void RecordMode(PerformanceMode mode)
+    {
+        if (KeptSettings.ModeArg(mode) is not { } arg)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            _modeVersion++;
+            Store((_current ??= file.Load().Cleaned()) with { Mode = arg });
+        }
+    }
+
+    /// <summary>Records Cooler Boost switched by hand, then runs the write.</summary>
+    public FirmwareWriteResult ChangeCoolerBoost(bool on, Func<FirmwareWriteResult> write) =>
+        Change(
+            ref _boostVersion,
+            kept => kept with { CoolerBoost = on },
+            (now, before) => now with { CoolerBoost = before.CoolerBoost },
+            write);
+
+    /// <summary>The temperature rule took over, so Cooler Boost is no longer on by hand.</summary>
+    public void ForgetCoolerBoost()
+    {
+        lock (_gate)
+        {
+            _boostVersion++;
+            Store((_current ??= file.Load().Cleaned()) with { CoolerBoost = false });
+        }
+    }
+
+    /// <summary>
+    /// Called with each full read outside the put-back window. Something else
+    /// switched Cooler Boost off (MSI's key or app): loud fans must not come
+    /// back by themselves later. Two reads in a row, because a change by hand
+    /// is recorded just before it is written.
+    /// </summary>
+    public void NoteCoolerBoost(bool on)
+    {
+        lock (_gate)
+        {
+            _boostOffReads = on || !(_current ??= file.Load().Cleaned()).CoolerBoost ? 0 : _boostOffReads + 1;
+            if (_boostOffReads >= 2)
+            {
+                _boostOffReads = 0;
+                Store(_current! with { CoolerBoost = false });
+            }
+        }
+    }
 
     /// <summary>Records the mode, then runs the write.</summary>
     public FirmwareWriteResult ChangeMode(PerformanceMode mode, bool pairWindowsPowerMode, Func<FirmwareWriteResult> write) =>

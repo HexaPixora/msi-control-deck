@@ -152,7 +152,7 @@ public sealed class PipeServer(
                 AgentProtocol.StopService => AgentResponse.Success(request.Id, StopService(request.Arg)),
                 AgentProtocol.FreeMemory => AgentResponse.Success(request.Id, FreeMemory()),
                 AgentProtocol.CoolerBoost => request.Arg is "on" or "off"
-                    ? AgentResponse.Success(request.Id, firmware.SetCoolerBoost(request.Arg == "on"))
+                    ? AgentResponse.Success(request.Id, SetCoolerBoost(request.Arg == "on"))
                     : AgentResponse.Failure(request.Id, "argument must be on or off"),
                 AgentProtocol.PerformanceMode => (request.Arg ?? "").Split(';') switch
                 {
@@ -177,6 +177,7 @@ public sealed class PipeServer(
                     : ControlDeck.Core.Firmware.FanCurve.Parse(request.Arg) is { } speeds
                         ? AgentResponse.Success(request.Id, SetFanCurve(speeds))
                         : AgentResponse.Failure(request.Id, "argument must be off, or six fan speeds from factory to 100 that never fall"),
+                AgentProtocol.KeepMode => AgentResponse.Success(request.Id, firmware.KeepMode()),
                 AgentProtocol.FnKeys => AgentResponse.Success(request.Id, ReadKeyRegisters()),
                 AgentProtocol.MuteLight => request.Arg switch
                 {
@@ -297,6 +298,11 @@ public sealed class PipeServer(
         }
 
         var problem = autoBoost.Save(settings);
+        if (problem is null && settings.Enabled)
+        {
+            kept.ForgetCoolerBoost();
+        }
+
         logger.LogInformation("Automatic Cooler Boost settings {Settings}: {Outcome}", settings, problem ?? "saved");
         return new ActionResult(problem is null, problem ?? "Saved.");
     }
@@ -372,6 +378,10 @@ public sealed class PipeServer(
             speakerLightRaw = registers?.SpeakerLightRaw,
         };
     }
+
+    private ControlDeck.Core.Firmware.FirmwareWriteResult SetCoolerBoost(bool on) =>
+        // Kept before the write, like the mode and the charge limit (see KeptChoices).
+        kept.ChangeCoolerBoost(on, () => firmware.SetCoolerBoost(on));
 
     private ControlDeck.Core.Firmware.FirmwareWriteResult SetChargeLimit(int percent)
     {
