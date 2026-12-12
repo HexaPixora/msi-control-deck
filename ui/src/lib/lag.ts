@@ -67,7 +67,7 @@ export interface LagStatus {
 }
 
 export interface CoolingCheckResult {
-  verdict: "Healthy" | "NeedsService" | "Busy" | "Unknown";
+  verdict: "Healthy" | "NeedsService" | "Busy" | "FanFast" | "Unknown";
   message: string;
   tip: string | null;
   cpuTemperatureC: number | null;
@@ -76,6 +76,7 @@ export interface CoolingCheckResult {
   gpuUtilizationPercent: number | null;
   cpuTooHot: boolean;
   gpuTooHot: boolean;
+  fanRpm?: number | null;
 }
 
 export function percent(share: number): string {

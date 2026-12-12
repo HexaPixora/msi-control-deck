@@ -166,14 +166,15 @@ function lagCommand(command: string, arg?: string): LagStatus {
 
 const coolingCheck: CoolingCheckResult = {
   verdict: "NeedsService",
-  message: "At light load the CPU is at 93 °C (over 85 °C) and the graphics card is at 78 °C (over 70 °C). The cooling likely needs service.",
-  tip: "Have the fans cleaned of dust and the thermal paste replaced. Until then, use a cooling stand and keep the vents clear.",
-  cpuTemperatureC: 93,
-  gpuTemperatureC: 78,
+  message: "At light load, even with the fan at full speed, the CPU is at 84 °C (over 80 °C) and the graphics card is at 68 °C (over 65 °C). The cooling likely needs service.",
+  tip: "Have the fans cleaned of dust and the thermal paste replaced. If that was done recently, have the heatsink's fit checked. Until then, use a cooling stand and keep the vents clear.",
+  cpuTemperatureC: 84,
+  gpuTemperatureC: 68,
   cpuBusyPercent: 9,
   gpuUtilizationPercent: 2,
   cpuTooHot: true,
   gpuTooHot: true,
+  fanRpm: 7058,
 };
 
 const pageLoaded = Date.now();

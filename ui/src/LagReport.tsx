@@ -115,7 +115,7 @@ export function useElapsed(startedAt: string | null | undefined) {
   return startedAt ? Math.max(0, (now - new Date(startedAt).getTime()) / 1000) : 0;
 }
 
-const verdictLabel = { Healthy: "Healthy", NeedsService: "Needs service", Busy: "Too busy to tell", Unknown: "Unknown" } as const;
+const verdictLabel = { Healthy: "Healthy", NeedsService: "Needs service", Busy: "Too busy to tell", FanFast: "Fan too fast to tell", Unknown: "Unknown" } as const;
 
 /** The idle cooling check. Held by the app, so its result survives folding the section and changing tabs. */
 export function useCoolingCheck() {
@@ -357,6 +357,7 @@ function coolingReadings(result: CoolingCheckResult) {
     result.cpuTemperatureC != null ? `CPU ${Math.round(result.cpuTemperatureC)} °C` : null,
     result.gpuTemperatureC != null ? `GPU ${Math.round(result.gpuTemperatureC)} °C` : null,
     result.cpuBusyPercent != null ? `CPU ${Math.round(result.cpuBusyPercent)}% busy` : null,
+    result.fanRpm != null ? `Fan ${result.fanRpm.toLocaleString("en-US")} rpm` : null,
   ]
     .filter(Boolean)
     .join(" · ");
