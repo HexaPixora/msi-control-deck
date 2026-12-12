@@ -1,5 +1,5 @@
 import type { CoolingCheckResult, LagReport, LagStatus } from "./lag";
-import type { AppInfo, FanCurveStatus, HistoryReport, HistorySample, ServiceInfo, StatusReport } from "./types";
+import type { GameInfo, AppInfo, FanCurveStatus, HistoryReport, HistorySample, ServiceInfo, StatusReport } from "./types";
 import { deviceInfoSample } from "./device-mock";
 
 // Sample data for running the UI in a browser without the tray host.
@@ -133,6 +133,16 @@ const lagReport: LagReport = {
     { cause: "background", severity: "medium", share: 0.062, message: "firefox used 6% of the CPU in the background.", tip: "Close firefox while playing, or stop it from the Apps list." },
   ],
 };
+
+// cs2 has a title and logo; the other games are not found, so they keep their file name and a letter.
+function gameInfoSample(arg?: string): GameInfo[] {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#b45309"/><circle cx="32" cy="32" r="16" fill="#fde68a"/></svg>';
+  return (JSON.parse(arg ?? "[]") as string[]).map((exe) =>
+    exe === "cs2" || exe === "game"
+      ? { exe, title: exe === "cs2" ? "Sample Shooter 2" : "Sample Game", path: `C:\\Games\\Sample\\${exe}.exe`, icon: `data:image/svg+xml,${encodeURIComponent(svg)}` }
+      : { exe, title: null, path: null, icon: null },
+  );
+}
 
 const lag: LagStatus = { recording: false, mode: null, game: null, startedAt: null, sampleCount: 0, games: ["eldenring", "cs2"], current: null, lastReport: lagReport, gpuError: null };
 
@@ -296,6 +306,8 @@ export function mockReply(command: string, _arg?: string): Promise<unknown> {
     },
     "pick-exe": { path: "C:\\Games\\Sample\\game.exe", name: "Sample Game" },
     "game-gpu-prefer": true,
+    "game-added": true,
+    "game-info": command === "game-info" ? gameInfoSample(_arg) : null,
     "device-info": command === "device-info" ? deviceInfoSample() : null,
     "screen-colour-status": { mode: sessionStorage.getItem("cd-screen") ?? "default", available: true, message: null },
     "screen-colour-set":

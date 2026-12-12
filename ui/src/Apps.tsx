@@ -1,5 +1,6 @@
 import { ChevronRight, LoaderCircle, Lock, Search, Square } from "lucide-react";
-import { useMemo, useCallback, useEffect, useState } from "react";
+import { AppIcon } from "@/AppIcon";
+import { useMemo, useCallback, useState } from "react";
 import { ListSkeleton } from "@/Loading";
 import { Badge, Button, Card, Input, Tabs } from "@/components/ui";
 import { request } from "@/lib/bridge";
@@ -8,32 +9,6 @@ import type { AppInfo, ServiceInfo, StopResult } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 export type ListTab = "apps" | "services";
-
-const iconCache = new Map<string, Promise<string | null>>();
-
-function AppIcon({ path, name }: { path: string | null; name: string }) {
-  const [src, setSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!path) return;
-    let alive = true;
-    if (!iconCache.has(path)) {
-      iconCache.set(path, request<string | null>("icon", path).catch(() => null));
-    }
-    void iconCache.get(path)!.then((value) => alive && setSrc(value));
-    return () => {
-      alive = false;
-    };
-  }, [path]);
-
-  return src ? (
-    <img src={src} alt="" className="size-7 shrink-0 rounded-md" />
-  ) : (
-    <div className="bg-secondary text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-semibold">
-      {name.charAt(0).toUpperCase()}
-    </div>
-  );
-}
 
 /** Runs a stop command and keeps its outcome so the row can show it. */
 function useStop(onChanged: () => void) {

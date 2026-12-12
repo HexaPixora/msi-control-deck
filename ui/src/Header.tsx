@@ -1,5 +1,6 @@
 import { LoaderCircle, Pencil } from "lucide-react";
 import { useElapsed, type LagDetective } from "@/LagReport";
+import { gameTitle } from "@/lib/games";
 import { clock } from "@/lib/lag";
 import { Button } from "@/components/ui";
 import type { Run } from "@/lib/controls";
@@ -21,7 +22,7 @@ export function RecordingBadge({ lag, onOpen }: { lag: LagDetective; onOpen: () 
     >
       <span aria-hidden className="bg-destructive size-1.5 shrink-0 animate-pulse rounded-full" />
       <span className="shrink-0 tabular-nums">Recording {clock(elapsed)}</span>
-      <span className="text-muted-foreground truncate">· {status.mode === "auto" && status.game ? status.game : "until you stop it"}</span>
+      <span className="text-muted-foreground truncate">· {status.mode === "auto" && status.game ? gameTitle(status.game) : "until you stop it"}</span>
     </button>
   );
 }

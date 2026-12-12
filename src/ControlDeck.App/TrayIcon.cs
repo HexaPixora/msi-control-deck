@@ -31,8 +31,8 @@ internal static class ExecutableIcons
 {
     private static readonly Dictionary<string, string?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Returns the executable's icon as a PNG data URL, or null when it has none.</summary>
-    public static string? GetDataUrl(string? path)
+    /// <summary>Returns the executable's icon as a PNG data URL, or null when it has none. <paramref name="size"/> asks for a larger one than the usual 32 pixels.</summary>
+    public static string? GetDataUrl(string? path, int size = 32)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) ||
             !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
@@ -40,9 +40,10 @@ internal static class ExecutableIcons
             return null;
         }
 
+        var key = $"{size}|{path}";
         lock (Cache)
         {
-            if (Cache.TryGetValue(path, out var cached))
+            if (Cache.TryGetValue(key, out var cached))
             {
                 return cached;
             }
@@ -52,7 +53,7 @@ internal static class ExecutableIcons
             {
                 if (File.Exists(path))
                 {
-                    using var icon = Icon.ExtractAssociatedIcon(path);
+                    using var icon = (size > 32 ? Icon.ExtractIcon(path, 0, size) : null) ?? Icon.ExtractAssociatedIcon(path);
                     if (icon is not null)
                     {
                         using var bitmap = icon.ToBitmap();
@@ -67,7 +68,7 @@ internal static class ExecutableIcons
                 // Unreadable executable: the UI falls back to a letter tile.
             }
 
-            Cache[path] = result;
+            Cache[key] = result;
             return result;
         }
     }

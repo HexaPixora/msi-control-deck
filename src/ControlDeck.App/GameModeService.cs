@@ -449,7 +449,7 @@ internal sealed class GameModeService : IDisposable
     /// The listed games running now, in list order, with the full path of the
     /// program when Windows lets us read it (null otherwise).
     /// </summary>
-    private static Dictionary<string, string?> FindRunning(IReadOnlyList<string> games)
+    internal static Dictionary<string, string?> FindRunning(IReadOnlyList<string> games)
     {
         var found = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (games.Count == 0)
@@ -485,18 +485,8 @@ internal sealed class GameModeService : IDisposable
     {
         if (exePath is not null)
         {
-            try
-            {
-                var description = FileVersionInfo.GetVersionInfo(exePath).FileDescription?.Trim();
-                if (!string.IsNullOrEmpty(description) && description.Length <= 60)
-                {
-                    return description;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-                // Unreadable version information: the exe name is used instead.
-            }
+            GameLibrary.Remember(exePath);
+            return GameLibrary.TitleOf(exePath) ?? game;
         }
 
         return game;

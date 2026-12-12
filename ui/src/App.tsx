@@ -14,6 +14,7 @@ import { SettingsView, type SettingsGroup } from "@/Settings";
 import { useUpdates } from "@/Updates";
 import { Badge, Button, Card, NavButton, type NavItem } from "@/components/ui";
 import { batteryNow, useBattery } from "@/lib/battery";
+import { useGameInfo } from "@/lib/games";
 import { announceReady, isHosted, onHostEvent, request } from "@/lib/bridge";
 import { useControls } from "@/lib/controls";
 import { NotifyProvider, useNotify } from "@/lib/notify";
@@ -121,6 +122,7 @@ function Deck() {
   const services = usePolled<ServiceInfo[]>("services", every.services, view === "apps" && listTab === "services");
   const browserBattery = useBattery();
   const lag = useLagDetective();
+  useGameInfo(lag.status?.games, lag.status?.recording ?? false);
   const cooling = useCoolingCheck();
   const gameMode = useGameModeStatus();
   usePowerSourceStatus();
