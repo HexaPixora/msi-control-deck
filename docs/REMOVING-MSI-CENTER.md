@@ -71,10 +71,14 @@ open, so it can only be deleted at a restart.
 | Windows key lock, Win/Fn swap, USB power share, battery calibration | Nobody |
 | Driver and BIOS updates | Windows Update, or by hand from MSI's support page |
 
-## Still to check after a full shutdown
+## Checked after a full shutdown
 
-That sound still works without the file above.
+On 2026-12-12, after a full power-off and a cold start:
 
-MSI set bit 0 of `0xD9` ("MSI software installed") at every start and wake. Control Deck only
-reads it. If the Fn keys stop working after a shutdown, this bit is the first thing to look at:
-Settings, Fn keys shows it as "MSI's software flag".
+- Control Deck reached the firmware, and the charge limit was still 80%.
+- Bit 0 of `0xD9` ("MSI software installed"), which MSI set at every start and wake, was still set
+  with nothing setting it. Control Deck only reads it. It has not been checked after a long time
+  without power or after sleep. If the Fn keys ever stop working, look there first: Settings, Fn keys
+  shows it as "MSI's software flag".
+- The leftover file and folder were gone, and Intel(R) Audio Service was running without them.
+- The blocked device showed as one unknown device with an error, as expected.
