@@ -157,7 +157,7 @@ export function SettingsView({
     <div className="grid grid-cols-[190px_minmax(0,760px)] items-start gap-5">
       <nav aria-label="Settings" className="sticky top-0 flex flex-col gap-0.5">
         {groups.map((g) => (
-          <NavButton key={g.value} item={{ ...g, note: g.value === "updates" && updates.status?.available ? "New" : undefined }} active={g.value === current.value} onClick={onGroup} />
+          <NavButton key={g.value} item={{ ...g, note: g.value === "updates" && updates.available ? "New" : undefined }} active={g.value === current.value} onClick={onGroup} />
         ))}
       </nav>
       <div key={current.value} className="enter flex min-w-0 flex-col gap-3">
