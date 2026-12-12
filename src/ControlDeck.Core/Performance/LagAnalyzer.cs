@@ -18,8 +18,21 @@ public static class LagAnalyzer
     /// <summary>Memory in use at or above this share of the total counts as pressure.</summary>
     public const double MemoryFullShare = 0.90;
 
-    /// <summary>Pages read back from disk per second at or above this counts as pressure.</summary>
-    public const double HardFaultsPressure = 1000;
+    /// <summary>
+    /// Pages read back from disk per second at or above this counts as heavy
+    /// reading. Windows counts a game loading its files here too, so on its own
+    /// this says nothing about memory being short.
+    /// </summary>
+    public const double HeavyReadFaults = 1000;
+
+    /// <summary>
+    /// Fan speed from which the fan has nothing left to give. Cooler Boost gave
+    /// 7,160 RPM on this laptop, and the automatic curve reached 7,058 to 7,164.
+    /// </summary>
+    public const int FanFullRpm = 6800;
+
+    /// <summary>The fan counts as already at full speed when it was for at least this share of the hot seconds.</summary>
+    public const double FanFullMostly = 0.5;
 
     /// <summary>A cause is reported once it covers at least this share of the session.</summary>
     public const double ReportShare = 0.05;
@@ -57,8 +70,12 @@ public static class LagAnalyzer
     public static bool IsGpuCapped(LagSample s) => IsGpuPowerCapped(s) || IsGpuThermalCapped(s);
 
     public static bool IsMemoryPressure(LagSample s) =>
-        (s.MemoryTotalBytes > 0 && (double)s.MemoryUsedBytes / s.MemoryTotalBytes >= MemoryFullShare) ||
-        s.HardFaultsPerSecond >= HardFaultsPressure;
+        s.MemoryTotalBytes > 0 && (double)s.MemoryUsedBytes / s.MemoryTotalBytes >= MemoryFullShare;
+
+    /// <summary>Heavy reading from the drive that a full memory does not explain.</summary>
+    public static bool IsHeavyReading(LagSample s) => s.HardFaultsPerSecond >= HeavyReadFaults && !IsMemoryPressure(s);
+
+    public static bool IsFanFull(LagSample s) => s.FanRpm >= FanFullRpm;
 
     public static LagReport Build(
         IReadOnlyList<LagSample> samples,
@@ -71,6 +88,7 @@ public static class LagAnalyzer
         var cpu = SummarizeCpu(samples);
         var gpu = SummarizeGpu(samples);
         var memory = SummarizeMemory(samples);
+        var fan = SummarizeFan(samples);
         var background = TopBackground(samples, gameProcesses ?? (game is null ? [] : [game]));
 
         return new LagReport(
@@ -85,7 +103,8 @@ public static class LagAnalyzer
             memory,
             WorstMinutes(samples),
             background,
-            Findings(cpu, gpu, memory, background));
+            Findings(cpu, gpu, memory, background, fan, gameKnown: game is not null),
+            fan);
     }
 
     /// <summary>Share (0 to 1) of the samples with a known value that also meet the condition.</summary>
@@ -155,12 +174,22 @@ public static class LagAnalyzer
         var faults = samples.Where(s => s.HardFaultsPerSecond is not null).Select(s => s.HardFaultsPerSecond!.Value).ToArray();
 
         return new MemorySummary(
-            Share(samples, s => s.MemoryTotalBytes > 0 || s.HardFaultsPerSecond is not null, IsMemoryPressure),
+            Share(samples, s => s.MemoryTotalBytes > 0, IsMemoryPressure),
             used.Length == 0 ? 0 : used.Average(),
             used.Length == 0 ? 0 : used.Max(),
             Average(faults),
             faults.Length == 0 ? null : faults.Max(),
-            withTotal.Length == 0 ? 0 : withTotal[^1].MemoryTotalBytes);
+            withTotal.Length == 0 ? 0 : withTotal[^1].MemoryTotalBytes,
+            Share(samples, s => s.HardFaultsPerSecond is not null, IsHeavyReading));
+    }
+
+    private static FanSummary SummarizeFan(IReadOnlyList<LagSample> samples)
+    {
+        var speeds = samples.Where(s => s.FanRpm is not null).Select(s => s.FanRpm!.Value).ToArray();
+        var hot = samples.Where(s => s.FanRpm is not null && (IsCpuHot(s) || IsGpuThermalCapped(s))).ToArray();
+        return new FanSummary(
+            speeds.Length == 0 ? null : speeds.Max(),
+            hot.Length == 0 ? null : (double)hot.Count(IsFanFull) / hot.Length);
     }
 
     /// <summary>
@@ -183,8 +212,9 @@ public static class LagAnalyzer
                 var cpu = seconds.Count(IsCpuThrottled);
                 var gpu = seconds.Count(IsGpuCapped);
                 var memory = seconds.Count(IsMemoryPressure);
-                var any = seconds.Count(s => IsCpuThrottled(s) || IsGpuCapped(s) || IsMemoryPressure(s));
-                var cause = new (string Name, int Count)[] { ("cpu", cpu), ("gpu", gpu), ("memory", memory) }
+                var disk = seconds.Count(IsHeavyReading);
+                var any = seconds.Count(s => IsCpuThrottled(s) || IsGpuCapped(s) || IsMemoryPressure(s) || IsHeavyReading(s));
+                var cause = new (string Name, int Count)[] { ("cpu", cpu), ("gpu", gpu), ("memory", memory), ("disk", disk) }
                     .OrderByDescending(c => c.Count)
                     .First();
                 return new WorstMinute(
@@ -237,9 +267,20 @@ public static class LagAnalyzer
     }
 
     public static IReadOnlyList<LagFinding> Findings(
-        CpuSummary cpu, GpuSummary gpu, MemorySummary memory, IReadOnlyList<ProcessUse> background)
+        CpuSummary cpu,
+        GpuSummary gpu,
+        MemorySummary memory,
+        IReadOnlyList<ProcessUse> background,
+        FanSummary? fan = null,
+        bool gameKnown = true)
     {
         var findings = new List<LagFinding>();
+
+        // Null when the fan was not read while hot: then nothing is said about it.
+        bool? fanFull = fan?.FullShareWhileHot is { } full ? full >= FanFullMostly : null;
+        var withFan = fanFull == true ? ", with the fan already at full speed" : "";
+        const string CoolingIsWeak =
+            "The cooling cannot keep up, and no fan setting will change that. Have the fan and vents cleaned and the thermal paste replaced. Until then, cap the frame rate and lower the graphics settings.";
 
         if (cpu.HotShare >= ReportShare)
         {
@@ -247,8 +288,13 @@ public static class LagAnalyzer
                 "cpu-heat",
                 Severity(cpu.HotShare),
                 cpu.HotShare,
-                $"CPU was at {CpuHotC:0} °C or more for {Percent(cpu.HotShare)} of the session.",
-                "Clean the fans and vents or use a cooling stand. If that does not help, the thermal paste likely needs replacing."));
+                $"CPU was at {CpuHotC:0} °C or more for {Percent(cpu.HotShare)} of the session{withFan}.",
+                fanFull switch
+                {
+                    true => CoolingIsWeak,
+                    false => "The fan was not at full speed, so turn on Cooler Boost while playing. If that does not help, clean the fan and vents; the thermal paste may need replacing.",
+                    null => "Clean the fans and vents or use a cooling stand. If that does not help, the thermal paste likely needs replacing.",
+                }));
         }
 
         if (cpu.LimitedShare >= ReportShare)
@@ -267,8 +313,10 @@ public static class LagAnalyzer
                 "gpu-heat",
                 Severity(gpu.ThermalShare),
                 gpu.ThermalShare,
-                $"The graphics card slowed itself down because of heat while busy for {Percent(gpu.ThermalShare)} of the session.",
-                "Clean the fans or use a cooling stand, and turn on Cooler Boost while playing."));
+                $"The graphics card slowed itself down because of heat while busy for {Percent(gpu.ThermalShare)} of the session{withFan}.",
+                fanFull == true
+                    ? cpu.HotShare >= ReportShare ? "Same cause and same fix as the CPU heat: the two share one fan." : CoolingIsWeak
+                    : "Clean the fans or use a cooling stand, and turn on Cooler Boost while playing."));
         }
 
         if (gpu.PowerCapShare >= ReportShare)
@@ -288,17 +336,41 @@ public static class LagAnalyzer
                 "memory",
                 Severity(memory.PressureShare),
                 memory.PressureShare,
-                $"Memory was nearly full or being read back from disk for {Percent(memory.PressureShare)} of the session.",
+                $"Memory was nearly full for {Percent(memory.PressureShare)} of the session.",
                 "Close browsers, WSL or Docker and other heavy apps before playing, or use Free RAM."));
+        }
+
+        if (memory.HeavyReadShare >= ReportShare)
+        {
+            findings.Add(new LagFinding(
+                "disk-reads",
+                // Never "high": most of this is loading, which slows nothing down by itself.
+                memory.HeavyReadShare >= 0.10 ? "medium" : "low",
+                memory.HeavyReadShare,
+                $"Windows read a lot from the drive for {Percent(memory.HeavyReadShare)} of the session while memory was not full.",
+                "This is usually the game loading its files. If it stutters when you enter new areas, lower the texture quality."));
         }
 
         foreach (var process in background.Where(p => p.AverageCpuPercent >= BackgroundCpuPercent))
         {
+            var use = process.AverageCpuPercent.ToString("0", CultureInfo.InvariantCulture);
+            if (!gameKnown)
+            {
+                // Recorded by hand with no listed game running: this may well be the game itself.
+                findings.Add(new LagFinding(
+                    "background",
+                    "low",
+                    process.AverageCpuPercent / 100,
+                    $"{process.Name} used {use}% of the CPU.",
+                    $"If {process.Name} is your game, add it on the Games page so the report can tell it apart. If not, close it while playing."));
+                continue;
+            }
+
             findings.Add(new LagFinding(
                 "background",
                 process.AverageCpuPercent >= 15 ? "high" : "medium",
                 process.AverageCpuPercent / 100,
-                $"{process.Name} used {process.AverageCpuPercent.ToString("0", CultureInfo.InvariantCulture)}% of the CPU in the background.",
+                $"{process.Name} used {use}% of the CPU in the background.",
                 $"Close {process.Name} while playing, or stop it from the Apps list."));
         }
 

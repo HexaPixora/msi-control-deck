@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 // only; the agent does the recording, so it keeps going while the window is closed.
 
 const severityVariant = { high: "destructive", medium: "warn", low: "secondary" } as const;
-const causeLabel: Record<string, string> = { cpu: "CPU heat or limit", gpu: "GPU cap", memory: "memory", none: "" };
+const causeLabel: Record<string, string> = { cpu: "CPU heat or limit", gpu: "GPU cap", memory: "memory", disk: "drive reading", none: "" };
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -217,7 +217,7 @@ function Report({ report, live }: { report: LagReport; live: boolean }) {
           )}
           {report.topBackground.length > 0 && (
             <div>
-              <span className="text-foreground font-medium">Busy in the background: </span>
+              <span className="text-foreground font-medium">{report.game ? "Busy in the background: " : "Busiest apps: "}</span>
               {report.topBackground.map((p) => `${p.name} ${p.averageCpuPercent}%`).join(", ")}
             </div>
           )}
