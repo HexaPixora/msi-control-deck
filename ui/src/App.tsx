@@ -73,6 +73,7 @@ function Deck() {
   const [diagnostics, setDiagnostics] = useState<DiagnosticsGroup[]>([]);
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [autostart, setAutostart] = useState(true);
+  const [version, setVersion] = useState<string | null>(null);
   const latestSettings = useRef<Settings>(defaultSettings);
   const notify = useNotify();
 
@@ -86,6 +87,7 @@ function Deck() {
       latestSettings.current = loaded.settings;
       setSettings(loaded.settings);
       setAutostart(loaded.autostart);
+      setVersion(loaded.version);
     });
   }, []);
 
@@ -126,7 +128,7 @@ function Deck() {
   const cooling = useCoolingCheck();
   const gameMode = useGameModeStatus();
   usePowerSourceStatus();
-  const updates = useUpdates();
+  const updates = useUpdates(version);
 
   const reloadStatus = status.reload;
   const reloadApps = apps.reload;
@@ -189,7 +191,7 @@ function Deck() {
         ))}
         <div className="flex-1" />
         <NavButton
-          item={{ value: "settings", label: "Settings", icon: <SlidersHorizontal />, note: updates.status?.available ? "Update" : undefined }}
+          item={{ value: "settings", label: "Settings", icon: <SlidersHorizontal />, note: updates.available ? "Update" : undefined }}
           active={view === "settings"}
           onClick={setView}
         />

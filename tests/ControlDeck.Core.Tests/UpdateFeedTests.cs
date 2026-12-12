@@ -76,4 +76,12 @@ public class UpdateFeedTests
     [InlineData("garbage", "0.7.1", false)]
     public void Compares_versions_by_number(string candidate, string current, bool newer) =>
         Assert.Equal(newer, UpdateFeed.IsNewer(candidate, current));
+
+    [Fact]
+    public void A_failed_check_is_not_kept_and_a_refusal_is()
+    {
+        Assert.Equal(TimeSpan.Zero, UpdateFeed.ReuseFor(found: false, limited: false));
+        Assert.Equal(TimeSpan.FromMinutes(5), UpdateFeed.ReuseFor(found: true, limited: false));
+        Assert.Equal(TimeSpan.FromHours(1), UpdateFeed.ReuseFor(found: false, limited: true));
+    }
 }

@@ -16,16 +16,36 @@ interface UpdateInstallResult {
   message: string;
 }
 
-const savedKey = "cd-update-check";
-const autoCheckEveryMs = 7 * 24 * 60 * 60 * 1000;
+/**
+ * What the last check found. The running version is not part of it: that always
+ * comes from the app itself, or an update would leave the old number on screen.
+ */
+interface SavedCheck {
+  latest: string | null;
+  error: string | null;
+  at: number;
+  /** The version that asked. After an update the answer is out of date. */
+  askedBy: string;
+}
 
-function readSaved(): { status: UpdateStatus; at: number } | null {
+const savedKey = "cd-last-update-check";
+const autoCheckEveryMs = 7 * 24 * 60 * 60 * 1000;
+const hourMs = 60 * 60 * 1000;
+
+function readSaved(): SavedCheck | null {
   try {
     const value = JSON.parse(localStorage.getItem(savedKey) ?? "null");
-    return value && typeof value.at === "number" && value.status ? value : null;
+    return value && typeof value.at === "number" && typeof value.askedBy === "string" ? value : null;
   } catch {
     return null;
   }
+}
+
+function isNewer(candidate: string, current: string) {
+  const a = candidate.split(".").map(Number);
+  const b = current.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return false;
 }
 
 function ago(at: number) {
@@ -36,11 +56,15 @@ function ago(at: number) {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-/** Update state for the sidebar and Settings. Checks by itself at most once a week. */
-export function useUpdates() {
-  const saved = readSaved();
-  const [status, setStatus] = useState<UpdateStatus | null>(saved?.status ?? null);
-  const [checkedAt, setCheckedAt] = useState<number | null>(saved?.at ?? null);
+/**
+ * Update state for the sidebar and Settings. `current` is the running app's own version.
+ * Checks by itself at most once a week, and once after every update.
+ */
+export function useUpdates(current: string | null) {
+  const [saved, setSaved] = useState<SavedCheck | null>(readSaved);
+  const last = saved && saved.askedBy === current ? saved : null;
+  const latest = last?.latest ?? null;
+  const available = latest !== null && current !== null && isNewer(latest, current);
   const [busy, setBusy] = useState<"checking" | "installing" | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -49,9 +73,10 @@ export function useUpdates() {
     setNote(null);
     try {
       const next = await request<UpdateStatus>("update-check", undefined, 70000);
-      setStatus(next);
-      setCheckedAt(Date.now());
-      localStorage.setItem(savedKey, JSON.stringify({ status: next, at: Date.now() }));
+      const found: SavedCheck = { latest: next.latest, error: next.error, at: Date.now(), askedBy: next.current };
+      setSaved(found);
+      localStorage.setItem(savedKey, JSON.stringify(found));
+      localStorage.removeItem("cd-update-check"); // Written before 1.1.1, with the old version in it.
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
     } finally {
@@ -60,10 +85,19 @@ export function useUpdates() {
   }, []);
 
   // Releases are rare, so the app asks by itself at most once a week. The Check button asks now.
+  // The window can stay open in the tray for weeks, so whether a week has passed is looked at every hour.
   useEffect(() => {
-    if (!saved || Date.now() - saved.at > autoCheckEveryMs) void check();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (current === null) return;
+    const checkWhenDue = () => {
+      const before = readSaved();
+      // A check that failed is tried again after an hour instead of a week.
+      const wait = before?.error ? hourMs : autoCheckEveryMs;
+      if (!before || before.askedBy !== current || Date.now() - before.at >= wait) void check();
+    };
+    checkWhenDue();
+    const timer = setInterval(checkWhenDue, hourMs);
+    return () => clearInterval(timer);
+  }, [current, check]);
 
   const install = async () => {
     setBusy("installing");
@@ -83,32 +117,32 @@ export function useUpdates() {
       ? "Checking for a newer version…"
       : busy === "installing"
         ? "Downloading and checking the update…"
-        : status?.available
-          ? `Version ${status.latest} is available.`
-          : status?.error
-            ? status.error
-            : status
-              ? `You have the newest version. Checked ${checkedAt ? ago(checkedAt) : "just now"}.`
+        : available
+          ? `Version ${latest} is available.`
+          : last?.error
+            ? last.error
+            : last
+              ? `You have the newest version. Checked ${ago(last.at)}.`
               : "Not checked yet.";
 
-  return { status, busy, note, line, check, install };
+  return { current, available, busy, note, line, check, install };
 }
 
 export type Updates = ReturnType<typeof useUpdates>;
 
 export function UpdatesBody({ updates }: { updates: Updates }) {
-  const { status, busy, note, line, check, install } = updates;
+  const { current, available, busy, note, line, check, install } = updates;
   return (
     <>
       <div className="flex items-center gap-3 px-4 py-2.5">
         <div className="min-w-0 flex-1">
-          <div className="font-medium">Control Deck {status?.current ?? ""}</div>
+          <div className="font-medium">Control Deck {current ?? ""}</div>
           <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs" aria-live="polite">
             {busy && <LoaderCircle className="size-3 animate-spin" />}
             {line}
           </div>
         </div>
-        {status?.available ? (
+        {available ? (
           <Button variant="outline" className="h-7 shrink-0 px-2.5" disabled={busy !== null} onClick={() => void install()}>
             Update now
           </Button>
@@ -118,7 +152,7 @@ export function UpdatesBody({ updates }: { updates: Updates }) {
           </Button>
         )}
       </div>
-      {status?.available && !note && (
+      {available && !note && (
         <div className="text-muted-foreground border-t px-4 py-2 text-xs">
           Windows will ask for approval once. The window closes during the update and reopens by itself.
         </div>

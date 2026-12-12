@@ -78,49 +78,47 @@ internal sealed class Updater
         }
     }
 
-    // GitHub allows few anonymous requests per hour for a whole network address,
-    // so an answer is reused for a while instead of asking again on every click.
-    private static readonly TimeSpan ReuseFor = TimeSpan.FromHours(1);
-    private static (UpdateInfo? Info, string? Error, DateTimeOffset At)? _lastAnswer;
+    // The last answer and until when it is used instead of asking again (see UpdateFeed.ReuseFor).
+    private static (UpdateInfo? Info, string? Error, DateTimeOffset Until)? _lastAnswer;
 
     private static async Task<(UpdateInfo? Info, string? Error)> FetchAsync()
     {
-        if (_lastAnswer is { } last && DateTimeOffset.Now - last.At < ReuseFor)
+        if (_lastAnswer is { } last && DateTimeOffset.Now < last.Until)
         {
             return (last.Info, last.Error);
         }
 
-        var answer = await FetchFromServerAsync();
-        _lastAnswer = (answer.Info, answer.Error, DateTimeOffset.Now);
-        return answer;
+        var (info, error, limited) = await FetchFromServerAsync();
+        _lastAnswer = (info, error, DateTimeOffset.Now + UpdateFeed.ReuseFor(info is not null, limited));
+        return (info, error);
     }
 
-    private static async Task<(UpdateInfo? Info, string? Error)> FetchFromServerAsync()
+    private static async Task<(UpdateInfo? Info, string? Error, bool Limited)> FetchFromServerAsync()
     {
         try
         {
             using var response = await Http.GetAsync(UpdateFeed.LatestReleaseUrl);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                return (null, "No published version was found.");
+                return (null, "No published version was found.", false);
             }
 
             if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
             {
-                return (null, "The update server is limiting checks from this network. Try again in an hour.");
+                return (null, "The update server is limiting checks from this network. Try again in an hour.", true);
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                return (null, $"The update server answered {(int)response.StatusCode}.");
+                return (null, $"The update server answered {(int)response.StatusCode}.", false);
             }
 
             var info = UpdateFeed.Parse(await response.Content.ReadAsStringAsync());
-            return info is null ? (null, "The latest release has no setup file this app accepts.") : (info, null);
+            return info is null ? (null, "The latest release has no setup file this app accepts.", false) : (info, null, false);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return (null, "The update server could not be reached.");
+            return (null, "The update server could not be reached.", false);
         }
     }
 

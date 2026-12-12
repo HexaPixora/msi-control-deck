@@ -494,7 +494,7 @@ public partial class PanelWindow : Window
 
             if (command == "get-settings")
             {
-                Reply(core, new { id, ok = true, data = new { settings = SettingsStore.Load(), autostart = SettingsStore.Autostart } });
+                Reply(core, new { id, ok = true, data = new { settings = SettingsStore.Load(), autostart = SettingsStore.Autostart, version = Updater.CurrentVersion } });
                 return;
             }
 
