@@ -49,8 +49,7 @@ internal static class SettingsStore
                 return false;
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, json);
+            ControlDeck.Core.Storage.SettingsFile.Write(FilePath, json);
             return true;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)

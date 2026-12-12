@@ -4,8 +4,8 @@ using ControlDeck.Core.Firmware;
 namespace ControlDeck.Agent;
 
 /// <summary>
-/// The file behind <see cref="KeptChoices"/>: the mode, charge limit and
-/// fan curve last chosen in Control Deck, so the agent can put them back after
+/// The file behind <see cref="KeptChoices"/>: the mode, charge limit,
+/// Cooler Boost and fan curve last chosen in Control Deck, so the agent can put them back after
 /// it starts and after sleep. Machine-wide, beside the automatic Cooler Boost settings under
 /// ProgramData.
 /// </summary>
@@ -37,8 +37,7 @@ public sealed class KeptSettingsStore(ILogger<KeptSettingsStore> logger) : IKept
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Json));
+            ControlDeck.Core.Storage.SettingsFile.Write(FilePath, JsonSerializer.Serialize(settings, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -539,6 +539,20 @@ public partial class PanelWindow : Window
                 return;
             }
 
+            if (command == "game-info")
+            {
+                Reply(core, new { id, ok = true, data = await Task.Run(() => GameLibrary.Describe(arg)) });
+                return;
+            }
+
+            if (command == "game-added")
+            {
+                // The user just picked this game by its file: note where it is, for its title and logo.
+                GameLibrary.Remember(arg);
+                Reply(core, new { id, ok = true, data = true });
+                return;
+            }
+
             if (command == "game-gpu-prefer")
             {
                 var problem = GameMode?.PreferGpuNow(arg);
