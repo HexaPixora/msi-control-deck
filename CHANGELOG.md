@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.3](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.2...v1.1.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* count the fan speed in the cooling check ([#56](https://github.com/HexaPixora/msi-control-deck/issues/56)) ([8a177e2](https://github.com/HexaPixora/msi-control-deck/commit/8a177e2a9bad6c0ae99a30482c522874a654920f))
+
 ## [1.1.2](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.1...v1.1.2) (2026-12-12)
 
 
