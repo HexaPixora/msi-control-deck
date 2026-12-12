@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.1...v1.1.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* name the right cause in the lag report ([#52](https://github.com/HexaPixora/msi-control-deck/issues/52)) ([11f38b9](https://github.com/HexaPixora/msi-control-deck/commit/11f38b9d99038ec135fe25ce6c36d7ed45cfaca3))
+
 ## [1.1.1](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.0...v1.1.1) (2026-12-12)
 
 
