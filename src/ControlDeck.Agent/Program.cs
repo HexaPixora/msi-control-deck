@@ -10,6 +10,13 @@ builder.Services.AddSingleton<ControlDeck.Windows.Control.MemoryCleaner>();
 builder.Services.AddSingleton<AutoBoostStore>();
 builder.Services.AddSingleton<KeptSettingsStore>();
 builder.Services.AddSingleton(services => new ControlDeck.Core.Firmware.KeptChoices(services.GetRequiredService<KeptSettingsStore>()));
+builder.Services.AddSingleton<ControlDeck.Core.Firmware.PutBackWindow>();
+if (Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService())
+{
+    // Takes the place of the lifetime AddWindowsService registered.
+    builder.Services.AddSingleton<IHostLifetime, AgentLifetime>();
+}
+
 builder.Services.AddSingleton<CpuMeter>();
 builder.Services.AddSingleton<BatteryMeter>();
 builder.Services.AddSingleton<DriveReader>();

@@ -113,6 +113,13 @@ public static class AgentProtocol
     public const string MuteLight = "mute-light";
 
     /// <summary>
+    /// No argument. The mode was just changed by MSI's own key handler: reads the
+    /// firmware and records its mode as the user's choice, to be put back after a
+    /// restart. Writes nothing to the firmware.
+    /// </summary>
+    public const string KeepMode = "keep-mode";
+
+    /// <summary>
     /// Read-only: the last ten minutes of temperatures, CPU speed, fan, GPU
     /// power and load for the live graphs. Argument "latest" returns only the
     /// newest sample and "no-gpu" the graphs without waking the graphics card;
@@ -129,7 +136,7 @@ public static class AgentProtocol
     /// they write files beside the agent, so they are kept to the tray app too.
     /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, FanCurveSet };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, FanCurveSet, KeepMode };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);

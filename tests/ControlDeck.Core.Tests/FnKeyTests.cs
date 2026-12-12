@@ -327,7 +327,7 @@ public class KeptSettingsTests
         var json = System.Text.Json.JsonSerializer.Serialize(
             new KeptSettings("highest", true, 80), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 
-        Assert.Equal("{\"mode\":\"highest\",\"pairWindowsPowerMode\":true,\"chargeLimit\":80,\"fanCurve\":null,\"fanTables\":null}", json);
+        Assert.Equal("{\"mode\":\"highest\",\"pairWindowsPowerMode\":true,\"chargeLimit\":80,\"fanCurve\":null,\"fanTables\":null,\"coolerBoost\":false}", json);
     }
 }
 

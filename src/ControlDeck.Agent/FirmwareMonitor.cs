@@ -10,23 +10,36 @@ namespace ControlDeck.Agent;
 /// server. When the firmware cannot be reached, for example because the agent
 /// is not elevated, it reports that and retries slowly.
 /// </summary>
-public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostStore autoBoost, KeptChoices kept) : BackgroundService
+public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostStore autoBoost, KeptChoices kept, PutBackWindow putBack) : BackgroundService
 {
     /// <summary>A gap this long between two samples means the laptop slept (or the agent was frozen).</summary>
     private static readonly TimeSpan ResumeGap = TimeSpan.FromSeconds(30);
 
-    /// <summary>Set when the channel opens and after sleep: the kept mode, charge limit and fan curve are checked on the next full read.</summary>
-    private bool _reapplyDue = true;
+    /// <summary>Until the first full read: settings without a record are recorded as found.</summary>
+    private bool _adoptDue = true;
 
     /// <summary>
-    /// Puts back the mode, charge limit and fan curve last chosen in Control Deck when the
-    /// firmware no longer holds them (MSI Center did this for its own choice
-    /// at start and after sleep). Uses the same writes as the panel's buttons.
-    /// Called with the channel held, right after a full read.
+    /// Puts back the mode, charge limit, Cooler Boost and fan curve last chosen in Control Deck when the
+    /// firmware no longer holds them: it forgets some at a restart, and MSI Center writes its own over
+    /// them after every start and wake. <see cref="PutBackWindow"/> says when. Uses the same writes as
+    /// the panel's buttons. Called with the channel held, right after a full read.
     /// </summary>
     private void Reapply(FirmwareReader reader, IFirmwareTransport transport, FirmwareState now)
     {
-        var plan = kept.PlanReapply(now);
+        if (_adoptDue)
+        {
+            _adoptDue = false;
+            kept.AdoptMissing(now);
+        }
+
+        var at = DateTimeOffset.UtcNow;
+        if (!putBack.IsOpen(at))
+        {
+            kept.NoteCoolerBoost(now.CoolerBoost);
+            return;
+        }
+
+        var plan = putBack.Allow(kept.PlanReapply(now), now, at);
         if (plan.IsEmpty)
         {
             return;
@@ -50,6 +63,16 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
         {
             var result = writer.SetChargeLimit(percent);
             logger.LogInformation("Kept charge limit {Percent}% put back: applied={Applied} {Message}", percent, result.Applied, result.Message);
+            if (result.State is not null)
+            {
+                _latest = new FirmwareStatus(true, null, result.State, DateTimeOffset.Now);
+            }
+        }
+
+        if (plan.CoolerBoost && !autoBoost.Current.Enabled)
+        {
+            var result = writer.SetCoolerBoost(true);
+            logger.LogInformation("Kept Cooler Boost put back: applied={Applied} {Message}", result.Applied, result.Message);
             if (result.State is not null)
             {
                 _latest = new FirmwareStatus(true, null, result.State, DateTimeOffset.Now);
@@ -117,6 +140,24 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
     /// <summary>Sets the mode, then checks that the kept fan curve survived it.</summary>
     public FirmwareWriteResult SetPerformanceMode(PerformanceMode mode) =>
         Write($"Performance mode {mode}", writer => writer.SetPerformanceMode(mode, kept.Current));
+
+    /// <summary>Read-only for the firmware: records the mode it holds now as the user's choice (chosen with MSI's own key).</summary>
+    public FirmwareWriteResult KeepMode()
+    {
+        lock (_channel)
+        {
+            if (_reader is null)
+            {
+                return new FirmwareWriteResult(false, _latest.Error ?? "The firmware is not available.", null);
+            }
+
+            var state = _reader.ReadState();
+            _latest = new FirmwareStatus(true, null, state, DateTimeOffset.Now);
+            kept.RecordMode(state.PerformanceMode);
+            logger.LogInformation("Mode {Mode} chosen with MSI's key is kept.", state.PerformanceMode);
+            return new FirmwareWriteResult(true, "The mode is kept.", state);
+        }
+    }
 
     public FirmwareWriteResult SetChargeLimit(int percent) =>
         Write($"Charge limit {percent}%", writer => writer.SetChargeLimit(percent));
@@ -285,29 +326,25 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
 
                 try
                 {
-                    _reapplyDue = true;
+                    putBack.Started(DateTimeOffset.UtcNow);
                     var lastSample = DateTimeOffset.UtcNow;
                     for (var tick = 0; !stoppingToken.IsCancellationRequested; tick++)
                     {
                         var sampleAt = DateTimeOffset.UtcNow;
                         if (sampleAt - lastSample > ResumeGap)
                         {
-                            logger.LogInformation("Woke after {Gap}; checking the kept mode, charge limit and fan curve.", sampleAt - lastSample);
-                            _reapplyDue = true;
+                            logger.LogInformation("Woke after {Gap}; checking the kept settings.", sampleAt - lastSample);
+                            putBack.Woke(sampleAt);
                         }
 
                         lastSample = sampleAt;
                         lock (_channel)
                         {
-                            if (tick % FullReadEvery == 0 || _latest.State is null || _reapplyDue)
+                            if (tick % FullReadEvery == 0 || _latest.State is null || putBack.FirstCheckDue(sampleAt))
                             {
                                 var state = reader.ReadState();
                                 _latest = new FirmwareStatus(true, null, state, DateTimeOffset.Now);
-                                if (_reapplyDue)
-                                {
-                                    _reapplyDue = false;
-                                    Reapply(reader, transport, state);
-                                }
+                                Reapply(reader, transport, state);
                             }
                             else
                             {
