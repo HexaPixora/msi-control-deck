@@ -1,10 +1,21 @@
 {
   "next": [
-    "Change profile, mode and cooling from the tray icon's menu, without opening the window.",
-    "See temperatures and fan speed by pointing at the tray icon.",
-    "Your own keyboard shortcuts for profiles and full fan speed."
+    "A button for full fan speed on the warning that the CPU runs hot.",
+    "A short report after a game: how long you played and whether it slowed down.",
+    "A message when the drive or the battery needs attention.",
+    "A switch for each kind of notification."
   ],
   "versions": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-14",
+      "changes": [
+        "Right-click the tray icon to change profile, mode or cooling, or to free RAM, without opening the window.",
+        "Point at the tray icon to see the temperatures and the fan speed.",
+        "Your own keyboard shortcuts for each profile and for full fan speed, in Settings > Shortcuts. They work in most games too.",
+        "Right-click Control Deck on the taskbar to set a profile or open a page."
+      ]
+    },
     {
       "version": "1.2.0",
       "date": "2026-12-14",

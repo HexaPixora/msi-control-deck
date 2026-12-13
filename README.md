@@ -51,9 +51,16 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - Running services, with the same stop action.
 - Windows, security and driver components are marked protected and can never be stopped.
 
+**Tray icon and taskbar**
+
+- Point at the tray icon to see the temperatures and the fan speed.
+- Right-click it to change profile, mode or cooling, or to free RAM, without opening the window. A popup says what was set.
+- Right-click Control Deck on the taskbar to set a profile or open a page.
+
 **Settings**
 
 - **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it.
+- **Shortcuts:** your own keys for each profile and for full fan speed. They need two of Ctrl, Alt and Shift, so they do not take keys other programs use, and none is set until you choose one.
 - **Your choices stay:** the mode, charge limit, cooling and fan curve you chose are put back after a restart, an update and sleep, also when MSI Center writes its own over them.
 - **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
 - **This laptop:** each internal drive with Windows' own health verdict, then model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.
@@ -74,7 +81,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). The setup file checks for it and stops if it is missing. The window is drawn by Windows itself. The earlier one, opened with `--web`, uses WebView2, which is already part of Windows 11.
 2. Download `ControlDeckSetup-<version>.exe` from [Releases](https://github.com/HexaPixora/msi-control-deck/releases) and run it. Windows asks for Administrator rights once, to install the background service.
-3. The window opens, and a tray icon stays in the notification area. Click the icon to open the window again; right-click it to quit.
+3. The window opens, and a tray icon stays in the notification area. Click the icon to open the window again; right-click it for quick changes or to quit.
 
 Once installed, updates come through **Settings → Updates**.
 
