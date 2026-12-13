@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.2.0...v1.3.0) (2026-12-13)
+
+
+### Features
+
+* change settings from the tray, the taskbar and with shortcuts ([#64](https://github.com/HexaPixora/msi-control-deck/issues/64)) ([f39d006](https://github.com/HexaPixora/msi-control-deck/commit/f39d006d2449408fc8314e9f1349f92921b1b725))
+
 ## [1.2.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.3...v1.2.0) (2026-12-13)
 
 
