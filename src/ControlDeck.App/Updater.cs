@@ -39,7 +39,8 @@ internal sealed class Updater
         return new UpdateStatus(CurrentVersion, info.Version, UpdateFeed.IsNewer(info.Version, CurrentVersion), info.Notes, null);
     }
 
-    public async Task<UpdateInstallResult> InstallAsync()
+    /// <param name="progress">Told how much of the file is here, 0 to 1, at most once for each percent.</param>
+    public async Task<UpdateInstallResult> InstallAsync(IProgress<double>? progress = null)
     {
         var (info, error) = await FetchAsync();
         if (info is null)
@@ -55,7 +56,7 @@ internal sealed class Updater
         string file;
         try
         {
-            file = await DownloadAsync(info);
+            file = await DownloadAsync(info, progress);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -122,7 +123,7 @@ internal sealed class Updater
         }
     }
 
-    private static async Task<string> DownloadAsync(UpdateInfo info)
+    private static async Task<string> DownloadAsync(UpdateInfo info, IProgress<double>? progress)
     {
         Directory.CreateDirectory(Folder);
         foreach (var old in Directory.EnumerateFiles(Folder))
@@ -139,6 +140,7 @@ internal sealed class Updater
 
             var buffer = new byte[81920];
             long total = 0;
+            var percent = -1;
             int read;
             while ((read = await source.ReadAsync(buffer)) > 0)
             {
@@ -149,6 +151,11 @@ internal sealed class Updater
                 }
 
                 await target.WriteAsync(buffer.AsMemory(0, read));
+                if ((int)(total * 100 / info.SizeBytes) is var now && now != percent)
+                {
+                    percent = now;
+                    progress?.Report(now / 100d);
+                }
             }
         }
 

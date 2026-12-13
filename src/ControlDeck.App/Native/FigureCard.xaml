@@ -1,0 +1,24 @@
+<UserControl x:Class="ControlDeck.App.Native.FigureCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{DynamicResource CardBox}" Padding="16,10,16,12">
+        <StackPanel>
+            <DockPanel Height="28" Margin="0,0,0,8">
+                <Button x:Name="ActionButton" DockPanel.Dock="Right" Style="{DynamicResource OutlineButton}" Height="28" Visibility="Collapsed" Click="OnAction" />
+                <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{DynamicResource PlainButton}" Width="28" Height="28" Padding="0" Margin="4,0,-6,0" HorizontalContentAlignment="Center" Visibility="Collapsed" Click="OnMore">
+                    <TextBlock Style="{DynamicResource Icon}" FontSize="12" Foreground="{DynamicResource MutedText}" Text="&#xE76C;" />
+                </Button>
+                <Border x:Name="Badge" DockPanel.Dock="Right" Style="{DynamicResource BadgeBox}" Visibility="Collapsed">
+                    <TextBlock x:Name="BadgeText" FontSize="12" FontWeight="Medium" />
+                </Border>
+                <Border DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="8" Background="{DynamicResource Muted}" Margin="0,0,8,0">
+                    <TextBlock x:Name="Symbol" Style="{DynamicResource Icon}" FontSize="13" HorizontalAlignment="Center" />
+                </Border>
+                <TextBlock x:Name="Title" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <TextBlock TextTrimming="CharacterEllipsis"><Run x:Name="Value" FontSize="20" FontWeight="SemiBold" /><Run x:Name="Rest" Foreground="{DynamicResource MutedText}" /></TextBlock>
+            <ProgressBar x:Name="Bar" Margin="0,8,0,8" />
+            <TextBlock x:Name="Detail" Style="{DynamicResource Small}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+    </Border>
+</UserControl>
