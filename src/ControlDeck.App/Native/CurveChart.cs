@@ -164,7 +164,7 @@ internal sealed class CurveChart : Grid
             }
 
             double Y(double speed) => (1 - (speed - FanCurveDraft.Floor) / (curve.MaxSpeed - FanCurveDraft.Floor)) * height;
-            var line = new Pen(Brush("Line"), 1);
+            var line = new Pen(Brush("Grid"), 1);
             foreach (var tick in new[] { 40, 60, 80, 100 }.Where(t => t <= curve.MaxSpeed))
             {
                 var y = Math.Floor(Y(tick)) + 0.5;

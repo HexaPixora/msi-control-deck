@@ -8,12 +8,22 @@ namespace ControlDeck.App.Native;
 
 /// <summary>
 /// Saves pictures of the native window from sample data ("--pictures folder"),
-/// at its usual and its smallest size, dark and light. The window stays off the
+/// at its usual and its smallest size, dark and light, and with an accent colour and contrast themes. The window stays off the
 /// screen, so a change can be checked without getting in anyone's way.
 /// </summary>
 internal static class Pictures
 {
     private static readonly (string Name, double Width, double Height)[] Sizes = [("usual", 1140, 780), ("small", 1056, 600), ("wide", 1920, 1040)];
+
+    // The last three stand for what Windows may be set to: an accent colour, and a dark and a light contrast theme.
+    private static readonly (string Name, IReadOnlyDictionary<string, Rgb> Colours)[] Looks =
+    [
+        ("dark", DeckColours.For(dark: true)),
+        ("light", DeckColours.For(dark: false)),
+        ("accent", DeckColours.For(dark: true, Rgb.Parse("#D20355"))),
+        ("aquatic", DeckColours.For(dark: true, contrast: new ContrastTheme(Rgb.Parse("#202020"), Rgb.Parse("#FFFFFF"), Rgb.Parse("#8EE3F0"), Rgb.Parse("#263B50")))),
+        ("desert", DeckColours.For(dark: false, contrast: new ContrastTheme(Rgb.Parse("#FFFAEF"), Rgb.Parse("#3D3D3D"), Rgb.Parse("#903909"), Rgb.Parse("#FFF5E3")))),
+    ];
 
     private static readonly (string Name, Action<NativeWindow> Open)[] Views =
     [
@@ -38,9 +48,9 @@ internal static class Pictures
     public static async Task SaveAsync(string folder)
     {
         Directory.CreateDirectory(folder);
-        foreach (var dark in new[] { true, false })
+        foreach (var (look, colours) in Looks)
         {
-            foreach (var (size, width, height) in Sizes)
+            foreach (var (size, width, height) in look is "dark" or "light" ? Sizes : Sizes[..1])
             {
                 var window = new NativeWindow(new DeckSource(new SampleAgent()), "Sample data")
                 {
@@ -53,13 +63,13 @@ internal static class Pictures
                     Width = width,
                     Height = height,
                 };
-                Palette.Apply(window, dark);
+                Palette.Apply(window, colours);
                 window.Show();
                 foreach (var (name, open) in Views)
                 {
                     open(window);
                     await Task.Delay(700);
-                    Save((FrameworkElement)window.Content, Path.Combine(folder, $"{name}-{size}-{(dark ? "dark" : "light")}.png"));
+                    Save((FrameworkElement)window.Content, Path.Combine(folder, $"{name}-{size}-{look}.png"));
                 }
 
                 window.Close();

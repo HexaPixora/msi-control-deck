@@ -400,7 +400,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Box" Background="Transparent" CornerRadius="10" Padding="12,0">
+                    <Border x:Name="Box" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="10" Padding="11,0">
                         <DockPanel>
                             <TextBlock x:Name="Glyph" DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="{TemplateBinding Tag}" Width="28" />
                             <ContentPresenter VerticalAlignment="Center" />
@@ -413,6 +413,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource BrandSoft}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ChosenLine}" />
                             <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brand}" />
                             <Setter Property="Foreground" Value="{DynamicResource Foreground}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
@@ -425,7 +426,6 @@
 
     <!-- One button of a choice (Segmented.cs). -->
     <Style x:Key="Segment" TargetType="RadioButton">
-        <Setter Property="Height" Value="28" />
         <Setter Property="Margin" Value="1,0" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
@@ -433,7 +433,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Box" Background="Transparent" CornerRadius="8" Padding="4,0">
+                    <Border x:Name="Box" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8" Padding="3,0">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -442,6 +442,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Chosen}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ChosenLine}" />
                             <Setter Property="Foreground" Value="{DynamicResource Foreground}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -453,7 +454,6 @@
         </Setter>
     </Style>
     <Style x:Key="ProfileSegment" TargetType="RadioButton">
-        <Setter Property="Height" Value="28" />
         <Setter Property="Margin" Value="1,0" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{DynamicResource MutedText}" />

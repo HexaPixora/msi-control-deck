@@ -24,7 +24,7 @@ internal sealed class NoticesGroup : SettingsGroup
         Add("game", "After a game", "How long it ran and whether it slowed down, for the games on your list. Not for games under 5 minutes.", s => s.Notices.Game, "notifications", "game");
         Add("drive", "Drive needs attention", "When Windows reports a problem with a drive, or one is running out of space.", s => s.Notices.Drive, "notifications", "drive");
         Add("battery", "Battery is worn", "Once when it has lost 40% of its capacity, and once at 60%.", s => s.Notices.Battery, "notifications", "battery");
-        Add("update", "New version", "Once for each version, with the first thing it changes.", s => s.Notices.Update, "notifications", "update");
+        Add("update", "New version", "Looked for every hour. Told once, and again a day later while it is not installed.", s => s.Notices.Update, "notifications", "update");
         section.Body.Children.Add(Ui.Block(Ui.Note("They wait until a game or film that fills the screen is over. Only the heat warning comes at once, but Windows may hide it during a game and keep it in the notification centre.")));
         Content = section;
 

@@ -7,18 +7,23 @@ using ControlDeck.Core.Updates;
 namespace ControlDeck.App.Native;
 
 /// <summary>
-/// Whether a newer version is out and what it changes. Asks by itself once a
-/// day and once after an update, also while the window stays closed; the Check
-/// button asks now. What it found, and what the user was told, is kept in a
-/// small file beside the settings.
+/// Whether a newer version is out and what it changes. Asks by itself every
+/// hour, after an update and when the window is opened; the Check button asks
+/// now. What it found, and what the user was told, is kept in a small file
+/// beside the settings.
 /// </summary>
 internal sealed class Updates
 {
+    // A test pair on another pipe keeps its own file.
     private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ControlDeck", "update-check.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "ControlDeck",
+        $"update-check{(Environment.GetEnvironmentVariable("CONTROLDECK_PIPE") is { Length: > 0 } pipe ? "." + pipe : "")}.json");
 
     private readonly Updater _updater = new();
-    private readonly DispatcherTimer _hourly = new(DispatcherPriority.Background) { Interval = TimeSpan.FromHours(1) };
+
+    // Short steps, so that a check missed while asleep is soon made up for.
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(5) };
     private readonly DeckSource _source;
     private UpdateMemory _memory;
     private string? _doing;
@@ -27,7 +32,7 @@ internal sealed class Updates
     {
         _source = source;
         _memory = source.Keeps ? Read() : new UpdateMemory();
-        _hourly.Tick += (_, _) => CheckWhenDue();
+        _timer.Tick += (_, _) => CheckWhenDue(opened: false);
     }
 
     public event Action? Changed;
@@ -44,10 +49,16 @@ internal sealed class Updates
     /// <summary>What the newer version changes, in the release's words.</summary>
     public IReadOnlyList<string> NewerChanges => Available ? _memory.Check?.Changes ?? [] : [];
 
-    /// <summary>The newer version while the user has not been told about it.</summary>
-    public string? ToTell => _memory.ToTell(Current);
+    /// <summary>The newer version while the user has to be told, or reminded, about it.</summary>
+    public string? ToTell => _memory.ToTell(Current, DateTimeOffset.Now);
+
+    /// <summary>The last check was made with the button, so the user is looking at what it found.</summary>
+    public bool AskedByHand { get; private set; }
 
     public bool IsBusy => _doing is not null;
+
+    /// <summary>An update is being fetched and started.</summary>
+    public bool IsInstalling { get; private set; }
 
     /// <summary>How much of the download is here, 0 to 1; null while nothing is downloading.</summary>
     public double? Progress { get; private set; }
@@ -60,22 +71,25 @@ internal sealed class Updates
         : _memory.CheckBy(Current) is not { } last ? "Not checked yet."
         : last.Error ?? $"You have the newest version. Checked {Ago(last.At)}.");
 
-    /// <summary>Looks whether a check is due now and every hour; the app can stay in the tray for weeks.</summary>
-    public void Start()
+    /// <summary>Checks when it is time to, now and from here on; the app can stay in the tray for weeks.</summary>
+    /// <param name="opened">The user just opened the window.</param>
+    public void Start(bool opened = false)
     {
-        if (_source.Keeps && !_hourly.IsEnabled)
+        if (_source.Keeps)
         {
-            _hourly.Start();
-            CheckWhenDue();
+            _timer.Start();
+            CheckWhenDue(opened);
         }
     }
 
-    public async Task CheckAsync()
+    public async Task CheckAsync(bool byHand = false)
     {
         if (IsBusy)
         {
             return;
         }
+
+        AskedByHand = byHand;
 
         Begin("Checking for a newer version…");
         if (_source.IsSample)
@@ -86,7 +100,7 @@ internal sealed class Updates
         else
         {
             var status = await _updater.CheckAsync();
-            Remember(_memory with { Check = new UpdateCheck(status.Latest, status.Error, DateTimeOffset.Now, Current, WhatsNew.FromRelease(status.Notes)) });
+            Remember(_memory.After(new UpdateCheck(status.Latest, status.Error, DateTimeOffset.Now, Current, WhatsNew.FromRelease(status.Notes))));
         }
 
         End(null);
@@ -99,14 +113,16 @@ internal sealed class Updates
             return;
         }
 
+        IsInstalling = true;
         Begin("Getting the update…");
         var progress = new Progress<double>(ShowProgress);
         var said = _source.IsSample ? await PretendAsync(progress) : (await _updater.InstallAsync(progress)).Message;
+        IsInstalling = false;
         End(said);
     }
 
     /// <summary>The user knows about this version now.</summary>
-    public void Told(string version) => Remember(_memory with { Told = version });
+    public void Told(string version) => Remember(_memory with { Told = version, ToldAt = DateTimeOffset.Now });
 
     /// <summary>
     /// What changed since the user last looked, and from then on seen. Empty on
@@ -142,14 +158,15 @@ internal sealed class Updates
         return "This is sample data. Nothing was installed.";
     }
 
-    private void CheckWhenDue()
+    private void CheckWhenDue(bool opened)
     {
-        if (_memory.IsDue(Current, DateTimeOffset.Now))
+        if (_memory.IsDue(Current, DateTimeOffset.Now, opened))
         {
             _ = CheckAsync();
         }
-        else
+        else if (!IsBusy)
         {
+            AskedByHand = false;
             Changed?.Invoke(); // A version found earlier may still have to be told.
         }
     }

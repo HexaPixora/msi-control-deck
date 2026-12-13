@@ -4,9 +4,10 @@ using ControlDeck.Core.Panel;
 namespace ControlDeck.App.Native;
 
 /// <summary>
-/// Tells the user once about each new version: in the window when it is in use,
-/// else with a Windows notification. Never over a game or anything else that
-/// fills the screen; it waits until that is over.
+/// Tells the user about a new version with a Windows notification, also while
+/// the window is in use: a message inside it is easily missed. Once, and again
+/// a day later while it is not installed. Never over a game or anything else
+/// that fills the screen; it waits until that is over.
 /// </summary>
 internal sealed class UpdateNotice
 {
@@ -30,10 +31,10 @@ internal sealed class UpdateNotice
             return;
         }
 
-        if (_deck.IsActive)
+        // Whoever pressed Check sees what it found on the page.
+        if (updates.AskedByHand && _deck.IsActive)
         {
             updates.Told(version);
-            _deck.Notify($"Version {version} is ready. See what's new in Settings > Updates.", warn: false);
             return;
         }
 
@@ -52,7 +53,7 @@ internal sealed class UpdateNotice
         updates.Told(version);
         var title = $"Control Deck {version} is ready";
         var text = updates.NewerChanges is [var first, ..] ? first : "Open Control Deck to see what's new.";
-        _notices.Show("update", new NoticeText(title, text), [("update", "Update"), ("later", "Later")], Chosen);
+        _notices.Show("update", new NoticeText(title, text), [("update", "Update"), ("later", "Later")], Chosen, stays: true);
     }
 
     private void Chosen(string key)

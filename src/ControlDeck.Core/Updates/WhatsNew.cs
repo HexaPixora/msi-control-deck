@@ -93,22 +93,43 @@ public static partial class WhatsNew
 public sealed record UpdateCheck(string? Latest, string? Error, DateTimeOffset At, string AskedBy, IReadOnlyList<string>? Changes = null);
 
 /// <summary>What the app remembers about updates between starts.</summary>
-/// <param name="Told">The newest version the user was told about, so each is announced once.</param>
+/// <param name="Told">The newest version the user was told about.</param>
 /// <param name="Seen">The version whose changes the user has seen.</param>
-public sealed record UpdateMemory(UpdateCheck? Check = null, string? Told = null, string? Seen = null)
+/// <param name="ToldAt">When that was. Not known from before 1.5.0.</param>
+public sealed record UpdateMemory(UpdateCheck? Check = null, string? Told = null, string? Seen = null, DateTimeOffset? ToldAt = null)
 {
-    public static TimeSpan CheckEvery { get; } = TimeSpan.FromDays(1);
+    public static TimeSpan CheckEvery { get; } = TimeSpan.FromHours(1);
 
-    /// <summary>A check that failed is tried again after this long.</summary>
-    public static TimeSpan RetryAfter { get; } = TimeSpan.FromHours(1);
+    /// <summary>
+    /// A check that failed is tried again after this long, such as one made before
+    /// the network was back. Opening the window also asks when the answer is older.
+    /// </summary>
+    public static TimeSpan RetryAfter { get; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Someone who chose Later, or missed it, is told again after this long.</summary>
+    public static TimeSpan RemindAfter { get; } = TimeSpan.FromDays(1);
 
     public UpdateCheck? CheckBy(string current) => Check?.AskedBy == current ? Check : null;
 
+    /// <summary>
+    /// With the answer of a new check. One that failed, or that could not get the
+    /// list of changes, does not undo what an earlier one found.
+    /// </summary>
+    public UpdateMemory After(UpdateCheck check)
+    {
+        var before = CheckBy(check.AskedBy);
+        var latest = check.Latest ?? before?.Latest;
+        var changes = check.Changes is { Count: > 0 } || latest != before?.Latest ? check.Changes : before?.Changes;
+        return this with { Check = check with { Latest = latest, Changes = changes } };
+    }
+
     public string? NewerThan(string current) => CheckBy(current) is { Latest: { } latest } && UpdateFeed.IsNewer(latest, current) ? latest : null;
 
-    public bool IsDue(string current, DateTimeOffset now) =>
-        CheckBy(current) is not { } last || now - last.At >= (last.Error is null ? CheckEvery : RetryAfter) || last.At > now + RetryAfter;
+    /// <param name="opened">The user just opened the window, and may have heard of a new version.</param>
+    public bool IsDue(string current, DateTimeOffset now, bool opened = false) =>
+        CheckBy(current) is not { } last || now - last.At >= (last.Error is null && !opened ? CheckEvery : RetryAfter) || last.At > now + RetryAfter;
 
-    /// <summary>The version to announce, or null when there is none or the user already knows.</summary>
-    public string? ToTell(string current) => NewerThan(current) is { } latest && (Told is null || UpdateFeed.IsNewer(latest, Told)) ? latest : null;
+    /// <summary>The version to announce, or null when there is none or the user was told not long ago.</summary>
+    public string? ToTell(string current, DateTimeOffset now) =>
+        NewerThan(current) is { } latest && (Told is null || UpdateFeed.IsNewer(latest, Told) || ToldAt is not { } at || (now - at).Duration() >= RemindAfter) ? latest : null;
 }

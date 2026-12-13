@@ -22,6 +22,7 @@ internal sealed class Segmented : Border
     public Segmented()
     {
         CornerRadius = new CornerRadius(10);
+        Height = 34; // The buttons fill it: with a height of their own, rounding could cut off their lower edge.
         Padding = new Thickness(2, 3, 2, 3);
         SetResourceReference(BackgroundProperty, "Muted");
     }
