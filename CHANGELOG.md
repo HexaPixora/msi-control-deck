@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.3.0...v1.4.0) (2026-12-13)
+
+
+### Features
+
+* add notifications for heat, games, drives and the battery ([#68](https://github.com/HexaPixora/msi-control-deck/issues/68)) ([7fa1df8](https://github.com/HexaPixora/msi-control-deck/commit/7fa1df82af716669dc512dcd6f42739201c97df1))
+
 ## [1.3.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.2.0...v1.3.0) (2026-12-13)
 
 
