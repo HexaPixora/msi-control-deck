@@ -1,11 +1,20 @@
 {
   "next": [
-    "A button for full fan speed on the warning that the CPU runs hot.",
-    "A short report after a game: how long you played and whether it slowed down.",
-    "A message when the drive or the battery needs attention.",
-    "A switch for each kind of notification."
+    "Your own Windows accent colour in the app, if you want it.",
+    "Support for Windows' high contrast themes.",
+    "Update progress on the taskbar icon."
   ],
   "versions": [
+    {
+      "version": "1.4.0",
+      "date": "2026-12-14",
+      "changes": [
+        "The warning that the CPU runs hot has a button for full fan speed.",
+        "After a game, a notification says how long it ran and whether it slowed down. Its button opens the full report.",
+        "A notification when a drive has a problem or runs out of space, and when the battery is worn.",
+        "Settings > Notifications has a switch and an example for each kind."
+      ]
+    },
     {
       "version": "1.3.0",
       "date": "2026-12-14",

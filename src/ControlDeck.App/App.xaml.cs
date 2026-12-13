@@ -13,7 +13,10 @@ public partial class App : Application
     private AppRequests? _requests;
     private Forms.NotifyIcon? _tray;
     private IDeckWindow? _panel;
+    private Notices? _notices;
     private UpdateNotice? _updateNotice;
+    private GameNotice? _gameNotice;
+    private HealthNotice? _healthNotice;
     private Action? _balloonClicked;
     private GameModeService? _gameMode;
     private FnKeyService? _fnKeys;
@@ -90,25 +93,16 @@ public partial class App : Application
 
         var readings = AddTray(quick, source, _panel);
         _gameMode.Changed += status => Dispatcher.BeginInvoke(() => readings.ShowGame(status.Active ? status.Game : null));
+        _notices = new Notices(_panel, quick, (words, clicked) => Balloon(10_000, words.Title, words.Text, Forms.ToolTipIcon.Info, clicked));
         _tempAlert = new TemperatureAlertService();
-        _tempAlert.Fired += message => Dispatcher.BeginInvoke(() =>
-        {
-            // Window in use: a change message there. Hidden or behind others, such as a game: a Windows notification.
-            if (_panel.IsActive && _panel.ShowWarning(message))
-            {
-                return;
-            }
-
-            Balloon(10_000, "CPU running hot", message, Forms.ToolTipIcon.Warning);
-        });
+        _tempAlert.Fired += (limit, cpu) => Dispatcher.BeginInvoke(() => _ = _notices.HeatAsync(limit, cpu));
         _tray!.BalloonTipClicked += (_, _) => _balloonClicked?.Invoke();
         if (_panel is NativeWindow native)
         {
-            _updateNotice = new UpdateNotice(native, (title, text) => Balloon(10_000, title, text, Forms.ToolTipIcon.Info, () =>
-            {
-                native.ShowPanel();
-                native.OpenSettings("updates");
-            }));
+            native.Notices = _notices;
+            _updateNotice = new UpdateNotice(native, _notices);
+            _gameNotice = new GameNotice(native, _notices);
+            _healthNotice = new HealthNotice(native, _notices);
 
             // A few minutes after signing in, when the laptop has calmed down. Opening the window asks at once.
             var calm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(3) };
@@ -201,7 +195,8 @@ public partial class App : Application
             MainWindow = sample;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             AddTray(quick, source, sample);
-            _updateNotice = new UpdateNotice(sample, (title, _) => sample.Notify(title, warn: false));
+            _notices = sample.Notices = new Notices(sample, quick, (words, _) => sample.Notify(words.Title, warn: false));
+            _updateNotice = new UpdateNotice(sample, _notices);
             sample.StateChanged += (_, _) =>
             {
                 // Minimising it shows what a new version looks like to someone who is doing something else.
@@ -265,6 +260,7 @@ public partial class App : Application
         _shortcuts?.Dispose();
         _fnKeys?.Dispose();
         _tempAlert?.Dispose();
+        _notices?.Dispose();
 
         // Leave the screen in its own colours once nothing is left to keep Warm on.
         _screenColour?.Restore();

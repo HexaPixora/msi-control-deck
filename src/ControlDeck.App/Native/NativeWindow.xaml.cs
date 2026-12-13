@@ -102,6 +102,9 @@ public partial class NativeWindow : Window, IDeckWindow
 
     internal ShortcutService? Shortcuts { get; init; }
 
+    /// <summary>Set once the window exists: the notifications open it.</summary>
+    internal Notices? Notices { get; set; }
+
     internal PowerSourceService? PowerSource { get; init; }
 
     internal ScreenColourService? ScreenColour { get; init; }

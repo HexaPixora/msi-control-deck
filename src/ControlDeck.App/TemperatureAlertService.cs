@@ -21,8 +21,8 @@ internal sealed class TemperatureAlertService : IDisposable
 
     public TemperatureAlertService() => _ = Task.Run(LoopAsync);
 
-    /// <summary>Raised on a worker thread with the message to show.</summary>
-    public event Action<string>? Fired;
+    /// <summary>Raised on a worker thread with the limit and the temperature now.</summary>
+    public event Action<int, double?>? Fired;
 
     /// <summary>Reads <c>tempAlert: { enabled, limitC }</c> from the panel's settings.</summary>
     internal static (bool Enabled, int LimitC) ReadSettings(JsonElement settings)
@@ -74,9 +74,7 @@ internal sealed class TemperatureAlertService : IDisposable
 
         if (_rule.Add(cpu, limitC, DateTimeOffset.Now))
         {
-            Fired?.Invoke(
-                $"The CPU has been above {limitC} °C for over a minute (now {cpu:0} °C). " +
-                "Close heavy apps or turn on Cooler Boost.");
+            Fired?.Invoke(limitC, cpu);
         }
     }
 

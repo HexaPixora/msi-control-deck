@@ -1,5 +1,5 @@
-using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using ControlDeck.Core.Panel;
 
 namespace ControlDeck.App.Native;
 
@@ -11,21 +11,15 @@ namespace ControlDeck.App.Native;
 internal sealed class UpdateNotice
 {
     private readonly NativeWindow _deck;
-    private readonly Action<string, string> _plain;
+    private readonly Notices _notices;
     private readonly DispatcherTimer _later = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(2) };
-    private Toast? _toast;
 
-    /// <param name="plain">Shows a notification without buttons, for when Windows does not take one with them.</param>
-    public UpdateNotice(NativeWindow deck, Action<string, string> plain)
+    public UpdateNotice(NativeWindow deck, Notices notices)
     {
-        (_deck, _plain) = (deck, plain);
+        (_deck, _notices) = (deck, notices);
         _later.Tick += (_, _) => Tell();
         deck.Updates.Changed += Tell;
     }
-
-    private bool IsBadMoment =>
-        _deck.GameMode?.Status.Active == true
-        || (SHQueryUserNotificationState(out var state) == 0 && state is 1 or 2 or 3 or 4); // Locked, full screen, game, presentation.
 
     private void Tell()
     {
@@ -43,7 +37,13 @@ internal sealed class UpdateNotice
             return;
         }
 
-        if (IsBadMoment)
+        // Switched off: the sidebar and Settings > Updates still show it.
+        if (!_deck.Source.Settings().Notices.Update)
+        {
+            return;
+        }
+
+        if (Notices.IsBadMoment(_deck.GameMode))
         {
             _later.Start();
             return;
@@ -52,12 +52,7 @@ internal sealed class UpdateNotice
         updates.Told(version);
         var title = $"Control Deck {version} is ready";
         var text = updates.NewerChanges is [var first, ..] ? first : "Open Control Deck to see what's new.";
-        _toast?.Hide();
-        _toast = Toast.Show(title, text, [("update", "Update"), ("later", "Later")], key => _deck.Dispatcher.BeginInvoke(() => Chosen(key)));
-        if (_toast is null)
-        {
-            _plain(title, text);
-        }
+        _notices.Show("update", new NoticeText(title, text), [("update", "Update"), ("later", "Later")], Chosen);
     }
 
     private void Chosen(string key)
@@ -75,7 +70,4 @@ internal sealed class UpdateNotice
             _ = _deck.Updates.InstallAsync();
         }
     }
-
-    [DllImport("shell32.dll")]
-    private static extern int SHQueryUserNotificationState(out int state);
 }
