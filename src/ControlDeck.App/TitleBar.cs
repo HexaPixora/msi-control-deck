@@ -23,13 +23,16 @@ internal static class TitleBar
             return;
         }
 
-        var dark = theme == "dark" || (theme == "system" && WindowsUsesDarkApps);
+        var dark = IsDark(theme);
         Set(handle, UseImmersiveDarkMode, dark ? 1 : 0);
 
         // The page's --background and --foreground in index.css, as 0x00BBGGRR.
         Set(handle, CaptionColor, dark ? 0x0B0909 : 0xFFFFFF);
         Set(handle, TextColor, dark ? 0xFAFAFA : 0x0B0909);
     }
+
+    /// <summary>Whether a theme setting ("dark", "light" or "system") means dark now.</summary>
+    public static bool IsDark(string theme) => theme == "dark" || (theme == "system" && WindowsUsesDarkApps);
 
     private static bool WindowsUsesDarkApps =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;

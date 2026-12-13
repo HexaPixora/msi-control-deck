@@ -31,6 +31,7 @@ cd ui; pnpm install; pnpm typecheck
   - `feat:` a new feature (minor version)
   - `fix:` a bug fix (patch version)
   - `docs:`, `chore:`, `ci:`, `test:`, `refactor:` no release
+- When users will notice the change, add a line in plain words to the next version in `src/ControlDeck.Core/Updates/whats-new.json`. The app shows it before and after the update. A test fails when the version being built has no entry there.
 - Add or update tests in `tests/ControlDeck.Core.Tests` for any logic you change.
 
 ## Rules for anything that touches hardware

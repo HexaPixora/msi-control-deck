@@ -10,6 +10,8 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyTitle>Control Deck</AssemblyTitle>
     <Product>Control Deck</Product>
+    <!-- Compiling hot code a second time cost several seconds of CPU at every start, on a laptop that runs hot. -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>

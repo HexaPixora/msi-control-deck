@@ -11,6 +11,9 @@ namespace ControlDeck.App;
 /// <summary>What the Games page shows for one entry of the list. Title, path and icon are null when the game was not found.</summary>
 internal sealed record GameInfo(string Exe, string? Title, string? Path, string? Icon);
 
+/// <summary>A game the user browsed to, and the name to show for it.</summary>
+internal sealed record PickedGame(string Path, string Name);
+
 /// <summary>
 /// Finds the title and logo of the listed games. The list holds plain file
 /// names, so the full path comes from, in this order: where the user picked it
@@ -66,6 +69,36 @@ internal static class GameLibrary
                 found[name] = path;
             }
         }
+    }
+
+    /// <summary>Lets the user browse to a game; null when cancelled.</summary>
+    public static PickedGame? Pick(System.Windows.Window owner)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose a game",
+            Filter = "Programs (*.exe)|*.exe",
+            CheckFileExists = true,
+            DereferenceLinks = true,
+        };
+
+        if (dialog.ShowDialog(owner) != true || !GameModeSettings.IsExecutablePath(dialog.FileName))
+        {
+            return null;
+        }
+
+        var path = dialog.FileName;
+        string? description = null;
+        try
+        {
+            description = FileVersionInfo.GetVersionInfo(path).FileDescription;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Unreadable version information: the file name is used instead.
+        }
+
+        return new PickedGame(path, string.IsNullOrWhiteSpace(description) ? Path.GetFileNameWithoutExtension(path) : description.Trim());
     }
 
     /// <summary>Notes where a game is, from the file the user picked or the copy that just ran.</summary>

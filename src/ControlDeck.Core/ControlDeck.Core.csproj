@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The changes of each version in plain words, shown in Settings > Updates. -->
+    <EmbeddedResource Include="Updates\whats-new.json" LogicalName="whats-new.json" />
+  </ItemGroup>
+
 </Project>
