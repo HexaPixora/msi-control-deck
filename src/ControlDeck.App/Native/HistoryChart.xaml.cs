@@ -96,7 +96,7 @@ public partial class HistoryChart : UserControl
     private static void Value(HistoryPlot plot, int index, HistorySample? sample, Ellipse dot, TextBlock label, TextBlock value, TextBlock unit)
     {
         var line = plot.Lines[index].Line;
-        dot.SetResourceReference(Shape.FillProperty, line.Graphics ? "Graphics" : "Brand");
+        dot.SetResourceReference(Shape.FillProperty, line.Graphics ? "Graphics" : "Chart");
         label.Text = line.Label;
         value.Text = PanelText.Number(sample is null ? null : line.Pick(sample), plot.Graph.Digits);
         unit.Text = plot.Graph.Unit;

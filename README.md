@@ -65,8 +65,8 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - **Your choices stay:** the mode, charge limit, cooling and fan curve you chose are put back after a restart, an update and sleep, also when MSI Center writes its own over them.
 - **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
 - **This laptop:** each internal drive with Windows' own health verdict, then model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.
-- Theme, start with Windows, ask before stopping, what is shown, and refresh speed.
-- **Updates:** checks GitHub Releases by itself once a day, also from the tray, or when you click Check. A Windows notification tells you once about each new version, never during a game. You see what changed before and after the update, every earlier version, and what is planned. It downloads the new setup file, checks its SHA-256 against GitHub's record, and installs it after one Windows permission prompt.
+- Theme, your Windows accent colour, start with Windows, ask before stopping, what is shown, and refresh speed. Windows' contrast themes are followed.
+- **Updates:** checks GitHub Releases by itself every hour, also from the tray, and when you open the window or click Check. A Windows notification tells you about a new version, and reminds you a day later if you have not installed it, never during a game. The taskbar button shows the progress of the download. You see what changed before and after the update, every earlier version, and what is planned. It downloads the new setup file, checks its SHA-256 against GitHub's record, and installs it after one Windows permission prompt.
 
 ## Supported hardware
 

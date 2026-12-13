@@ -84,23 +84,54 @@ public class WhatsNewTests
     [Fact]
     public void Each_new_version_is_announced_once()
     {
-        Assert.Equal("1.2.0", Found("1.2.0").ToTell("1.1.3"));
-        Assert.Null(Found("1.2.0", told: "1.2.0").ToTell("1.1.3"));
-        Assert.Equal("1.3.0", Found("1.3.0", told: "1.2.0").ToTell("1.1.3"));
-        Assert.Null(Found("1.1.3").ToTell("1.1.3"));
-        Assert.Null(Found("1.2.0").ToTell("1.2.0"));
-        Assert.Null(new UpdateMemory().ToTell("1.1.3"));
+        Assert.Equal("1.2.0", Found("1.2.0").ToTell("1.1.3", Now));
+        Assert.Null((Found("1.2.0", told: "1.2.0") with { ToldAt = Now.AddHours(-23) }).ToTell("1.1.3", Now));
+        Assert.Equal("1.2.0", (Found("1.2.0", told: "1.2.0") with { ToldAt = Now.AddDays(-1) }).ToTell("1.1.3", Now));
+        Assert.Equal("1.2.0", Found("1.2.0", told: "1.2.0").ToTell("1.1.3", Now)); // Told by an older version, which did not note when.
+        Assert.Equal("1.3.0", Found("1.3.0", told: "1.2.0").ToTell("1.1.3", Now));
+        Assert.Null(Found("1.1.3").ToTell("1.1.3", Now));
+        Assert.Null(Found("1.2.0").ToTell("1.2.0", Now));
+        Assert.Null(new UpdateMemory().ToTell("1.1.3", Now));
     }
 
     [Fact]
-    public void Checks_once_a_day_and_after_an_update()
+    public void A_failed_check_does_not_undo_what_was_found()
+    {
+        var found = new UpdateMemory(new UpdateCheck("1.2.0", null, Now, "1.1.3", ["A change."]));
+        var failed = found.After(new UpdateCheck(null, "offline", Now, "1.1.3", []));
+        Assert.Equal("1.2.0", failed.NewerThan("1.1.3"));
+        Assert.Equal(["A change."], failed.Check!.Changes);
+        Assert.Equal("offline", failed.Check.Error);
+
+        // Known to be out, but the list of changes was refused.
+        Assert.Equal(["A change."], found.After(new UpdateCheck("1.2.0", null, Now, "1.1.3", [])).Check!.Changes);
+        Assert.Empty(found.After(new UpdateCheck("1.3.0", null, Now, "1.1.3", [])).Check!.Changes!);
+
+        // What an earlier version found says nothing about this one.
+        Assert.Null(found.After(new UpdateCheck(null, "offline", Now, "1.2.0", [])).NewerThan("1.2.0"));
+    }
+
+    [Theory]
+    [InlineData("https://github.com/HexaPixora/msi-control-deck/releases/tag/v1.4.0", "1.4.0")]
+    [InlineData("https://github.com/hexapixora/msi-control-deck/releases/tag/v1.4.0", "1.4.0")]
+    [InlineData("https://github.com/HexaPixora/msi-control-deck/releases", null)]
+    [InlineData("https://github.com/someone/else/releases/tag/v9.0.0", null)]
+    [InlineData("https://example.com/releases/tag/v9.0.0", null)]
+    [InlineData(null, null)]
+    public void The_newest_version_is_read_from_where_the_page_leads(string? address, string? version) =>
+        Assert.Equal(version, UpdateFeed.VersionAt(address));
+
+    [Fact]
+    public void Checks_every_hour_after_an_update_and_when_opened()
     {
         Assert.True(new UpdateMemory().IsDue("1.1.3", Now));
-        Assert.False(Found("1.1.3", hoursAgo: 23).IsDue("1.1.3", Now));
-        Assert.True(Found("1.1.3", hoursAgo: 24).IsDue("1.1.3", Now));
-        Assert.True(Found("1.2.0", hoursAgo: 1).IsDue("1.2.0", Now));
-        Assert.False(Found(null, hoursAgo: 0.5, error: "offline").IsDue("1.1.3", Now));
-        Assert.True(Found(null, hoursAgo: 1, error: "offline").IsDue("1.1.3", Now));
+        Assert.False(Found("1.1.3", hoursAgo: 0.9).IsDue("1.1.3", Now));
+        Assert.True(Found("1.1.3", hoursAgo: 1).IsDue("1.1.3", Now));
+        Assert.True(Found("1.2.0", hoursAgo: 0.1).IsDue("1.2.0", Now));
+        Assert.True(Found("1.1.3", hoursAgo: 0.2).IsDue("1.1.3", Now, opened: true));
+        Assert.False(Found("1.1.3", hoursAgo: 0.1).IsDue("1.1.3", Now, opened: true));
+        Assert.False(Found(null, hoursAgo: 0.1, error: "offline").IsDue("1.1.3", Now));
+        Assert.True(Found(null, hoursAgo: 0.2, error: "offline").IsDue("1.1.3", Now));
         Assert.True(Found("1.1.3", hoursAgo: -48).IsDue("1.1.3", Now)); // The clock was set back.
     }
 }

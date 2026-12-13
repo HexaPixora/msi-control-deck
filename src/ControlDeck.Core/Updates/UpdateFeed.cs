@@ -19,7 +19,25 @@ public static partial class UpdateFeed
 
     public static string LatestReleaseUrl => $"https://api.github.com/repos/{Repository}/releases/latest";
 
+    /// <summary>
+    /// The address that leads to the newest release's page. Unlike
+    /// <see cref="LatestReleaseUrl"/> it is not one of the 60 questions an hour
+    /// that GitHub allows everyone behind the same internet address together.
+    /// </summary>
+    public static string LatestPageUrl => $"https://github.com/{Repository}/releases/latest";
+
     private static string DownloadPrefix => $"https://github.com/{Repository}/releases/download/";
+
+    /// <summary>The version in the address <see cref="LatestPageUrl"/> leads to, or null when it is not one of this project's releases.</summary>
+    public static string? VersionAt(string? address)
+    {
+        var releases = $"https://github.com/{Repository}/releases/tag/";
+        return address is not null && address.StartsWith(releases, StringComparison.OrdinalIgnoreCase)
+            && VersionPattern().Match(address[releases.Length..]) is { Success: true } version ? version.Value : null;
+    }
+
+    /// <summary>Where a version's setup file is, for seeing whether it is there already.</summary>
+    public static string SetupUrl(string version) => $"{DownloadPrefix}v{version}/ControlDeckSetup-{version}.exe";
 
     /// <summary>Null when the release has no setup file this app would accept.</summary>
     public static UpdateInfo? Parse(string json)

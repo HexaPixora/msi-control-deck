@@ -135,7 +135,9 @@ internal sealed class KeyPopup : Window
 
     private void Apply(FnPopup popup, bool dark)
     {
-        var picture = Picture(popup.Icon, dark);
+        // MSI's pictures have fixed colours, which a contrast theme does not allow.
+        var contrast = Native.Palette.Contrast;
+        var picture = contrast is null ? Picture(popup.Icon, dark) : null;
         _picture.Source = picture;
         _picture.Visibility = picture is null ? Visibility.Collapsed : Visibility.Visible;
         _card.Visibility = picture is null ? Visibility.Visible : Visibility.Collapsed;
@@ -160,6 +162,14 @@ internal sealed class KeyPopup : Window
             foreground = dark ? Color.FromRgb(0xF0, 0xB4, 0x4C) : Color.FromRgb(0xA8, 0x6A, 0x0C);
         }
 
+        _card.BorderThickness = new Thickness(contrast is null ? 0 : 2);
+        if (contrast is not null)
+        {
+            foreground = Color.FromRgb(contrast.Text.R, contrast.Text.G, contrast.Text.B);
+            _card.Background = new SolidColorBrush(Color.FromRgb(contrast.Window.R, contrast.Window.G, contrast.Window.B));
+            _card.BorderBrush = new SolidColorBrush(foreground);
+        }
+
         _glyph.Text = glyph;
         _glyph.FontFamily = symbolFont ? new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") : new FontFamily("Segoe UI Light, Segoe UI");
         _glyph.FontSize = width * (symbolFont ? 0.28 : 0.26);
@@ -169,7 +179,7 @@ internal sealed class KeyPopup : Window
         _caption.Text = popup.Title;
         _caption.FontSize = Math.Max(10, width * 0.085);
         _caption.Margin = new Thickness(6, width * 0.04, 6, 0);
-        _caption.Foreground = new SolidColorBrush(Color.FromArgb(0xD0, foreground.R, foreground.G, foreground.B));
+        _caption.Foreground = new SolidColorBrush(Color.FromArgb(contrast is null ? (byte)0xD0 : (byte)0xFF, foreground.R, foreground.G, foreground.B));
     }
 
     private BitmapImage? Picture(FnPopupIcon icon, bool dark)

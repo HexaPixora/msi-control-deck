@@ -48,7 +48,7 @@ internal sealed class PlotArea : FrameworkElement
             return;
         }
 
-        var grid = PenOf("Line", 1);
+        var grid = PenOf("Grid", 1);
         foreach (var y in new[] { 0, 0.5, 1 })
         {
             Across(dc, grid, y * height, width);
@@ -65,7 +65,7 @@ internal sealed class PlotArea : FrameworkElement
 
         foreach (var line in plot.Lines)
         {
-            var brush = Brush(line.Line.Graphics ? "Graphics" : "Brand");
+            var brush = Brush(line.Line.Graphics ? "Graphics" : "Chart");
             var pen = new Pen(brush, 1.75) { LineJoin = PenLineJoin.Round };
             pen.Freeze();
             dc.PushOpacity(0.08);

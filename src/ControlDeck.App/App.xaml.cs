@@ -104,8 +104,8 @@ public partial class App : Application
             _gameNotice = new GameNotice(native, _notices);
             _healthNotice = new HealthNotice(native, _notices);
 
-            // A few minutes after signing in, when the laptop has calmed down. Opening the window asks at once.
-            var calm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(3) };
+            // A minute after signing in, when the laptop has calmed down. Opening the window asks at once.
+            var calm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
             calm.Tick += (_, _) =>
             {
                 calm.Stop();

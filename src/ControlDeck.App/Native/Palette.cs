@@ -1,48 +1,38 @@
 using System.Windows;
 using System.Windows.Media;
+using ControlDeck.Core.Panel;
+using Microsoft.Win32;
+using Drawn = System.Drawing;
 
 namespace ControlDeck.App.Native;
 
-/// <summary>The window's colours, dark and light: the same as in ui/src/index.css, worked out to plain RGB.</summary>
+/// <summary>Puts the colours of <see cref="DeckColours"/> in the window, following what Windows is set to.</summary>
 internal static class Palette
 {
-    private static readonly (string Key, string Dark, string Light)[] Colours =
-    [
-        ("Background", "#09090B", "#FFFFFF"),
-        ("Foreground", "#FAFAFA", "#09090B"),
-        ("Card", "#18181B", "#FFFFFF"),
-        ("Primary", "#E4E4E7", "#18181B"),
-        ("Muted", "#27272A", "#F4F4F5"),
-        ("MutedText", "#9F9FA9", "#71717B"),
-        ("Hover", "#9927272A", "#99F4F4F5"),
-        ("Line", "#1AFFFFFF", "#E4E4E7"),
-        ("Track", "#27272A", "#F4F4F5"),
-        ("Chosen", "#17FFFFFF", "#FFFFFF"),
-        ("Brand", "#2FD4EC", "#007590"),
-        ("BrandText", "#18181B", "#FAFAFA"),
-        ("BrandSoft", "#1F2FD4EC", "#1F007590"),
-        ("Graphics", "#E989E1", "#B139AB"),
-        ("Ok", "#42CB80", "#17A35F"),
-        ("OkSoft", "#1A42CB80", "#1A17A35F"),
-        ("Warn", "#F5AE39", "#E38F00"),
-        ("WarnSoft", "#1AF5AE39", "#1AE38F00"),
-        ("Bad", "#FF6467", "#E7000B"),
-        ("BadSoft", "#1AFF6467", "#1AE7000B"),
-        ("Field", "#0BFFFFFF", "#FFFFFF"),
-        ("Off", "#3F3F46", "#D4D4D8"),
-        ("Knob", "#FAFAFA", "#FFFFFF"),
-        ("Thumb", "#33FFFFFF", "#33000000"),
-        ("Veil", "#B3000000", "#66000000"),
-    ];
+    /// <summary>The contrast theme Windows uses now, or null. Asked from Windows each time: a theme can change while the app runs.</summary>
+    public static ContrastTheme? Contrast => System.Windows.Forms.SystemInformation.HighContrast
+        ? new ContrastTheme(Of(Drawn.SystemColors.Window), Of(Drawn.SystemColors.WindowText), Of(Drawn.SystemColors.Highlight), Of(Drawn.SystemColors.HighlightText))
+        : null;
 
-    /// <summary>Puts the colours in the window; everything in it follows at once.</summary>
-    public static void Apply(FrameworkElement root, bool dark)
+    /// <summary>The accent colour chosen in Windows Settings > Personalisation, stored as 0xAABBGGRR.</summary>
+    private static Rgb? Accent =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentColorMenu", null) is int value
+            ? new Rgb((byte)value, (byte)(value >> 8), (byte)(value >> 16))
+            : null;
+
+    public static IReadOnlyDictionary<string, Rgb> Now(PanelSettings settings) =>
+        DeckColours.For(TitleBar.IsDark(settings.Theme), settings.WindowsAccent ? Accent : null, Contrast);
+
+    /// <summary>Everything in the window follows at once.</summary>
+    public static void Apply(FrameworkElement root, IReadOnlyDictionary<string, Rgb> colours)
     {
-        foreach (var (key, darkColour, lightColour) in Colours)
+        foreach (var (key, colour) in colours)
         {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? darkColour : lightColour));
+            var brush = new SolidColorBrush(Color.FromArgb(colour.A, colour.R, colour.G, colour.B));
             brush.Freeze();
             root.Resources[key] = brush;
         }
     }
+
+    private static Rgb Of(Drawn.Color colour) => new(colour.R, colour.G, colour.B);
 }

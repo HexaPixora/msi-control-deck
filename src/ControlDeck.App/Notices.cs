@@ -24,10 +24,11 @@ internal sealed class Notices(IDeckWindow window, QuickControls quick, Action<No
 
     /// <summary>False when it was shown without buttons, or Windows does not show this app's notifications.</summary>
     /// <param name="chosen">Gets the pressed button's key, or "" for the notification itself.</param>
-    public bool Show(string kind, NoticeText words, IReadOnlyList<(string Key, string Label)> buttons, Action<string> chosen, TimeSpan? lasts = null)
+    /// <param name="stays">On screen for about 25 seconds in place of 5, for what should not be missed.</param>
+    public bool Show(string kind, NoticeText words, IReadOnlyList<(string Key, string Label)> buttons, Action<string> chosen, TimeSpan? lasts = null, bool stays = false)
     {
         Hide(kind);
-        var toast = Toast.Show(words.Title, words.Text, buttons, key => _dispatcher.BeginInvoke(() => chosen(key)));
+        var toast = Toast.Show(words.Title, words.Text, buttons, key => _dispatcher.BeginInvoke(() => chosen(key)), stays);
         if (toast is null)
         {
             plain(words, () => chosen(""));
@@ -109,7 +110,8 @@ internal sealed class Notices(IDeckWindow window, QuickControls quick, Action<No
                 Open(key, deck => deck.Open("performance"));
             }
         },
-        HeatLasts);
+        HeatLasts,
+        stays: true);
 
     private void Open(string key, Action<NativeWindow> page)
     {

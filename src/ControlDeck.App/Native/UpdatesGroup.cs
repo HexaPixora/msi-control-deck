@@ -22,7 +22,7 @@ internal sealed class UpdatesGroup : SettingsGroup
         : base(deck)
     {
         var updates = deck.Updates;
-        _button = Ui.Button("Check", () => _ = updates.Available ? updates.InstallAsync() : updates.CheckAsync());
+        _button = Ui.Button("Check", () => _ = updates.Available ? updates.InstallAsync() : updates.CheckAsync(byHand: true));
         _row = new Row($"Control Deck {Updates.Current}", "", _button);
         _row.Extra.Children.Add(_bar);
         AutomationProperties.SetLiveSetting(_row.Hint, AutomationLiveSetting.Polite);

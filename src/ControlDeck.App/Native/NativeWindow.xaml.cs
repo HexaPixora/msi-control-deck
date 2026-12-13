@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Shapes;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using ControlDeck.Core.GameMode;
 using ControlDeck.Core.Ipc;
@@ -31,7 +32,7 @@ public partial class NativeWindow : Window, IDeckWindow
     private StatusReport? _status;
     private string? _problem;
     private string _page = "home";
-    private bool _dark;
+    private IReadOnlyDictionary<string, Rgb> _colours;
     private int? _powerSeen;
     private int? _gameSeen;
     private bool _busy;
@@ -45,8 +46,8 @@ public partial class NativeWindow : Window, IDeckWindow
         Lag = new LagDetective(source, () => GameMode?.GamesChanged());
         Updates = new Updates(source);
         InitializeComponent();
-        _dark = TitleBar.IsDark(Settings.Theme);
-        Palette.Apply(this, _dark);
+        _colours = Palette.Now(Settings);
+        Palette.Apply(this, _colours);
         _messageTimer.Tick += (_, _) => HideMessage();
         _statusPoll = new Poll(Settings.StatusEvery, LoadStatusAsync);
         _appsPoll = new Poll(Settings.AppsEvery, LoadAppsAsync);
@@ -54,8 +55,9 @@ public partial class NativeWindow : Window, IDeckWindow
         Lag.Changed += ShowLag;
         Lag.Ticked += ShowLag;
         Lag.Said += Notify;
-        Updates.Changed += () => UpdateNote.ShowIf(Updates.Available);
-        UpdateNote.ShowIf(Updates.Available);
+        TaskbarItemInfo = new TaskbarItemInfo();
+        Updates.Changed += ShowUpdate;
+        ShowUpdate();
         ProfileHost.Content = _profiles;
         _profiles.Chosen += ApplyProfile;
         OfferProfiles();
@@ -136,7 +138,7 @@ public partial class NativeWindow : Window, IDeckWindow
         }
 
         Activate();
-        Updates.Start();
+        Updates.Start(opened: true);
         if (Updates.TakeUnseen() is { Count: > 0 } unseen)
         {
             ShowWhatsNew(unseen);
@@ -344,6 +346,16 @@ public partial class NativeWindow : Window, IDeckWindow
         }
     }
 
+    /// <summary>The word in the sidebar, and how far the download is on the taskbar button.</summary>
+    private void ShowUpdate()
+    {
+        UpdateNote.ShowIf(Updates.Available);
+        TaskbarItemInfo.ProgressValue = Updates.Progress ?? 0;
+        TaskbarItemInfo.ProgressState = !Updates.IsInstalling ? TaskbarItemProgressState.None
+            : Updates.Progress is null ? TaskbarItemProgressState.Indeterminate
+            : TaskbarItemProgressState.Normal;
+    }
+
     private void ReadSettings()
     {
         Settings = Source.Settings();
@@ -356,11 +368,11 @@ public partial class NativeWindow : Window, IDeckWindow
 
     private void PaintTheme()
     {
-        var dark = TitleBar.IsDark(Settings.Theme);
-        if (dark != _dark)
+        var colours = Palette.Now(Settings);
+        if (!colours.All(c => _colours[c.Key] == c.Value))
         {
-            _dark = dark;
-            Palette.Apply(this, dark);
+            _colours = colours;
+            Palette.Apply(this, colours);
             TitleBar.Paint(this, Settings.Theme);
         }
     }
@@ -459,7 +471,9 @@ public partial class NativeWindow : Window, IDeckWindow
 
     private void OnWindowsPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
     {
-        if (e.Category == Microsoft.Win32.UserPreferenceCategory.General && Settings.Theme == "system")
+        // Dark or light, the accent colour, and a contrast theme switched on, off or changed.
+        if (e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Color
+            or Microsoft.Win32.UserPreferenceCategory.Accessibility or Microsoft.Win32.UserPreferenceCategory.VisualStyle)
         {
             Dispatcher.BeginInvoke(PaintTheme);
         }
