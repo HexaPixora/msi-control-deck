@@ -29,7 +29,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - **History:** graphs of the last ten minutes of temperature, CPU speed, fan, GPU power and load.
 - **Lag detective:** records a game and names the likely causes of stutter, such as heat, power limits or full memory.
 - **Cooling health:** a short check of how well the laptop sheds heat.
-- **CPU temperature alert:** a warning when the CPU stays above a limit you choose for a minute. Off until you turn it on.
+- **CPU temperature alert:** a warning when the CPU stays above a limit you choose for a minute, with a button for full fan speed. Off until you turn it on.
 
 **Battery and graphics**
 
@@ -61,6 +61,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 - **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it.
 - **Shortcuts:** your own keys for each profile and for full fan speed. They need two of Ctrl, Alt and Shift, so they do not take keys other programs use, and none is set until you choose one.
+- **Notifications:** a switch and an example for each kind: CPU running hot, after a game (how long it ran and whether it slowed down), a drive with a problem or little space left, a worn battery, and a new version. All but the heat warning wait until a full-screen game or film is over.
 - **Your choices stay:** the mode, charge limit, cooling and fan curve you chose are put back after a restart, an update and sleep, also when MSI Center writes its own over them.
 - **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
 - **This laptop:** each internal drive with Windows' own health verdict, then model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.

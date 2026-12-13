@@ -80,7 +80,7 @@ public sealed class SampleAgent
             new("E:", "Data", (ulong)(630 * Gb), (ulong)(211 * Gb), 33.5, DriveVerdict.Good),
         ];
         return new DeviceInfoReport(
-            [new DriveReport("Sample NVMe 1TB", 1_000_204_886_016, "NVMe", "SSD", "Healthy", null, true, 46, 80, 6, 11_500, 0, 0, volumes, [new DriveWarning(DriveVerdict.Warn, "C: has only 8% free. Windows needs room to update.")], DriveVerdict.Warn, null)],
+            [new DriveReport("Sample NVMe 1TB", 1_000_204_886_016, "NVMe", "SSD", "Healthy", null, true, 46, 80, 6, 11_500, 0, 0, volumes, [new DriveWarning(DriveVerdict.Warn, "C: has only 8% free. Windows needs room to update.", "C:")], DriveVerdict.Warn, null)],
             null,
             new AboutReport(
                 "Sample Maker", "Sample Laptop 15", "MS-0000", "0000.1", "E0000IMS.100", "1 Jan 2026", "Sample BIOS", FirmwareMap.VerifiedControllerVersion,

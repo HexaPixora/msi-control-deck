@@ -18,6 +18,7 @@ internal sealed class SettingsPage : UserControl, IDeckPage
         ("profiles", "Profiles", "\uE77B", d => new ProfilesGroup(d)),
         ("fnkeys", "Fn keys", "\uE765", d => new FnKeysGroup(d)),
         ("shortcuts", "Shortcuts", "\uE945", d => new ShortcutsGroup(d)),
+        ("notifications", "Notifications", "\uEA8F", d => new NoticesGroup(d)),
         ("screen", "Screen", "\uE706", d => new ScreenGroup(d)),
         ("updates", "Updates", "\uE895", d => new UpdatesGroup(d)),
         ("about", "This laptop", "\uE946", d => new LaptopGroup(d)),

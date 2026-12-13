@@ -71,7 +71,7 @@ internal sealed class PerformancePage : UserControl, IDeckPage
         _alertLimit.Chosen += limit => deck.ChangeSettings(s => SettingsEdit.Set(s, int.Parse(limit, System.Globalization.CultureInfo.InvariantCulture), "tempAlert", "limitC"));
         var warn = new Row(
             "Warn when the CPU runs hot",
-            "After a minute above the limit. At most once every 10 minutes, as a Windows notification while you use another window.",
+            "After a minute above the limit. At most once every 10 minutes. While you use another window it is a Windows notification with a button for full fan speed.",
             _alert)
         { BorderThickness = default, Padding = new Thickness(0) };
         var alertCard = new Border { Child = Ui.Stack(warn, _alertLimit), Padding = new Thickness(16, 10, 16, 12) }.Styled("CardBox");
