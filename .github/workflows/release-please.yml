@@ -46,6 +46,14 @@ jobs:
       - name: Build setup
         shell: pwsh
         run: ./scripts/build-setup.ps1
+      # Before the setup file: the app offers the version as soon as that is there.
+      # Without the plain list it shows the commit list instead, so this never stops a release.
+      - name: Say what is new in plain words
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release-notes.ps1 -Tag "${{ needs.release-please.outputs.tag_name }}"
       - name: Attach setup to the release
         shell: pwsh
         env:

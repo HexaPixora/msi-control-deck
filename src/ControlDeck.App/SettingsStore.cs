@@ -15,6 +15,9 @@ internal static class SettingsStore
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ControlDeck", "settings.json");
 
+    /// <summary>False until the user has changed a setting.</summary>
+    public static bool Exists => File.Exists(FilePath);
+
     public static JsonElement Load()
     {
         try

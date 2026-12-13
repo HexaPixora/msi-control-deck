@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using ControlDeck.App.Native;
 using ControlDeck.Core.Ipc;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -14,7 +15,7 @@ namespace ControlDeck.App;
 /// commands on the agent's fixed list, plus the app's own below, are accepted
 /// from the page.
 /// </summary>
-public partial class PanelWindow : Window
+public partial class PanelWindow : Window, IDeckWindow
 {
     private const string VirtualHost = "app.controldeck";
 
@@ -49,7 +50,7 @@ public partial class PanelWindow : Window
         StateChanged += (_, _) => OnStateChanged();
         Closing += (_, e) =>
         {
-            if (_quitting)
+            if (_quitting || ClosesApp)
             {
                 return;
             }
@@ -63,6 +64,9 @@ public partial class PanelWindow : Window
 
     /// <summary>The first time the window is closed to the tray, so the user can be told the app is still there.</summary>
     public event Action? HiddenToTray;
+
+    /// <summary>A window opened only to look at has no tray icon: closing it ends the app.</summary>
+    internal bool ClosesApp { get; init; }
 
     /// <summary>Watches for listed games; the panel only reads its state.</summary>
     internal GameModeService? GameMode { get; init; }
@@ -589,7 +593,7 @@ public partial class PanelWindow : Window
 
             if (command == "pick-exe")
             {
-                Reply(core, new { id, ok = true, data = PickExecutable() });
+                Reply(core, new { id, ok = true, data = GameLibrary.Pick(this) });
                 return;
             }
 
@@ -625,35 +629,7 @@ public partial class PanelWindow : Window
         }
     }
 
-    /// <summary>Lets the user browse to a game. Returns its path and a display name, or null when cancelled.</summary>
-    private object? PickExecutable()
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Choose a game",
-            Filter = "Programs (*.exe)|*.exe",
-            CheckFileExists = true,
-            DereferenceLinks = true,
-        };
-
-        if (dialog.ShowDialog(this) != true || !ControlDeck.Core.GameMode.GameModeSettings.IsExecutablePath(dialog.FileName))
-        {
-            return null;
-        }
-
-        var path = dialog.FileName;
-        string? description = null;
-        try
-        {
-            description = System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileDescription;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Unreadable version information: the file name is used instead.
-        }
-
-        return new { path, name = string.IsNullOrWhiteSpace(description) ? Path.GetFileNameWithoutExtension(path) : description.Trim() };
-    }
+    public bool ShowWarning(string message) => PostEvent("temp-alert", message);
 
     /// <summary>Pushes an event the page did not ask for, such as the temperature alert. False when the page is not loaded.</summary>
     internal bool PostEvent(string name, string message)

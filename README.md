@@ -58,7 +58,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
 - **This laptop:** each internal drive with Windows' own health verdict, then model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.
 - Theme, start with Windows, ask before stopping, what is shown, and refresh speed.
-- **Updates:** checks GitHub Releases by itself once a week, or when you click Check. It downloads the new setup file, checks its SHA-256 against GitHub's record, and installs it after one Windows permission prompt.
+- **Updates:** checks GitHub Releases by itself once a day, also from the tray, or when you click Check. A Windows notification tells you once about each new version, never during a game. You see what changed before and after the update, every earlier version, and what is planned. It downloads the new setup file, checks its SHA-256 against GitHub's record, and installs it after one Windows permission prompt.
 
 ## Supported hardware
 
@@ -72,7 +72,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 ## Install
 
-1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). The setup file checks for it and stops if it is missing. WebView2, which draws the window, is already part of Windows 11.
+1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). The setup file checks for it and stops if it is missing. The window is drawn by Windows itself. The earlier one, opened with `--web`, uses WebView2, which is already part of Windows 11.
 2. Download `ControlDeckSetup-<version>.exe` from [Releases](https://github.com/HexaPixora/msi-control-deck/releases) and run it. Windows asks for Administrator rights once, to install the background service.
 3. The window opens, and a tray icon stays in the notification area. Click the icon to open the window again; right-click it to quit.
 
@@ -110,15 +110,14 @@ dotnet test -c Release
 Common tasks:
 
 - **Run for development:** `scripts\dev.ps1` builds the UI and the solution, then starts the service and the tray app. Run it from an Administrator PowerShell to read the firmware; without that, apps, services and memory still work.
-- **Work on the UI alone:** run `pnpm dev` in `ui`. With no tray app behind it, the page uses sample data and says so.
+- **Work on the window alone:** start `ControlDeck.App.exe --sample`. It shows made-up data and changes nothing. `--look` shows your laptop's own readings beside an installed copy.
+- **The earlier web window:** it lives in `ui` and opens with `--web`. See [docs/NATIVE-WINDOW.md](docs/NATIVE-WINDOW.md).
 - **Build the setup file:** `scripts\build-setup.ps1` writes `dist\ControlDeckSetup-<version>.exe`.
 
 ## How it works
 
 ```
-Window (React, TypeScript, Tailwind) in WebView2         runs as you
-        │  web messages, fixed command list
-Tray app (.NET 10, WPF)                                  runs as you
+Tray app and its window (.NET 10, WPF)                   runs as you
         │  local named pipe, JSON, one request per line
 Agent service (.NET 10)                                  LocalSystem
         ├─ Firmware: MSI_ACPI WMI class, allowlist, read-back

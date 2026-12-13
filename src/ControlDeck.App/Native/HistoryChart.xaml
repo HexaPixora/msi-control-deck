@@ -1,0 +1,44 @@
+<UserControl x:Class="ControlDeck.App.Native.HistoryChart"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:native="clr-namespace:ControlDeck.App.Native">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock x:Name="When" DockPanel.Dock="Right" Style="{DynamicResource Small}" FontSize="11" VerticalAlignment="Bottom" Text="now" />
+            <StackPanel Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse x:Name="FirstDot" Width="8" Height="8" Margin="0,1,6,0" />
+                    <TextBlock x:Name="FirstLabel" Foreground="{DynamicResource MutedText}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FirstValue" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FirstUnit" Style="{DynamicResource Small}" Margin="4,0,14,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel x:Name="Second" Orientation="Horizontal">
+                    <Ellipse x:Name="SecondDot" Width="8" Height="8" Margin="0,1,6,0" />
+                    <TextBlock x:Name="SecondLabel" Foreground="{DynamicResource MutedText}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SecondValue" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SecondUnit" Style="{DynamicResource Small}" Margin="4,0,14,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
+            <TextBlock x:Name="Totals" Style="{DynamicResource Small}" Text=" " />
+        </Border>
+        <Grid DockPanel.Dock="Bottom" Margin="38,4,0,0">
+            <TextBlock x:Name="Oldest" Style="{DynamicResource Small}" FontSize="11" HorizontalAlignment="Left" />
+            <TextBlock x:Name="Middle" Style="{DynamicResource Small}" FontSize="11" HorizontalAlignment="Center" />
+            <TextBlock Style="{DynamicResource Small}" FontSize="11" HorizontalAlignment="Right" Text="now" />
+        </Grid>
+        <Grid DockPanel.Dock="Left" Width="30" Margin="0,-7,8,-7">
+            <TextBlock x:Name="HighText" Style="{DynamicResource Small}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Top" />
+            <TextBlock x:Name="HalfText" Style="{DynamicResource Small}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            <TextBlock x:Name="LowText" Style="{DynamicResource Small}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+        </Grid>
+        <Grid>
+            <native:PlotArea x:Name="Area" MouseMove="OnPointer" MouseLeave="OnPointerGone" />
+            <Canvas IsHitTestVisible="False">
+                <TextBlock x:Name="Mark" FontSize="11" Foreground="{DynamicResource Bad}" Opacity="0.8" Canvas.Left="4" />
+            </Canvas>
+            <TextBlock x:Name="Note" Style="{DynamicResource Small}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" IsHitTestVisible="False" Text="Reading…" />
+        </Grid>
+    </DockPanel>
+</UserControl>
