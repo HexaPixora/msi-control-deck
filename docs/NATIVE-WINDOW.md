@@ -136,7 +136,9 @@ window before anything was merged.
 |---|---|
 | none | The app: tray icon and native window |
 | `--web` | The same app with the earlier web window |
-| `--sample` | Only the native window, with made-up data that remembers changes |
+| `--page <name>` | The app at `performance`, `battery`, `games` or `apps`. A copy that already runs opens it |
+| `--profile <id>` | Sets a profile, without opening the window. A copy that already runs does it |
+| `--sample` | The native window with made-up data that remembers changes, with a tray icon and shortcuts of its own |
 | `--look` | Only the native window, with the laptop's readings; it cannot change anything. With `--web`, the web window |
 | `--pictures <folder>` | Saves a picture of every page in three sizes and both themes, then closes |
 

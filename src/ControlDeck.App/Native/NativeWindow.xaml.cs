@@ -100,6 +100,8 @@ public partial class NativeWindow : Window, IDeckWindow
 
     internal FnKeyService? FnKeys { get; init; }
 
+    internal ShortcutService? Shortcuts { get; init; }
+
     internal PowerSourceService? PowerSource { get; init; }
 
     internal ScreenColourService? ScreenColour { get; init; }
@@ -213,6 +215,7 @@ public partial class NativeWindow : Window, IDeckWindow
         if (saved)
         {
             FnKeys?.SettingsChanged();
+            Shortcuts?.SettingsChanged();
         }
         else
         {

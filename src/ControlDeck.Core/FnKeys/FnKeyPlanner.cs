@@ -132,6 +132,11 @@ public enum FnPopupIcon
     CapsLockOff,
     NumLockOn,
     NumLockOff,
+    Profile,
+    CoolingNormal,
+    CoolingAuto,
+    CoolingMax,
+    Memory,
     Problem,
 }
 
@@ -168,6 +173,22 @@ public static class FnPopups
 
     public static FnPopup NumLock(bool on) =>
         new(on ? FnPopupIcon.NumLockOn : FnPopupIcon.NumLockOff, on ? "Num Lock on" : "Num Lock off");
+
+    /// <summary>A profile set from the tray menu or with a shortcut.</summary>
+    public static FnPopup Profile(string name) => new(FnPopupIcon.Profile, name, "Profile");
+
+    /// <summary>A cooling choice: "off", "auto" or "max".</summary>
+    public static FnPopup Cooling(string cooling) => cooling switch
+    {
+        "max" => new(FnPopupIcon.CoolingMax, "Full fan speed", "Cooling"),
+        "auto" => new(FnPopupIcon.CoolingAuto, "Auto cooling", "Cooling"),
+        _ => new(FnPopupIcon.CoolingNormal, "Normal cooling", "Cooling"),
+    };
+
+    public static FnPopup Memory(long freedBytes) =>
+        new(FnPopupIcon.Memory, freedBytes >= 50_000_000
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{freedBytes / (1024d * 1024 * 1024):0.0} GB freed")
+            : "RAM already free", "Memory");
 
     public static FnPopup Problem(string what) => new(FnPopupIcon.Problem, what);
 

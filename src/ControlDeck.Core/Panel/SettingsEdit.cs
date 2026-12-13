@@ -55,8 +55,14 @@ public static class SettingsEdit
             }
         }
 
+        (settings["shortcuts"] as JsonObject)?.Remove(ShortcutAction.ForProfile(id));
+
         return settings.ToJsonString(Plain);
     }
+
+    /// <summary>Saves the keys for an action, or takes them away with null.</summary>
+    public static string SetShortcut(JsonElement root, string action, Shortcut? keys) =>
+        Set(root, keys is null ? null : JsonValue.Create(keys.ToString()), "shortcuts", action);
 
     public static string SetCloseApps(JsonElement root, IEnumerable<CloseAppEntry> apps) =>
         Set(root, new JsonArray([.. apps.Select(a => new JsonObject { ["key"] = a.Key, ["name"] = a.Name })]), "gameMode", "closeApps");

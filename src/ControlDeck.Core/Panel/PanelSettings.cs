@@ -24,7 +24,8 @@ public sealed record PanelSettings(
     FnKeySettings FnKeys,
     bool TempAlertOn,
     int TempAlertLimitC,
-    string ScreenColour)
+    string ScreenColour,
+    IReadOnlyList<ShortcutAction> Shortcuts)
 {
     /// <summary>How many profiles of their own the user can keep.</summary>
     public const int MaxCustomProfiles = 6;
@@ -48,12 +49,13 @@ public sealed record PanelSettings(
         }
 
         var theme = Text(root, "theme");
+        GameProfile[] profiles = [.. GameProfile.BuiltIn, .. Custom(root)];
         return new PanelSettings(
             Theme: theme is "light" or "system" ? theme : "dark",
             PairWindowsPowerMode: Bool(root, "pairWindowsPowerMode", true),
             ShowMemory: Bool(root, "showMemory", true),
             SlowRefresh: Text(root, "refresh") == "slow",
-            Profiles: [.. GameProfile.BuiltIn, .. Custom(root)],
+            Profiles: profiles,
             PowerSource: PowerSourceSettings.Parse(root),
             ConfirmStop: Bool(root, "confirmStop", false),
             ShowProtected: Bool(root, "showProtected", true),
@@ -61,7 +63,8 @@ public sealed record PanelSettings(
             FnKeys: FnKeySettings.Parse(root),
             TempAlertOn: Bool(Part(root, "tempAlert"), "enabled", false),
             TempAlertLimitC: TemperatureAlert.ClampLimit(Number(Part(root, "tempAlert"), "limitC")),
-            ScreenColour: Text(root, "screenColour") == "warm" ? "warm" : "default");
+            ScreenColour: Text(root, "screenColour") == "warm" ? "warm" : "default",
+            Shortcuts: ShortcutAction.All(root, profiles));
     }
 
     private static IEnumerable<GameProfile> Custom(JsonElement root)

@@ -10,7 +10,7 @@ namespace ControlDeck.App;
 public partial class App : Application
 {
     private Mutex? _singleInstance;
-    private EventWaitHandle? _showRequest;
+    private AppRequests? _requests;
     private Forms.NotifyIcon? _tray;
     private IDeckWindow? _panel;
     private UpdateNotice? _updateNotice;
@@ -20,6 +20,7 @@ public partial class App : Application
     private TemperatureAlertService? _tempAlert;
     private PowerSourceService? _powerSource;
     private ScreenColourService? _screenColour;
+    private ShortcutService? _shortcuts;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -42,16 +43,16 @@ public partial class App : Application
         }
 
         // One tray app per agent pipe, so a test pair can run beside the real one.
-        var scope = AgentProtocol.PipeName;
-        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\ControlDeck.App.Show.{scope}");
-        _singleInstance = new Mutex(initiallyOwned: true, $@"Local\ControlDeck.App.{scope}", out var isFirst);
+        _singleInstance = new Mutex(initiallyOwned: true, $@"Local\ControlDeck.App.{AgentProtocol.PipeName}", out var isFirst);
+        var request = AppRequest.FromArgs(e.Args);
         if (!isFirst)
         {
             // Already running (for example started with Windows): opening the
-            // Start Menu shortcut again just brings up the existing window.
+            // Start Menu shortcut again just brings up the existing window, and
+            // an entry of the taskbar menu does its work there.
             if (!e.Args.Contains("--background"))
             {
-                _showRequest.Set();
+                AppRequests.Send(request);
             }
 
             Shutdown();
@@ -64,6 +65,11 @@ public partial class App : Application
         _powerSource = new PowerSourceService(_gameMode);
         _screenColour = new ScreenColourService();
         _screenColour.ApplySaved();
+        var source = new DeckSource();
+        var quick = new QuickControls(source, _fnKeys.ShowPopup);
+        _shortcuts = new ShortcutService(source.Settings);
+        _shortcuts.Pressed += quick.Do;
+
         // "--web" opens the earlier window, drawn by a browser, until the native one has proved itself.
         _panel = e.Args.Contains("--web")
             ? new PanelWindow
@@ -73,37 +79,17 @@ public partial class App : Application
                 PowerSource = _powerSource,
                 ScreenColour = _screenColour,
             }
-            : new NativeWindow(new DeckSource())
+            : new NativeWindow(source)
             {
                 GameMode = _gameMode,
                 FnKeys = _fnKeys,
+                Shortcuts = _shortcuts,
                 PowerSource = _powerSource,
                 ScreenColour = _screenColour,
             };
 
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Open Control Deck", null, (_, _) => _panel.ShowPanel());
-        // If the window ever stays blank, this starts its page again without quitting.
-        menu.Items.Add("Reload window", null, (_, _) => _panel.ReloadPanel());
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Quit());
-
-        _tray = new Forms.NotifyIcon
-        {
-            Icon = TrayIcon.Create(),
-            Text = "Control Deck",
-            ContextMenuStrip = menu,
-            Visible = true,
-        };
-        _gameMode.Changed += status => Dispatcher.BeginInvoke(() =>
-        {
-            if (_tray is not null)
-            {
-                // The tray tooltip is limited to 63 characters.
-                var text = status.Active ? $"Control Deck · Game Mode: {status.Game}" : "Control Deck";
-                _tray.Text = text.Length > 63 ? text[..63] : text;
-            }
-        });
+        var readings = AddTray(quick, source, _panel);
+        _gameMode.Changed += status => Dispatcher.BeginInvoke(() => readings.ShowGame(status.Active ? status.Game : null));
         _tempAlert = new TemperatureAlertService();
         _tempAlert.Fired += message => Dispatcher.BeginInvoke(() =>
         {
@@ -115,7 +101,7 @@ public partial class App : Application
 
             Balloon(10_000, "CPU running hot", message, Forms.ToolTipIcon.Warning);
         });
-        _tray.BalloonTipClicked += (_, _) => _balloonClicked?.Invoke();
+        _tray!.BalloonTipClicked += (_, _) => _balloonClicked?.Invoke();
         if (_panel is NativeWindow native)
         {
             _updateNotice = new UpdateNotice(native, (title, text) => Balloon(10_000, title, text, Forms.ToolTipIcon.Info, () =>
@@ -136,34 +122,67 @@ public partial class App : Application
 
         _panel.HiddenToTray += () => Balloon(
             6_000, "Control Deck is still running", "It stays in the notification area. Right-click the icon there to quit.", Forms.ToolTipIcon.Info);
-        _tray.MouseClick += (_, args) =>
-        {
-            if (args.Button == Forms.MouseButtons.Left)
-            {
-                _panel.ShowPanel();
-            }
-        };
+        var taskbar = new TaskbarMenu();
+        taskbar.Show(source.Settings().Profiles);
+        _shortcuts.Changed += () => taskbar.Show(source.Settings().Profiles);
 
-        var listener = new Thread(() =>
-        {
-            while (_showRequest.WaitOne())
-            {
-                Dispatcher.BeginInvoke(() => _panel.ShowPanel());
-            }
-        })
-        { IsBackground = true, Name = "show-request" };
-        listener.Start();
+        _requests = new AppRequests();
+        _requests.Came += asked => Dispatcher.BeginInvoke(() => Do(asked, _panel, quick));
+        _requests.Listen();
 
         // "--background" is used by the start-with-Windows entry: tray icon only.
         if (!e.Args.Contains("--background"))
         {
-            _panel.ShowPanel();
+            Do(request, _panel, quick);
         }
     }
 
+    private static void Do(AppRequest request, IDeckWindow window, QuickControls quick)
+    {
+        if (request.IsProfile)
+        {
+            quick.SetProfile(request.Value);
+            return;
+        }
+
+        window.ShowPanel();
+        if (request.Kind == "page" && window is NativeWindow native)
+        {
+            native.Open(request.Value);
+        }
+    }
+
+    /// <summary>The icon in the notification area, with its menu and readings.</summary>
+    private TrayReadings AddTray(QuickControls quick, DeckSource source, IDeckWindow window)
+    {
+        _tray = new Forms.NotifyIcon
+        {
+            Icon = TrayIcon.Create(),
+            ContextMenuStrip = new TrayMenu(quick, window.ShowPanel, window.ReloadPanel, Quit).Strip,
+            Visible = true,
+        };
+        _tray.MouseClick += (_, args) =>
+        {
+            if (args.Button == Forms.MouseButtons.Left)
+            {
+                window.ShowPanel();
+            }
+        };
+        quick.Changed += () =>
+        {
+            // The web window asks again by itself.
+            if (window is NativeWindow { IsVisible: true } native)
+            {
+                _ = native.RefreshAsync();
+            }
+        };
+        return new TrayReadings(_tray, source, Dispatcher);
+    }
+
     /// <summary>
-    /// Opens only a window, beside an installed Control Deck: no tray icon, no
-    /// keys, no Game Mode. "--sample" shows made-up data in the native window.
+    /// Opens only a window, beside an installed Control Deck: no Fn keys and no
+    /// Game Mode. "--sample" shows made-up data in the native window, with a
+    /// tray icon and shortcuts of its own that change only that data.
     /// "--look" shows the laptop's own readings, in the web window with
     /// "--web" and in the native window without it; the background service
     /// refuses changes from a copy that is not the installed one.
@@ -173,7 +192,15 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnLastWindowClose;
         if (args.Contains("--sample"))
         {
-            var sample = new NativeWindow(new DeckSource(new SampleAgent()), "Sample data") { ClosesApp = true };
+            var source = new DeckSource(new SampleAgent());
+            var popup = new KeyPopup();
+            var quick = new QuickControls(source, (said, _) => popup.Present(said, TitleBar.IsDark(source.Settings().Theme)));
+            _shortcuts = new ShortcutService(source.Settings);
+            _shortcuts.Pressed += quick.Do;
+            var sample = new NativeWindow(source, "Sample data") { ClosesApp = true, Shortcuts = _shortcuts };
+            MainWindow = sample;
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            AddTray(quick, source, sample);
             _updateNotice = new UpdateNotice(sample, (title, _) => sample.Notify(title, warn: false));
             sample.StateChanged += (_, _) =>
             {
@@ -234,6 +261,8 @@ public partial class App : Application
         // A game still running: put the earlier profile back before the watcher goes away.
         _gameMode?.Shutdown(TimeSpan.FromSeconds(10));
         _gameMode?.Dispose();
+        _requests?.Dispose();
+        _shortcuts?.Dispose();
         _fnKeys?.Dispose();
         _tempAlert?.Dispose();
 
