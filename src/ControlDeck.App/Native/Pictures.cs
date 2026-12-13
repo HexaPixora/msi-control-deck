@@ -26,6 +26,7 @@ internal static class Pictures
         ("settings-general", w => w.OpenSettings("general")),
         ("settings-profiles", w => w.OpenSettings("profiles")),
         ("settings-fnkeys", w => w.OpenSettings("fnkeys")),
+        ("settings-shortcuts", w => w.OpenSettings("shortcuts")),
         ("settings-screen", w => w.OpenSettings("screen")),
         ("settings-updates", w => w.OpenSettings("updates")),
         ("settings-update-found", w => _ = w.Updates.CheckAsync()),

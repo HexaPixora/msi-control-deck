@@ -101,6 +101,13 @@ internal sealed class FnKeyService : IDisposable
     /// <summary>A sample popup, so the user can see what the keys will show.</summary>
     public void ShowSample() => Present(FnPopups.Mode(PerformanceMode.Middle), force: true);
 
+    /// <summary>A popup for a change made from the tray menu or with a shortcut.</summary>
+    public void ShowPopup(FnPopup popup, bool force)
+    {
+        RefreshSettings();
+        Present(popup, force);
+    }
+
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
         if (e.Mode != PowerModes.Resume)

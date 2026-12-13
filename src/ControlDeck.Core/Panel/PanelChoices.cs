@@ -106,6 +106,10 @@ public static class PanelChoices
         return steps;
     }
 
+    /// <summary>The cooling the full fan speed switch sets: Max, or from Max the choice that was set before it.</summary>
+    public static string ToggleFullFan(string? current, string? before) =>
+        current != "max" ? "max" : before is "auto" or "off" ? before : "off";
+
     public static IReadOnlyList<AgentStep> SetCpu(string cpu, StatusReport status) =>
         CurrentCpu(status) != cpu && GameModePlanner.CpuStep(cpu) is { } step ? [step] : [];
 

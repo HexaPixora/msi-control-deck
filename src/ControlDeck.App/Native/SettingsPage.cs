@@ -17,6 +17,7 @@ internal sealed class SettingsPage : UserControl, IDeckPage
         ("general", "General", "\uE713", d => new GeneralGroup(d)),
         ("profiles", "Profiles", "\uE77B", d => new ProfilesGroup(d)),
         ("fnkeys", "Fn keys", "\uE765", d => new FnKeysGroup(d)),
+        ("shortcuts", "Shortcuts", "\uE945", d => new ShortcutsGroup(d)),
         ("screen", "Screen", "\uE706", d => new ScreenGroup(d)),
         ("updates", "Updates", "\uE895", d => new UpdatesGroup(d)),
         ("about", "This laptop", "\uE946", d => new LaptopGroup(d)),
@@ -292,7 +293,7 @@ internal sealed class FnKeysGroup : SettingsGroup
         _again = Ui.IconButton("\uE72C", "Read the keyboard registers again", () => _ = ReadAsync());
         _again.VerticalAlignment = VerticalAlignment.Center;
 
-        var popups = new Row("Show popups", "Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock.", _popups);
+        var popups = new Row("Show popups", "Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock. Also for shortcuts and the tray menu.", _popups);
         var sample = Ui.Button("Show a sample", () => deck.FnKeys?.ShowSample(), "PlainButton");
         sample.HorizontalAlignment = HorizontalAlignment.Left;
         sample.Height = 22;
