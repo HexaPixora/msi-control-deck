@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.4.0...v1.5.0) (2026-12-13)
+
+
+### Features
+
+* announce new versions by themselves and follow Windows' colours ([#72](https://github.com/HexaPixora/msi-control-deck/issues/72)) ([e109abb](https://github.com/HexaPixora/msi-control-deck/commit/e109abba4cadb61e8f6c6f13cd71b2e02dce9d47))
+
 ## [1.4.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.3.0...v1.4.0) (2026-12-13)
 
 
