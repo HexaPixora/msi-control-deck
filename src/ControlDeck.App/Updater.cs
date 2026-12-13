@@ -20,7 +20,8 @@ internal sealed record UpdateInstallResult(bool Started, string Message);
 /// </summary>
 internal sealed class Updater
 {
-    private static readonly HttpClient Http = CreateClient();
+    private static readonly HttpClient Http = CreateClient(follows: true);
+    private static readonly HttpClient Pages = CreateClient(follows: false);
 
     public static string CurrentVersion =>
         Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
@@ -30,10 +31,20 @@ internal sealed class Updater
 
     public async Task<UpdateStatus> CheckAsync()
     {
+        // Most checks end here. The details below are limited, and only needed for a newer version.
+        var latest = await LatestAsync();
+        if (latest is not null && !UpdateFeed.IsNewer(latest, CurrentVersion))
+        {
+            return new UpdateStatus(CurrentVersion, latest, false, null, null);
+        }
+
         var (info, error) = await FetchAsync();
         if (info is null)
         {
-            return new UpdateStatus(CurrentVersion, null, false, null, error);
+            // Refused for now, but the new version is there; its setup file is added a few minutes after the release.
+            return latest is not null && await IsThereAsync(UpdateFeed.SetupUrl(latest))
+                ? new UpdateStatus(CurrentVersion, latest, true, null, null)
+                : new UpdateStatus(CurrentVersion, null, false, null, error);
         }
 
         return new UpdateStatus(CurrentVersion, info.Version, UpdateFeed.IsNewer(info.Version, CurrentVersion), info.Notes, null);
@@ -76,6 +87,33 @@ internal sealed class Updater
         catch (Win32Exception ex)
         {
             return new UpdateInstallResult(false, $"The setup could not be started: {ex.Message}");
+        }
+    }
+
+    /// <summary>The newest version, or null when that could not be seen.</summary>
+    private static async Task<string?> LatestAsync()
+    {
+        try
+        {
+            using var response = await Pages.SendAsync(new HttpRequestMessage(HttpMethod.Head, UpdateFeed.LatestPageUrl));
+            return UpdateFeed.VersionAt(response.Headers.Location?.OriginalString);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<bool> IsThereAsync(string url)
+    {
+        try
+        {
+            using var response = await Pages.SendAsync(new HttpRequestMessage(HttpMethod.Head, url));
+            return response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.Found;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return false;
         }
     }
 
@@ -171,9 +209,10 @@ internal sealed class Updater
         return file;
     }
 
-    private static HttpClient CreateClient()
+    /// <param name="follows">Goes on to where an address leads, or only says where that is.</param>
+    private static HttpClient CreateClient(bool follows)
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = follows }) { Timeout = TimeSpan.FromSeconds(60) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("ControlDeck-Updater");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;

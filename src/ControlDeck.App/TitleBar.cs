@@ -14,12 +14,21 @@ internal static class TitleBar
     private const int UseImmersiveDarkMode = 20;
     private const int CaptionColor = 35;
     private const int TextColor = 36;
+    private const int WindowsChooses = -1;
 
     public static void Paint(Window window, string theme)
     {
         var handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero)
         {
+            return;
+        }
+
+        if (System.Windows.Forms.SystemInformation.HighContrast)
+        {
+            // A contrast theme has title bar colours of its own.
+            Set(handle, CaptionColor, WindowsChooses);
+            Set(handle, TextColor, WindowsChooses);
             return;
         }
 

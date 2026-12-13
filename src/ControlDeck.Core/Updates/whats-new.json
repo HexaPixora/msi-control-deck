@@ -1,10 +1,19 @@
 {
   "next": [
-    "Your own Windows accent colour in the app, if you want it.",
-    "Support for Windows' high contrast themes.",
-    "Update progress on the taskbar icon."
+    "Temperature, fan speed and FPS on top of a game."
   ],
   "versions": [
+    {
+      "version": "1.5.0",
+      "date": "2026-12-14",
+      "changes": [
+        "New versions are found within about an hour, not a day. A Windows notification tells you by itself, also while the window is open.",
+        "If you choose Later, you are reminded a day later.",
+        "Your Windows accent colour on buttons, switches and links, if you switch it on in Settings > General.",
+        "Windows' contrast themes now work in the whole app.",
+        "The taskbar button shows how far an update's download is."
+      ]
+    },
     {
       "version": "1.4.0",
       "date": "2026-12-14",

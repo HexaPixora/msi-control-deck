@@ -40,8 +40,9 @@ internal sealed class Toast
     /// work as long as it is held.
     /// </summary>
     /// <param name="chosen">Gets the pressed button's key, or "" for the notification itself. Comes on another thread.</param>
+    /// <param name="stays">On screen for about 25 seconds in place of 5.</param>
     /// <param name="appId">Only for trying it out from a copy that is not installed.</param>
-    public static Toast? Show(string title, string text, IReadOnlyList<(string Key, string Label)> buttons, Action<string> chosen, string? appId = null)
+    public static Toast? Show(string title, string text, IReadOnlyList<(string Key, string Label)> buttons, Action<string> chosen, bool stays = false, string? appId = null)
     {
         if ((appId ?? AppId) is not { } id)
         {
@@ -51,7 +52,7 @@ internal sealed class Toast
         try
         {
             var actions = string.Concat(buttons.Select(b => $"<action content=\"{Escape(b.Label)}\" arguments=\"{Escape(b.Key)}\"/>"));
-            var xml = $"<toast launch=\"\"><visual><binding template=\"ToastGeneric\"><text>{Escape(title)}</text><text>{Escape(text)}</text></binding></visual><actions>{actions}</actions></toast>";
+            var xml = $"<toast launch=\"\" duration=\"{(stays ? "long" : "short")}\"><visual><binding template=\"ToastGeneric\"><text>{Escape(title)}</text><text>{Escape(text)}</text></binding></visual><actions>{actions}</actions></toast>";
 
             var manager = Factory<IToastNotificationManagerStatics>("Windows.UI.Notifications.ToastNotificationManager");
             var notifier = WithString(id, manager.CreateToastNotifierWithId);

@@ -26,7 +26,8 @@ public sealed record PanelSettings(
     int TempAlertLimitC,
     string ScreenColour,
     IReadOnlyList<ShortcutAction> Shortcuts,
-    NoticeSettings Notices)
+    NoticeSettings Notices,
+    bool WindowsAccent)
 {
     /// <summary>How many profiles of their own the user can keep.</summary>
     public const int MaxCustomProfiles = 6;
@@ -66,7 +67,8 @@ public sealed record PanelSettings(
             TempAlertLimitC: TemperatureAlert.ClampLimit(Number(Part(root, "tempAlert"), "limitC")),
             ScreenColour: Text(root, "screenColour") == "warm" ? "warm" : "default",
             Shortcuts: ShortcutAction.All(root, profiles),
-            Notices: NoticeSettings.Parse(root));
+            Notices: NoticeSettings.Parse(root),
+            WindowsAccent: Bool(root, "windowsAccent", false));
     }
 
     private static IEnumerable<GameProfile> Custom(JsonElement root)

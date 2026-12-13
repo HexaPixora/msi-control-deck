@@ -133,6 +133,7 @@ internal sealed class GeneralGroup : SettingsGroup
         section.Body.Children.Add(new Row("Start with Windows", "Show the tray icon when you sign in. Closing the window also leaves it there.", _autostart));
         section.Body.Children.Add(_problemBlock);
         section.Body.Children.Add(new Row("Theme", null, _theme));
+        Add("Windows accent colour", "Buttons, switches and links in the colour you chose in Windows. The graphs keep their own.", "windowsAccent", s => s.WindowsAccent);
         section.Body.Children.Add(new Row("Update speed", "Slow uses less power; numbers refresh less often.", _speed));
         Add("Set Windows power mode with each mode", "Extreme: Best performance. Balanced: Balanced. Super Battery: Best power efficiency.", "pairWindowsPowerMode", s => s.PairWindowsPowerMode);
         Add("Ask before stopping", "Confirm before an app or service is stopped.", "confirmStop", s => s.ConfirmStop);
