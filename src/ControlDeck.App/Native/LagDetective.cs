@@ -45,6 +45,9 @@ internal sealed class LagDetective
 
     public bool IsBusy { get; private set; }
 
+    /// <summary>When the report ended that the user made by pressing Stop.</summary>
+    public DateTimeOffset? StoppedByHand { get; private set; }
+
     public bool IsReady => Status is not null && !IsBusy;
 
     public IReadOnlyList<string> Games => Status?.Games ?? [];
@@ -85,6 +88,7 @@ internal sealed class LagDetective
         if (next is not null)
         {
             Error = null;
+            StoppedByHand = command == AgentProtocol.LagStop ? next.LastReport?.EndedAt : StoppedByHand;
             Take(next, announce: false);
         }
         else

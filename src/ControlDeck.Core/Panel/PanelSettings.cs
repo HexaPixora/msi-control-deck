@@ -25,7 +25,8 @@ public sealed record PanelSettings(
     bool TempAlertOn,
     int TempAlertLimitC,
     string ScreenColour,
-    IReadOnlyList<ShortcutAction> Shortcuts)
+    IReadOnlyList<ShortcutAction> Shortcuts,
+    NoticeSettings Notices)
 {
     /// <summary>How many profiles of their own the user can keep.</summary>
     public const int MaxCustomProfiles = 6;
@@ -64,7 +65,8 @@ public sealed record PanelSettings(
             TempAlertOn: Bool(Part(root, "tempAlert"), "enabled", false),
             TempAlertLimitC: TemperatureAlert.ClampLimit(Number(Part(root, "tempAlert"), "limitC")),
             ScreenColour: Text(root, "screenColour") == "warm" ? "warm" : "default",
-            Shortcuts: ShortcutAction.All(root, profiles));
+            Shortcuts: ShortcutAction.All(root, profiles),
+            Notices: NoticeSettings.Parse(root));
     }
 
     private static IEnumerable<GameProfile> Custom(JsonElement root)
