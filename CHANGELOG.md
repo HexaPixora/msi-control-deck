@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.3...v1.2.0) (2026-12-13)
+
+
+### Features
+
+* draw the window natively and show what is new in each update ([#60](https://github.com/HexaPixora/msi-control-deck/issues/60)) ([bc749dc](https://github.com/HexaPixora/msi-control-deck/commit/bc749dc997afa67280d4a5c7d9c0d83631781c87))
+
 ## [1.1.3](https://github.com/HexaPixora/msi-control-deck/compare/v1.1.2...v1.1.3) (2026-12-12)
 
 
