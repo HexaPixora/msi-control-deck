@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.2](https://github.com/HexaPixora/msi-control-deck/compare/v1.6.1...v1.6.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* remove the earlier browser-based window and its leftover files ([#84](https://github.com/HexaPixora/msi-control-deck/issues/84)) ([ee16bb8](https://github.com/HexaPixora/msi-control-deck/commit/ee16bb8dcb067593bf7c0b0d8e665ec55d7cd2cc))
+
 ## [1.6.1](https://github.com/HexaPixora/msi-control-deck/compare/v1.6.0...v1.6.1) (2026-12-16)
 
 
