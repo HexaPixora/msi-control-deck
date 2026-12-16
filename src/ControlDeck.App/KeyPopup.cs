@@ -247,6 +247,8 @@ internal sealed class KeyPopup : Window
         FnPopupIcon.NumLockOff => ("123", false, false),
         FnPopupIcon.Profile => ("\uE77B", true, true),
         FnPopupIcon.Memory => ("\uEEA0", true, true),
+        FnPopupIcon.OverlayOn => ("\uE7F4", true, true),
+        FnPopupIcon.OverlayOff => ("\uE7F4", true, false),
         FnPopupIcon.CoolingNormal => ("\uE9CA", true, false),
         FnPopupIcon.CoolingAuto or FnPopupIcon.CoolingMax => ("\uE9CA", true, true),
         _ => ("", true, true),

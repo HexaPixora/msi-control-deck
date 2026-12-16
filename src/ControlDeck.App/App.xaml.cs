@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using ControlDeck.App.Native;
+using ControlDeck.Core.FnKeys;
 using ControlDeck.Core.Ipc;
 using ControlDeck.Core.Panel;
 using Forms = System.Windows.Forms;
@@ -24,6 +25,7 @@ public partial class App : Application
     private PowerSourceService? _powerSource;
     private ScreenColourService? _screenColour;
     private ShortcutService? _shortcuts;
+    private GameOverlayService? _overlay;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -71,7 +73,8 @@ public partial class App : Application
         var source = new DeckSource();
         var quick = new QuickControls(source, _fnKeys.ShowPopup);
         _shortcuts = new ShortcutService(source.Settings);
-        _shortcuts.Pressed += quick.Do;
+        _overlay = new GameOverlayService(source, _fnKeys.ShowPopup, Dispatcher);
+        _shortcuts.Pressed += action => Do(action, quick);
 
         // "--web" opens the earlier window, drawn by a browser, until the native one has proved itself.
         _panel = e.Args.Contains("--web")
@@ -87,6 +90,7 @@ public partial class App : Application
                 GameMode = _gameMode,
                 FnKeys = _fnKeys,
                 Shortcuts = _shortcuts,
+                GameOverlay = _overlay,
                 PowerSource = _powerSource,
                 ScreenColour = _screenColour,
             };
@@ -100,6 +104,7 @@ public partial class App : Application
         if (_panel is NativeWindow native)
         {
             native.Notices = _notices;
+            _overlay.Changed += native.ReadSettings;
             _updateNotice = new UpdateNotice(native, _notices);
             _gameNotice = new GameNotice(native, _notices);
             _healthNotice = new HealthNotice(native, _notices);
@@ -128,6 +133,18 @@ public partial class App : Application
         if (!e.Args.Contains("--background"))
         {
             Do(request, _panel, quick);
+        }
+    }
+
+    private void Do(ShortcutAction action, QuickControls quick)
+    {
+        if (action.Id == ShortcutAction.GameOverlay)
+        {
+            _overlay?.Toggle();
+        }
+        else
+        {
+            quick.Do(action);
         }
     }
 
@@ -188,10 +205,13 @@ public partial class App : Application
         {
             var source = new DeckSource(new SampleAgent());
             var popup = new KeyPopup();
-            var quick = new QuickControls(source, (said, _) => popup.Present(said, TitleBar.IsDark(source.Settings().Theme)));
+            void Say(FnPopup said, bool always) => popup.Present(said, TitleBar.IsDark(source.Settings().Theme));
+            var quick = new QuickControls(source, Say);
+            _overlay = new GameOverlayService(source, Say, Dispatcher);
             _shortcuts = new ShortcutService(source.Settings);
-            _shortcuts.Pressed += quick.Do;
-            var sample = new NativeWindow(source, "Sample data") { ClosesApp = true, Shortcuts = _shortcuts };
+            _shortcuts.Pressed += action => Do(action, quick);
+            var sample = new NativeWindow(source, "Sample data") { ClosesApp = true, Shortcuts = _shortcuts, GameOverlay = _overlay };
+            _overlay.Changed += sample.ReadSettings;
             MainWindow = sample;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             AddTray(quick, source, sample);
@@ -258,6 +278,7 @@ public partial class App : Application
         _gameMode?.Dispose();
         _requests?.Dispose();
         _shortcuts?.Dispose();
+        _overlay?.Dispose();
         _fnKeys?.Dispose();
         _tempAlert?.Dispose();
         _notices?.Dispose();

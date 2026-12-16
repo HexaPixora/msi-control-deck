@@ -31,7 +31,7 @@ internal sealed class UpdatesGroup : SettingsGroup
         section.Body.Children.Add(_row);
         section.Body.Children.Add(_changes);
         section.Body.Children.Add(_noteBlock);
-        Content = Ui.Stack(section, Planned().Placed(top: 12), History().Placed(top: 12));
+        Content = WhatsNew.Next.Count > 0 ? Ui.Stack(section, Planned().Placed(top: 12), History().Placed(top: 12)) : Ui.Stack(section, History().Placed(top: 12));
         updates.Changed += () => Show(null);
         Show(null);
     }

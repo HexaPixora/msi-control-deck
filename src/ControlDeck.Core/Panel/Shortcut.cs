@@ -44,6 +44,8 @@ public sealed record ShortcutAction(string Id, string Name, string Hint, Shortcu
 {
     public const string FullFan = "full-fan";
 
+    public const string GameOverlay = "game-overlay";
+
     private const string ProfilePrefix = "profile:";
 
     /// <summary>The profile it sets, or null when it does something else.</summary>
@@ -65,6 +67,7 @@ public sealed record ShortcutAction(string Id, string Name, string Hint, Shortcu
         [
             .. profiles.Select(p => new ShortcutAction(ForProfile(p.Id), p.Name, PanelChoices.Describe(p), Saved(ForProfile(p.Id)))),
             new ShortcutAction(FullFan, "Full fan speed", "Press once for full speed, again to go back.", Saved(FullFan)),
+            new ShortcutAction(GameOverlay, "Figures on top of a game", "Switches them on or off, also during a game.", Saved(GameOverlay)),
         ];
     }
 

@@ -29,6 +29,7 @@ internal sealed class GamesPage : UserControl, IDeckPage
     private readonly StackPanel _closeRows = Ui.Stack();
     private readonly Button _closeAdd;
     private readonly RunningApps _closePicker;
+    private readonly OverlayCard _overlay;
     private string _shownGames = "";
     private string _shownClose = "";
 
@@ -84,13 +85,15 @@ internal sealed class GamesPage : UserControl, IDeckPage
         mode.Body.Children.Add(_mode);
 
         _list.VerticalAlignment = mode.VerticalAlignment = VerticalAlignment.Top;
-        Content = Ui.Columns(_list, mode);
+        _overlay = new OverlayCard(deck);
+        Content = Ui.Columns(Ui.Stack(_list, _overlay.Placed(top: 12)), mode);
         deck.Lag.Changed += ShowGames;
         ShowGames();
     }
 
     public void Show(StatusReport? status)
     {
+        _overlay.Show();
         var settings = _deck.Settings.GameMode;
         _enabled.IsChecked = settings.Enabled;
         _mode.Opacity = settings.Enabled ? 1 : 0.6;

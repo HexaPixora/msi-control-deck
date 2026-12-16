@@ -43,7 +43,11 @@ public partial class NativeWindow : Window, IDeckWindow
     {
         Source = source;
         Settings = source.Settings();
-        Lag = new LagDetective(source, () => GameMode?.GamesChanged());
+        Lag = new LagDetective(source, () =>
+        {
+            GameMode?.GamesChanged();
+            GameOverlay?.GamesChanged();
+        });
         Updates = new Updates(source);
         InitializeComponent();
         _colours = Palette.Now(Settings);
@@ -103,6 +107,8 @@ public partial class NativeWindow : Window, IDeckWindow
     internal FnKeyService? FnKeys { get; init; }
 
     internal ShortcutService? Shortcuts { get; init; }
+
+    internal GameOverlayService? GameOverlay { get; init; }
 
     /// <summary>Set once the window exists: the notifications open it.</summary>
     internal Notices? Notices { get; set; }
@@ -221,6 +227,7 @@ public partial class NativeWindow : Window, IDeckWindow
         {
             FnKeys?.SettingsChanged();
             Shortcuts?.SettingsChanged();
+            GameOverlay?.SettingsChanged();
         }
         else
         {
@@ -356,7 +363,7 @@ public partial class NativeWindow : Window, IDeckWindow
             : TaskbarItemProgressState.Normal;
     }
 
-    private void ReadSettings()
+    internal void ReadSettings()
     {
         Settings = Source.Settings();
         _statusPoll.Every = Settings.StatusEvery;

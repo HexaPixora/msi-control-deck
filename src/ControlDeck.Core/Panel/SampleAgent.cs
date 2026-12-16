@@ -36,6 +36,7 @@ public sealed class SampleAgent
         {
             AgentProtocol.Status => Ok(Status()),
             AgentProtocol.History => Ok(History(DateTimeOffset.UtcNow)),
+            AgentProtocol.Overlay => Ok(new OverlayReport(87, null, History(DateTimeOffset.UtcNow).Samples[^1])),
             AgentProtocol.DeviceInfo => Ok(Device()),
             AgentProtocol.GpuSwitch => Ok(new GraphicsMode(true, true, 0, 0, IntegratedSupported: true)),
             AgentProtocol.Apps => Ok(Apps),

@@ -1,8 +1,15 @@
 {
-  "next": [
-    "Temperature, fan speed and FPS on top of a game."
-  ],
+  "next": [],
   "versions": [
+    {
+      "version": "1.6.0",
+      "date": "2026-12-16",
+      "changes": [
+        "FPS, temperatures and fan speed in a corner on top of your games. Switch it on in Games > On top of a game; it is off at first.",
+        "It shows only over the games on your list, and only while the game is in front. Nothing is added to the game itself.",
+        "Choose which figures you see, the corner, and a keyboard shortcut to switch it during a game."
+      ]
+    },
     {
       "version": "1.5.0",
       "date": "2026-12-14",

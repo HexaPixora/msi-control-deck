@@ -137,6 +137,8 @@ public enum FnPopupIcon
     CoolingAuto,
     CoolingMax,
     Memory,
+    OverlayOn,
+    OverlayOff,
     Problem,
 }
 
@@ -189,6 +191,10 @@ public static class FnPopups
         new(FnPopupIcon.Memory, freedBytes >= 50_000_000
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{freedBytes / (1024d * 1024 * 1024):0.0} GB freed")
             : "RAM already free", "Memory");
+
+    /// <summary>The figures on top of a game, switched with a shortcut while no game is in front to show them.</summary>
+    public static FnPopup Overlay(bool on) =>
+        on ? new(FnPopupIcon.OverlayOn, "Game figures on") : new(FnPopupIcon.OverlayOff, "Game figures off");
 
     public static FnPopup Problem(string what) => new(FnPopupIcon.Problem, what);
 
