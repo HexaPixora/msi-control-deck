@@ -30,7 +30,8 @@ public sealed record PanelSettings(
     bool WindowsAccent,
     OverlaySettings Overlay,
     bool KeyboardLightOffOnBattery,
-    LookSettings Look)
+    LookSettings Look,
+    bool CountFps)
 {
     /// <summary>How many profiles of their own the user can keep.</summary>
     public const int MaxCustomProfiles = 6;
@@ -74,7 +75,8 @@ public sealed record PanelSettings(
             WindowsAccent: Bool(root, "windowsAccent", false),
             Overlay: OverlaySettings.Parse(root),
             KeyboardLightOffOnBattery: Bool(Part(root, "keyboardLight"), "offOnBattery", false),
-            Look: LookSettings.Parse(root));
+            Look: LookSettings.Parse(root),
+            CountFps: Bool(Part(root, "gameHistory"), "countFps", true));
     }
 
     private static IEnumerable<GameProfile> Custom(JsonElement root)

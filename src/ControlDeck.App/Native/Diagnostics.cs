@@ -15,6 +15,7 @@ namespace ControlDeck.App.Native;
 internal sealed class LagCard : Border
 {
     private readonly LagDetective _lag;
+    private readonly Action _openHistory;
     private readonly TextBlock _line = Ui.Note();
     private readonly Border _state = Ui.Badge("", Tone.Bad);
     private readonly TextBlock _clock = new() { FontSize = 12, FontWeight = FontWeights.Medium };
@@ -24,9 +25,10 @@ internal sealed class LagCard : Border
     private readonly ContentControl _report = new() { Focusable = false };
     private LagReport? _shown;
 
-    public LagCard(NativeWindow deck)
+    /// <param name="openHistory">Shows every session, not only the last one.</param>
+    public LagCard(NativeWindow deck, Action openHistory)
     {
-        _lag = deck.Lag;
+        (_lag, _openHistory) = (deck.Lag, openHistory);
         this.Styled("CardBox");
         this.Named("Lag detective");
         _record = Ui.Button("Record", () => _ = _lag.Status is { Recording: true } ? _lag.StopAsync() : _lag.StartAsync(), "PrimaryButton");
@@ -116,6 +118,13 @@ internal sealed class LagCard : Border
             ? Ui.Badge("No slowdown found", Tone.Ok)
             : Ui.Badge($"{report.Findings.Count} {(report.Findings.Count == 1 ? "cause" : "causes")}", Severity(report.Findings[0]));
         badge.VerticalAlignment = VerticalAlignment.Center;
+        if (!live)
+        {
+            var all = Ui.Button("All sessions", _openHistory, hint: "Every time you played, with FPS and temperatures", glyph: "\uE81C");
+            all.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(all.Docked(Dock.Right).Placed(left: 8));
+        }
+
         head.Children.Add(badge.Docked(Dock.Right).Placed(left: 8));
         if (report.Game is { } played)
         {
@@ -187,7 +196,8 @@ internal sealed class LagCard : Border
 
     private static Tone Severity(LagFinding finding) => finding.Severity switch { "high" => Tone.Bad, "medium" => Tone.Warn, _ => Tone.Normal };
 
-    private static StackPanel Share(string label, double share, string? detail)
+    /// <summary>A part of the time as a bar.</summary>
+    internal static StackPanel Share(string label, double share, string? detail)
     {
         var line = new DockPanel();
         var figures = new TextBlock();

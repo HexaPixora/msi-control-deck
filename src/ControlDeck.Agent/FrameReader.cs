@@ -1,12 +1,14 @@
+using System.Diagnostics;
 using ControlDeck.Core.Ipc;
+using ControlDeck.Core.Performance;
 using ControlDeck.Windows.Inspection;
 
 namespace ControlDeck.Agent;
 
 /// <summary>
-/// Frames per second of the game the overlay is shown on. Counting runs only
-/// while the tray app keeps asking, so it ends by itself when the overlay is
-/// switched off, the game closes or the tray app is gone.
+/// Frames per second of the game in front, for the overlay and the history of
+/// games. Counting runs only while the tray app keeps asking, so it ends by
+/// itself when both are switched off, the game closes or the tray app is gone.
 /// </summary>
 public sealed class FrameReader(ILogger<FrameReader> logger) : IDisposable
 {
@@ -16,6 +18,8 @@ public sealed class FrameReader(ILogger<FrameReader> logger) : IDisposable
     private readonly Lock _gate = new();
     private Timer? _timer;
     private FrameMeter? _meter;
+    private FrameBook? _book;
+    private string? _game;
     private int _pid;
     private DateTimeOffset _started;
     private DateTimeOffset _asked;
@@ -32,13 +36,29 @@ public sealed class FrameReader(ILogger<FrameReader> logger) : IDisposable
             if (_meter is null || _pid != pid || (_meter.Error is not null && now - _started > RetryAfter))
             {
                 _meter?.Dispose();
-                _meter = new FrameMeter(pid, SessionName);
+                if (_pid != pid || _book is null)
+                {
+                    // Kept while the user is away from the game for a while.
+                    (_book, _game) = (new FrameBook(Stopwatch.Frequency), NameOf(pid));
+                }
+
+                _meter = new FrameMeter(pid, SessionName, _book);
                 (_pid, _started) = (pid, now);
                 _timer ??= new Timer(_ => EndUnasked(), null, Lease, Lease);
                 logger.LogInformation("Counting frames of process {Pid}{Problem}.", pid, _meter.Error is { } e ? $": {e}" : "");
             }
 
+            _book!.InFront(Stopwatch.GetTimestamp());
             return (_meter.Read(), _meter.Error);
+        }
+    }
+
+    /// <summary>The frames this game showed in front since the last call; null when none were counted.</summary>
+    public FrameTally? Take(string game)
+    {
+        lock (_gate)
+        {
+            return _game == game ? _book?.Take() : null;
         }
     }
 
@@ -47,6 +67,19 @@ public sealed class FrameReader(ILogger<FrameReader> logger) : IDisposable
         lock (_gate)
         {
             End();
+        }
+    }
+
+    private static string? NameOf(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return GameList.Normalize(process.ProcessName);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return null;
         }
     }
 

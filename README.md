@@ -46,6 +46,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - **Game Mode:** when a game on your list starts, it applies a gaming profile and can shut down WSL, close apps and free memory. When the game ends, your earlier settings come back.
 - **On top of a game:** FPS, CPU and graphics temperature and fan speed in a corner of the screen, only over the games on your list and only while the game is in front. Off at first. You choose the figures, the corner and a keyboard shortcut. Frames are counted from Windows' own event log, so nothing is loaded into the game; while the overlay is off, nothing runs. It needs a borderless or windowed full-screen mode to be visible.
 - **Lag detective:** records the games on your list on its own, or anything you start it for, and names the likely causes of stutter, such as heat, power limits or full memory.
+- **Game history:** keeps FPS, temperatures, fan speed and settings of each time you played a listed game, with graphs, and puts two sessions side by side. It stays on the laptop.
 
 **Apps**
 

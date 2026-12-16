@@ -69,6 +69,9 @@ public static class DeckColours
         ("BrandSoft", "#2E39C9EA", "#2E00698A"),
         ("Chart", "#3FD6EE", "#007590"), // Stays when Brand changes, which may be close to Graphics.
         ("Graphics", "#EE96E6", "#A12F9B"),
+        ("First", "#5B8DF5", "#2F63D6"), // Two sessions side by side; told apart without seeing red or green too.
+        ("Second", "#D9822B", "#C25A00"),
+        ("OnPair", "#0B0F18", "#FFFFFF"), // Their letters.
         ("Factory", "#29AAB9D7", "#293C4B6E"), // The factory's part of the fan curve.
         ("Ok", "#4FD78D", "#0B7A43"),
         ("OkSoft", "#244FD78D", "#240B7A43"),
@@ -141,11 +144,11 @@ public static class DeckColours
             : (theme.Text, theme.Window);
         return key switch
         {
-            "Background" or "Card" or "Sheen" or "Solid" or "Muted" or "Field" or "Knob" or "Grip" or "OkSoft" or "WarnSoft" or "BadSoft" => theme.Window,
+            "Background" or "Card" or "Sheen" or "Solid" or "Muted" or "Field" or "Knob" or "Grip" or "OnPair" or "OkSoft" or "WarnSoft" or "BadSoft" => theme.Window,
             "Hover" or "Chosen" or "BrandSoft" => theme.Window.Mix(theme.Text, 0.15),
             "Track" or "Grid" or "Factory" => theme.Window.Mix(theme.Text, 0.25),
             "Off" => theme.Window.Mix(theme.Text, 0.6),
-            "Brand" or "BrandLift" or "Chart" or "ChosenLine" => mark,
+            "Brand" or "BrandLift" or "Chart" or "First" or "ChosenLine" => mark,
             "BrandText" => onMark,
             "Veil" => theme.Window with { A = 0xCC },
             _ => theme.Text,

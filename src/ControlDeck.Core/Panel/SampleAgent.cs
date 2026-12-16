@@ -26,6 +26,8 @@ public sealed class SampleAgent
     private bool _recording;
     private DateTimeOffset _recordingSince;
     private IReadOnlyList<string> _games = ["samplequest", "demo racer"];
+    private readonly List<GameSession> _sessions = SampleSessions.Make(DateTimeOffset.Now);
+    private bool _saving = true;
 
     /// <summary>Every command asked for, in order, for the tests.</summary>
     public List<string> Asked { get; } = [];
@@ -49,6 +51,10 @@ public sealed class SampleAgent
             AgentProtocol.LagStart => Recording(true),
             AgentProtocol.LagStop => Recording(false),
             AgentProtocol.LagGamesSet => Games(arg),
+            AgentProtocol.GameSessions => Ok(Sessions()),
+            AgentProtocol.GameSession => _sessions.Find(s => s.Id == arg) is { } session ? Ok(session) : AgentResponse.Failure("sample", "that session is no longer saved"),
+            AgentProtocol.GameSessionDelete => Deleted(arg),
+            AgentProtocol.GameHistorySet => Saving(arg == "on"),
             AgentProtocol.CoolingCheck => Ok(new CoolingCheckResult(CoolingVerdict.Busy, "The CPU is 34% busy, so this is not a fair test.", "Close heavy apps, wait a minute and check again.", 88, 66, 34, 12, false, false, 3120)),
             AgentProtocol.FnKeys => Ok(new KeyRegisters(true, null, false, false, false, false)),
             AgentProtocol.KeyboardLight => Ok(new KeyboardLightReport(true, _light, null)),
@@ -164,6 +170,21 @@ public sealed class SampleAgent
     {
         _games = GameList.Parse(json) ?? _games;
         return Ok(Lag());
+    }
+
+    // As the service sends them: newest first, without their minutes.
+    private GameSessionsReport Sessions() => new(_saving, [.. _sessions.OrderByDescending(s => s.StartedAt).Select(s => s with { Minutes = [] })]);
+
+    private AgentResponse Deleted(string? id)
+    {
+        _sessions.RemoveAll(s => id == "all" || s.Id == id);
+        return Ok(Sessions());
+    }
+
+    private AgentResponse Saving(bool on)
+    {
+        _saving = on;
+        return Ok(Sessions());
     }
 
     private LagStatus Lag()

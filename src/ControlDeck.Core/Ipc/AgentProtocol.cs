@@ -103,6 +103,18 @@ public static class AgentProtocol
     /// <summary>Argument: JSON array of game executable names that start a recording on their own.</summary>
     public const string LagGamesSet = "lag-games-set";
 
+    /// <summary>Read-only: the saved game sessions, newest first, without their minutes.</summary>
+    public const string GameSessions = "game-sessions";
+
+    /// <summary>Read-only. Argument: the id of a session from <see cref="GameSessions"/>. That session with its minutes.</summary>
+    public const string GameSession = "game-session";
+
+    /// <summary>Argument: the id of a session, or "all". Deletes it from the history.</summary>
+    public const string GameSessionDelete = "game-session-delete";
+
+    /// <summary>Argument: "on" or "off". Whether the games played from now on go into the history.</summary>
+    public const string GameHistorySet = "game-history-set";
+
     /// <summary>Read-only: the keyboard registers (Fn lock and MSI's flag at 0xD9, the mute lights at 0x2C and 0x2D).</summary>
     public const string FnKeys = "fn-keys";
 
@@ -142,7 +154,7 @@ public static class AgentProtocol
     public const string Overlay = "overlay";
 
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, KeyboardLight, History, DeviceInfo, FanCurve };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, KeyboardLight, History, DeviceInfo, FanCurve, GameSessions, GameSession };
 
     /// <summary>
     /// Commands that change the system or the agent's saved state. Only the tray
@@ -150,7 +162,7 @@ public static class AgentProtocol
     /// they write files beside the agent, so they are kept to the tray app too.
     /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, KeyboardLightSet, FanCurveSet, KeepMode, Overlay };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, KeyboardLightSet, FanCurveSet, KeepMode, Overlay, GameSessionDelete, GameHistorySet };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
