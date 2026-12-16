@@ -105,4 +105,6 @@ public sealed record LagStatus(
     // The report so far while recording.
     LagReport? Current,
     LagReport? LastReport,
-    string? GpuError);
+    string? GpuError,
+    // Each time a listed game is played goes into the history.
+    bool SavesSessions = true);

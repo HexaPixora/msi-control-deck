@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.8.0...v1.9.0) (2026-12-16)
+
+* Game history: every time you play a game from your list, the app keeps its FPS, temperatures, fan speed and the settings you used. You find it on the Games page, under History.
+* Each session has a graph, its average FPS and its worst moments, and shows how much heat, the power limit or full memory slowed it down.
+* Compare two sessions of a game to see what a changed fan curve, profile or cleaning did for FPS and heat.
+* The sessions stay on this laptop. Saving them and counting FPS can be switched off there.
+
 ## [1.8.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.7.0...v1.8.0) (2026-12-16)
 
 * The app has a new name, Control Deck for MSI, and a new look: cards of glass with colours that drift behind them and follow the performance mode.

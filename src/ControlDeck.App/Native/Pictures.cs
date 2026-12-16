@@ -33,6 +33,24 @@ internal static class Pictures
         ("battery", w => w.Open("battery")),
         ("games", w => w.Open("games")),
         ("games-end", w => ScrollToEnd(w, "games")),
+        ("history", w => w.OpenGames("history")),
+        ("history-temperature", w => Pick(w, SessionPlot.Temperature, "sample-1")),
+        ("history-pointed", w => Point(w, 40)),
+        ("history-hot", w => Pick(w, SessionPlot.Fps, "sample-3")),
+        ("history-no-fps", w => Pick(w, SessionPlot.Fps, "sample-4")),
+        ("history-pick", w => Pick(w, SessionPlot.Fps, "sample-3").Compare()),
+        ("history-compare", w => Compare(w, SessionPlot.Fps)),
+        ("history-compare-end", w =>
+        {
+            Compare(w, SessionPlot.Cpu);
+            ScrollToEnd(w, "games");
+        }),
+        ("history-end", w =>
+        {
+            Pick(w, SessionPlot.Fan, "sample-1");
+            ScrollToEnd(w, "games");
+        }),
+        ("history-empty", w => _ = EmptyAsync(w)),
         ("apps", w => w.Open("apps")),
         ("settings-general", w => w.OpenSettings("general")),
         ("settings-look", w => w.OpenSettings("look")),
@@ -155,6 +173,39 @@ internal static class Pictures
             using var picture = overlay.Picture(OverlayText.Figures(settings, report, now));
             picture.Save(Path.Combine(folder, $"figures-{name}.png"), System.Drawing.Imaging.ImageFormat.Png);
         }
+    }
+
+    private static GameHistory Pick(NativeWindow window, string view, string session)
+    {
+        var history = window.OpenGames("history").History;
+        window.ScrollToTop();
+        history.Game = null;
+        history.View(view);
+        history.Pick(session);
+        return history;
+    }
+
+    private static void Compare(NativeWindow window, string view)
+    {
+        var history = Pick(window, view, "sample-3");
+        history.Compare();
+        history.Pick("sample-1");
+    }
+
+    private static void Point(NativeWindow window, int minute)
+    {
+        Pick(window, SessionPlot.Fps, "sample-1");
+        window.UpdateLayout();
+        Find(window.OpenGames("history"))?.Point(minute);
+
+        static SessionChart? Find(DependencyObject parent) => parent as SessionChart
+            ?? Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => Find(VisualTreeHelper.GetChild(parent, i))).FirstOrDefault(c => c is not null);
+    }
+
+    private static async Task EmptyAsync(NativeWindow window)
+    {
+        await window.Source.AskAsync<Core.Performance.GameSessionsReport>(Core.Ipc.AgentProtocol.GameSessionDelete, "all");
+        await window.OpenGames("history").History.LoadAsync();
     }
 
     private static void ScrollToEnd(NativeWindow window, string page)

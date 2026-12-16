@@ -29,6 +29,7 @@ public sealed class PipeServer(
     ControlDeck.Core.Firmware.KeptChoices kept,
     HistoryRecorder history,
     FrameReader frames,
+    ControlDeck.Core.Performance.GameSessionStore sessions,
     DeviceInfo deviceInfo,
     ILogger<PipeServer> logger)
     : BackgroundService
@@ -203,6 +204,16 @@ public sealed class PipeServer(
                     ? AgentResponse.Success(request.Id, ReadOverlay(game))
                     : AgentResponse.Failure(request.Id, "argument must be a process id"),
                 AgentProtocol.LagStatus => AgentResponse.Success(request.Id, lagRecorder.Status()),
+                AgentProtocol.GameSessions => AgentResponse.Success(request.Id, sessions.Report()),
+                AgentProtocol.GameSession => sessions.Find(request.Arg) is { } session
+                    ? AgentResponse.Success(request.Id, session)
+                    : AgentResponse.Failure(request.Id, "that session is no longer saved"),
+                AgentProtocol.GameSessionDelete => request.Arg is { Length: > 0 } which
+                    ? Saved(sessions.Delete(which == "all" ? null : which))
+                    : AgentResponse.Failure(request.Id, "argument must be a session or all"),
+                AgentProtocol.GameHistorySet => request.Arg is "on" or "off"
+                    ? Saved(sessions.SetSaving(request.Arg == "on"))
+                    : AgentResponse.Failure(request.Id, "argument must be on or off"),
                 AgentProtocol.DeviceInfo => AgentResponse.Success(request.Id, deviceInfo.Read(Version)),
                 AgentProtocol.CoolingCheck => AgentResponse.Success(request.Id, lagRecorder.CheckCooling()),
                 AgentProtocol.LagStart => AgentResponse.Success(request.Id, lagRecorder.Start()),
@@ -221,6 +232,11 @@ public sealed class PipeServer(
             logger.LogError(ex, "Command {Command} failed.", request.Command);
             return AgentResponse.Failure(request.Id, ex.Message);
         }
+
+        // The history as it is after a change to it.
+        AgentResponse Saved(string? problem) => problem is null
+            ? AgentResponse.Success(request.Id, sessions.Report())
+            : AgentResponse.Failure(request.Id, problem);
     }
 
     private ControlDeck.Core.Panel.OverlayReport ReadOverlay(int game)

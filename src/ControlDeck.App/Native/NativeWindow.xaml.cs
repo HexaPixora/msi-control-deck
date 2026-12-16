@@ -233,6 +233,17 @@ public partial class NativeWindow : Window
         ((SettingsPage)_pages["settings"]).Open(group);
     }
 
+    /// <summary>A view of the Games page: "overview" or "history".</summary>
+    internal GamesPage OpenGames(string view)
+    {
+        Open("games");
+        var page = (GamesPage)_pages["games"];
+        page.Open(view);
+        return page;
+    }
+
+    internal void ScrollToTop() => Scroller.ScrollToTop();
+
     internal void OpenLag()
     {
         Open("games");
