@@ -2,6 +2,13 @@
   "next": [],
   "versions": [
     {
+      "version": "1.6.1",
+      "date": "2026-12-16",
+      "changes": [
+        "The window rests while a game or another window covers it completely, instead of reading and drawing figures nobody sees."
+      ]
+    },
+    {
       "version": "1.6.0",
       "date": "2026-12-16",
       "changes": [
