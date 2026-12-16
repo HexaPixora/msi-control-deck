@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/HexaPixora/msi-control-deck/compare/v1.6.0...v1.6.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* let the window rest while other windows cover it ([#80](https://github.com/HexaPixora/msi-control-deck/issues/80)) ([9c6aa8d](https://github.com/HexaPixora/msi-control-deck/commit/9c6aa8d4490e69b6fcc5507e78754279e3fa3b39))
+
 ## [1.6.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.5.0...v1.6.0) (2026-12-16)
 
 
