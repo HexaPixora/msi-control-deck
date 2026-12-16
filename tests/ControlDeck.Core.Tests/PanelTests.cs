@@ -9,7 +9,7 @@ using ControlDeck.Core.Power;
 
 namespace ControlDeck.Core.Tests;
 
-/// <summary>The native window's logic: it must ask for the same things as the web window (ui/src/lib/profiles.ts).</summary>
+/// <summary>The window's logic: which commands each choice sends.</summary>
 public class PanelTests
 {
     private static StatusReport Status(

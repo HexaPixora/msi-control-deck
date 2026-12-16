@@ -36,7 +36,7 @@ public sealed record GraphicsMode(
     public static string Name(int mode) => mode switch { 0 => "MSHybrid", 1 => "Discrete", 2 => "Integrated", _ => $"Mode {mode}" };
 }
 
-/// <summary>Turns the agent's reports into the lines Home shows, worded as in the web window.</summary>
+/// <summary>Turns the agent's reports into the lines Home shows.</summary>
 public static class HomeFigures
 {
     public static Tone Temperature(int celsius) => celsius >= 90 ? Tone.Bad : celsius >= 80 ? Tone.Warn : Tone.Normal;

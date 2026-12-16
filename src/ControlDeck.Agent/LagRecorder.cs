@@ -12,7 +12,7 @@ namespace ControlDeck.Agent;
 /// reads; nothing here writes to the firmware. A recording starts by hand from
 /// the panel, or on its own when a listed game is running, and stops by hand
 /// or a little after that game exits. The last report and the game list are
-/// kept beside the agent, as the panel keeps its browser data beside the app.
+/// kept beside the agent.
 /// </summary>
 public sealed class LagRecorder(
     FirmwareMonitor firmware,

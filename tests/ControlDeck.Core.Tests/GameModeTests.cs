@@ -379,9 +379,8 @@ public class GameModeSettingsTests
         Assert.Equal(expected, GameModeSettings.IsExecutablePath(path));
 
     [Fact]
-    public void Built_in_profiles_match_the_ui()
+    public void Built_in_profiles_keep_their_settings()
     {
-        // ui/src/lib/profiles.ts builtInProfiles
         Assert.Equal(
             ["performance highest auto 100", "balanced balanced auto 99", "quiet low-power off 80"],
             GameProfile.BuiltIn.Select(p => $"{p.Id} {p.Mode} {p.Cooling} {p.Cpu}"));

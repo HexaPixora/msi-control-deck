@@ -35,8 +35,7 @@ public readonly record struct Rgb(byte R, byte G, byte B, byte A = 255)
 public sealed record ContrastTheme(Rgb Window, Rgb Text, Rgb Highlight, Rgb HighlightText);
 
 /// <summary>
-/// The native window's colours by name: dark and light the same as in
-/// ui/src/index.css, worked out to plain RGB; with the user's Windows accent
+/// The window's colours by name, in plain RGB: dark and light; with the user's Windows accent
 /// colour when they want it; or only those of a Windows contrast theme.
 /// </summary>
 public static class DeckColours

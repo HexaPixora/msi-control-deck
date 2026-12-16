@@ -3,7 +3,7 @@ using ControlDeck.Core.Performance;
 
 namespace ControlDeck.Core.Panel;
 
-/// <summary>The lag detective's and cooling check's words, the same as in ui/src/LagReport.tsx.</summary>
+/// <summary>The lag detective's and cooling check's words.</summary>
 public static class LagText
 {
     public static string Percent(double share) => $"{Math.Round(share * 100, MidpointRounding.AwayFromZero):0}%";

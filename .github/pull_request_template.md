@@ -5,8 +5,7 @@
 ## How it was tested
 
 - [ ] `dotnet test -c Release` passes
-- [ ] `pnpm typecheck` passes in `ui` (if the UI changed)
-- [ ] Checked in the panel at 420 x 640 (if the UI changed)
+- [ ] Checked in the window at 1124 × 741 and 1040 × 561, dark and light (if the window changed)
 
 ## Hardware
 

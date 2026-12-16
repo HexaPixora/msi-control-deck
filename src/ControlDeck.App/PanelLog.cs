@@ -3,16 +3,17 @@ using System.IO;
 namespace ControlDeck.App;
 
 /// <summary>
-/// A short record of how the panel's web view started, failed and recovered,
-/// kept in the one folder the signed-in user may write to beside the app.
-/// It holds no personal data: only times, versions and error codes.
+/// A short record of starts and of what did not work, kept beside the
+/// settings of the signed-in user. It holds no personal data: only times,
+/// versions and error messages.
 /// </summary>
 internal static class PanelLog
 {
     private const long MaxBytes = 256 * 1024;
     private static readonly object Gate = new();
 
-    public static string FilePath { get; } = Path.Combine(AppContext.BaseDirectory, "webview-data", "panel.log");
+    public static string FilePath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ControlDeck", "panel.log");
 
     public static void Write(string message)
     {

@@ -7,7 +7,7 @@ namespace ControlDeck.Core.Panel;
 
 /// <summary>
 /// Changes one value in settings.json and leaves everything else as it was, so
-/// the web window and older versions keep reading the same file.
+/// older versions can still read the file.
 /// </summary>
 public static class SettingsEdit
 {

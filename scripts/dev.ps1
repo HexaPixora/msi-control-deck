@@ -6,9 +6,6 @@ $root = Split-Path $PSScriptRoot -Parent
 $env:TEMP = Join-Path $root '.cache\tmp'; $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Force $env:TEMP | Out-Null
 
-Push-Location (Join-Path $root 'ui')
-try { pnpm install; pnpm build } finally { Pop-Location }
-
 dotnet build (Join-Path $root 'ControlDeck.sln') --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
