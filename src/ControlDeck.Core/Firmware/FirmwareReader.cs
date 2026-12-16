@@ -88,6 +88,19 @@ public sealed class FirmwareReader(IFirmwareTransport transport, Action<TimeSpan
         }
     }
 
+    /// <summary>
+    /// The keyboard light register, the way MSI reads it: byte 4 of the Get_AP
+    /// reply, right after the mode. Null when the reply does not have that shape.
+    /// </summary>
+    public byte? ReadKeyboardLight()
+    {
+        lock (_gate)
+        {
+            var ap = Get("Get_AP", 0);
+            return (ap[3] & 0xF0) == 0xC0 ? ap[4] : null;
+        }
+    }
+
     /// <summary>The CPU fan speed table (Get_Fan, sub-feature 1). Reads only.</summary>
     public FanTable ReadFanTable()
     {

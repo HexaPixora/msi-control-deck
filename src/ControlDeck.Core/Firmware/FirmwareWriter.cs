@@ -90,6 +90,42 @@ public sealed class FirmwareWriter(
     }
 
     /// <summary>
+    /// Sets the keyboard light by writing 0xD3, as MSI's own software does:
+    /// 80 (off) to 83 (brightest). Read first, written once, read back.
+    /// </summary>
+    /// <param name="state">The latest full read, used for the controller check.</param>
+    public FirmwareWriteResult SetKeyboardLight(int level, FirmwareState state)
+    {
+        if (level is < 0 or > KeyboardLight.MaxLevel)
+        {
+            return new FirmwareWriteResult(false, $"The keyboard light has no level {level}.", state);
+        }
+
+        var before = reader.ReadKeyboardLight();
+        var value = KeyboardLight.Raw(level);
+        var decision = policy.EvaluateKeyboardLight(state, before, value);
+        if (!decision.Allowed)
+        {
+            return new FirmwareWriteResult(false, $"Write refused: {decision.Reason}.", state);
+        }
+
+        if (before == value)
+        {
+            return new FirmwareWriteResult(true, $"The keyboard light is already {KeyboardLight.Name(level)}.", state);
+        }
+
+        var accepted = SetData(FirmwareMap.KeyboardLightAddress, value);
+        var after = reader.ReadKeyboardLight();
+        if (after == value)
+        {
+            return new FirmwareWriteResult(true, $"The keyboard light is {KeyboardLight.Name(level)}.", state);
+        }
+
+        var reason = accepted ? $"the controller reads 0x{after:X2}, expected 0x{value:X2}" : "the firmware reported a failure";
+        return new FirmwareWriteResult(false, $"The keyboard light did not change: {reason}.", state);
+    }
+
+    /// <summary>
     /// Switches the firmware performance mode by writing 0xD2, as MSI's own
     /// software does: C4 (Extreme), C1 (Balanced) or C2 (Super Battery).
     /// </summary>

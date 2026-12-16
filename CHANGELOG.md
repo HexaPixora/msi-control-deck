@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.6.2...v1.7.0) (2026-12-16)
+
+* Battery history: a graph of how much your battery held over the past months, on the Battery page.
+* Battery calibration: guides you through a full charge, a drain and a full charge, so the percentage is more accurate. Your charge limit comes back at the end.
+* Keyboard light: set it to off, low, medium or high in the app, and let it go off on battery.
+
 ## [1.6.2](https://github.com/HexaPixora/msi-control-deck/compare/v1.6.1...v1.6.2) (2026-12-16)
 
 

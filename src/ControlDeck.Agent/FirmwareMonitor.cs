@@ -226,6 +226,46 @@ public sealed class FirmwareMonitor(ILogger<FirmwareMonitor> logger, AutoBoostSt
         }
     }
 
+    /// <summary>Read-only: the keyboard light's level.</summary>
+    public KeyboardLightReport ReadKeyboardLight()
+    {
+        lock (_channel)
+        {
+            if (_reader is null)
+            {
+                return new KeyboardLightReport(false, null, _latest.Error ?? "The firmware is not available.");
+            }
+
+            try
+            {
+                return _reader.ReadKeyboardLight() is { } raw && KeyboardLight.LevelOf(raw) is { } level
+                    ? new KeyboardLightReport(true, level, null)
+                    : new KeyboardLightReport(false, null, "The firmware does not report the keyboard light in a known form.");
+            }
+            catch (Exception ex) when (ex is FirmwareException or System.Management.ManagementException)
+            {
+                logger.LogWarning("Keyboard light not read: {Message}", ex.Message);
+                return new KeyboardLightReport(false, null, ex.Message);
+            }
+        }
+    }
+
+    /// <summary>Sets the keyboard light (0xD3 only).</summary>
+    public FirmwareWriteResult SetKeyboardLight(int level)
+    {
+        lock (_channel)
+        {
+            if (_transport is null || _reader is null || _latest.State is null)
+            {
+                return new FirmwareWriteResult(false, _latest.Error ?? "The firmware is not available.", null);
+            }
+
+            var result = new FirmwareWriter(_transport, _reader, new FirmwareWritePolicy()).SetKeyboardLight(level, _latest.State);
+            logger.LogInformation("Keyboard light {Level}: applied={Applied} {Message}", level, result.Applied, result.Message);
+            return result;
+        }
+    }
+
     /// <summary>Read-only: Fn lock and MSI's flag (0xD9) and the two mute lights.</summary>
     public (KeyRegisters? Registers, string? Error) ReadKeyRegisters()
     {

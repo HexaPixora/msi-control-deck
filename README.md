@@ -2,7 +2,7 @@
 
 A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**. It sets the performance mode, cooling, CPU speed, battery charge limit and graphics mode, handles the Fn keys, and shows what is using your memory and lets you stop it. It opens as a normal desktop window, and closing the window leaves it in the notification area.
 
-[![CI](https://github.com/HexaPixora/msi-control-deck/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/HexaPixora/msi-control-deck/actions/workflows/ci.yml)
+[![Release](https://github.com/HexaPixora/msi-control-deck/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/HexaPixora/msi-control-deck/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > **Not affiliated with MSI.** Control Deck is an independent project. It is not made, endorsed or supported by Micro-Star International. "MSI" and "Cyborg" are trademarks of their owner and are used here only to say which laptop this works with.
@@ -35,6 +35,9 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 - **Battery:** charge, wear, power in or out, and time left.
 - **Battery charge limit:** 100%, 80% or 60%, the same three limits MSI offers. A lower limit helps the battery last if the laptop is mostly plugged in.
+- **Battery history:** a graph of what the battery held when full, over the months, from Windows' own record.
+- **Battery calibration:** guides you through one full charge, one drain to 8% and one full charge, so the percentage and the time left are more accurate. It tells you when to unplug and plug in, goes on after a restart, and puts your charge limit back.
+- **Keyboard light:** off, low, medium or high, and if you like, off while the laptop runs on battery.
 - **Power source:** pick a profile for plugged in and one for battery. It switches when you plug in or unplug, and is off until you turn it on.
 - **Graphics mode:** MSHybrid or Integrated only. The switch takes effect after a shutdown, and the laptop turns itself back on.
 

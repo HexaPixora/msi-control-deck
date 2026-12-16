@@ -74,6 +74,9 @@ internal sealed class Notices(NativeWindow window, QuickControls quick, Action<N
 
     public bool Battery(NoticeText words) => Show("battery", words, [("open", "Show the battery"), ("close", "Close")], key => Open(key, deck => deck.Open("battery")));
 
+    public bool Calibration(NoticeText words) =>
+        Show("calibration", words, [("open", "Show the battery"), ("close", "Close")], key => Open(key, deck => deck.Open("battery")), stays: true);
+
     /// <summary>Shows what one kind looks like, with buttons that work.</summary>
     public bool Example(string kind) => kind switch
     {

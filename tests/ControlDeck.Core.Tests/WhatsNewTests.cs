@@ -17,6 +17,7 @@ public class WhatsNewTests
     {
         var notes = Assert.Single(WhatsNew.Until(BuiltVersion), v => v.Version == BuiltVersion);
         Assert.NotEmpty(notes.Changes);
+        Assert.NotNull(notes.Day);
     }
 
     [Fact]
