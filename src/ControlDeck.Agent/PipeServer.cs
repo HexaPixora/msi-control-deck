@@ -28,6 +28,7 @@ public sealed class PipeServer(
     LagRecorder lagRecorder,
     ControlDeck.Core.Firmware.KeptChoices kept,
     HistoryRecorder history,
+    FrameReader frames,
     DeviceInfo deviceInfo,
     ILogger<PipeServer> logger)
     : BackgroundService
@@ -194,6 +195,9 @@ public sealed class PipeServer(
                     ? AgentResponse.Success(request.Id, SetCpuClock(mhz))
                     : AgentResponse.Failure(request.Id, "argument must be 4200, 3800, 3400 or 0"),
                 AgentProtocol.History => AgentResponse.Success(request.Id, request.Arg == "latest" ? history.Latest() : history.Graphs(readGpu: request.Arg != "no-gpu")),
+                AgentProtocol.Overlay => int.TryParse(request.Arg, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var game) && game > 4
+                    ? AgentResponse.Success(request.Id, ReadOverlay(game))
+                    : AgentResponse.Failure(request.Id, "argument must be a process id"),
                 AgentProtocol.LagStatus => AgentResponse.Success(request.Id, lagRecorder.Status()),
                 AgentProtocol.DeviceInfo => AgentResponse.Success(request.Id, deviceInfo.Read(Version)),
                 AgentProtocol.CoolingCheck => AgentResponse.Success(request.Id, lagRecorder.CheckCooling()),
@@ -213,6 +217,12 @@ public sealed class PipeServer(
             logger.LogError(ex, "Command {Command} failed.", request.Command);
             return AgentResponse.Failure(request.Id, ex.Message);
         }
+    }
+
+    private ControlDeck.Core.Panel.OverlayReport ReadOverlay(int game)
+    {
+        var (fps, error) = frames.Read(game);
+        return new ControlDeck.Core.Panel.OverlayReport(fps, error, history.Latest().Samples is [var newest] ? newest : null);
     }
 
     private StatusReport BuildStatus() => new(

@@ -27,7 +27,8 @@ public sealed record PanelSettings(
     string ScreenColour,
     IReadOnlyList<ShortcutAction> Shortcuts,
     NoticeSettings Notices,
-    bool WindowsAccent)
+    bool WindowsAccent,
+    OverlaySettings Overlay)
 {
     /// <summary>How many profiles of their own the user can keep.</summary>
     public const int MaxCustomProfiles = 6;
@@ -68,7 +69,8 @@ public sealed record PanelSettings(
             ScreenColour: Text(root, "screenColour") == "warm" ? "warm" : "default",
             Shortcuts: ShortcutAction.All(root, profiles),
             Notices: NoticeSettings.Parse(root),
-            WindowsAccent: Bool(root, "windowsAccent", false));
+            WindowsAccent: Bool(root, "windowsAccent", false),
+            Overlay: OverlaySettings.Parse(root));
     }
 
     private static IEnumerable<GameProfile> Custom(JsonElement root)

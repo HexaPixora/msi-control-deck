@@ -48,6 +48,7 @@ internal static class Pictures
     public static async Task SaveAsync(string folder)
     {
         Directory.CreateDirectory(folder);
+        SaveFigures(folder);
         foreach (var (look, colours) in Looks)
         {
             foreach (var (size, width, height) in look is "dark" or "light" ? Sizes : Sizes[..1])
@@ -74,6 +75,24 @@ internal static class Pictures
 
                 window.Close();
             }
+        }
+    }
+
+    /// <summary>The figures on top of a game, as they are and in their corner of a plain picture.</summary>
+    private static void SaveFigures(string folder)
+    {
+        var now = DateTimeOffset.Now;
+        var settings = new OverlaySettings(true, true, true, true, OverlaySettings.TopLeft);
+        using var overlay = new OverlayPicture();
+        foreach (var (name, report) in new (string, OverlayReport?)[]
+        {
+            ("usual", new OverlayReport(87, null, new Core.Performance.HistorySample(now, 78, 66, null, 3120, null, null, null))),
+            ("hot", new OverlayReport(144, null, new Core.Performance.HistorySample(now, 96, 84, null, 6850, null, null, null))),
+            ("empty", null),
+        })
+        {
+            using var picture = overlay.Picture(OverlayText.Figures(settings, report, now));
+            picture.Save(Path.Combine(folder, $"figures-{name}.png"), System.Drawing.Imaging.ImageFormat.Png);
         }
     }
 

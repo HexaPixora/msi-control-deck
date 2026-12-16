@@ -37,7 +37,7 @@ public class QuickControlsTests
     public void Every_profile_and_full_fan_speed_can_have_a_shortcut_and_none_has_one_at_first()
     {
         var actions = PanelSettings.Parse(Json("{}")).Shortcuts;
-        Assert.Equal(["profile:performance", "profile:balanced", "profile:quiet", "full-fan"], actions.Select(a => a.Id));
+        Assert.Equal(["profile:performance", "profile:balanced", "profile:quiet", "full-fan", "game-overlay"], actions.Select(a => a.Id));
         Assert.All(actions, a => Assert.Null(a.Keys));
         Assert.Equal("quiet", actions[2].ProfileId);
         Assert.Null(actions[3].ProfileId);
