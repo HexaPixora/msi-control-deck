@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.5.0...v1.6.0) (2026-12-16)
+
+
+### Features
+
+* show FPS, temperatures and fan speed on top of a game ([#76](https://github.com/HexaPixora/msi-control-deck/issues/76)) ([2871e58](https://github.com/HexaPixora/msi-control-deck/commit/2871e58f9eb26e6a6d6653fd1bfcced87b66e2b5))
+
 ## [1.5.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.4.0...v1.5.0) (2026-12-13)
 
 
