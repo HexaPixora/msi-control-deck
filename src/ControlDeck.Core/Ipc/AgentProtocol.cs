@@ -112,6 +112,12 @@ public static class AgentProtocol
     /// </summary>
     public const string MuteLight = "mute-light";
 
+    /// <summary>Read-only: the keyboard light's level, 0 (off) to 3.</summary>
+    public const string KeyboardLight = "keyboard-light";
+
+    /// <summary>Argument: "0" (off) to "3". Writes the keyboard light at 0xD3, nothing else.</summary>
+    public const string KeyboardLightSet = "keyboard-light-set";
+
     /// <summary>
     /// No argument. The mode was just changed by MSI's own key handler: reads the
     /// firmware and records its mode as the user's choice, to be put back after a
@@ -136,7 +142,7 @@ public static class AgentProtocol
     public const string Overlay = "overlay";
 
     public static readonly IReadOnlySet<string> ReadCommands =
-        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, History, DeviceInfo, FanCurve };
+        new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, KeyboardLight, History, DeviceInfo, FanCurve };
 
     /// <summary>
     /// Commands that change the system or the agent's saved state. Only the tray
@@ -144,7 +150,7 @@ public static class AgentProtocol
     /// they write files beside the agent, so they are kept to the tray app too.
     /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, FanCurveSet, KeepMode, Overlay };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, KeyboardLightSet, FanCurveSet, KeepMode, Overlay };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);

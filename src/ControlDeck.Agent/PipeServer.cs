@@ -188,6 +188,10 @@ public sealed class PipeServer(
                     "speaker-off" => AgentResponse.Success(request.Id, firmware.SetMuteLight(ControlDeck.Core.Firmware.MuteLight.Speaker, false)),
                     _ => AgentResponse.Failure(request.Id, "argument must be mic-on, mic-off, speaker-on or speaker-off"),
                 },
+                AgentProtocol.KeyboardLight => AgentResponse.Success(request.Id, firmware.ReadKeyboardLight()),
+                AgentProtocol.KeyboardLightSet => request.Arg is "0" or "1" or "2" or "3"
+                    ? AgentResponse.Success(request.Id, firmware.SetKeyboardLight(request.Arg[0] - '0'))
+                    : AgentResponse.Failure(request.Id, "argument must be 0, 1, 2 or 3"),
                 AgentProtocol.CpuLimit => ProcessorLimit.Parse(request.Arg) is { } cap
                     ? AgentResponse.Success(request.Id, SetCpuLimit(cap))
                     : AgentResponse.Failure(request.Id, "argument must be 100, 99, 80 or 60"),

@@ -151,6 +151,28 @@ public sealed class FirmwareWritePolicy
             : WriteDecision.Deny($"{light} light write would change bits other than bit 1");
     }
 
+    /// <summary>
+    /// A keyboard light write: allowed only on the verified controller, only
+    /// over a value of the known form, and only to one of the four levels.
+    /// </summary>
+    public WriteDecision EvaluateKeyboardLight(FirmwareState current, byte? currentRaw, byte value)
+    {
+        if (!current.IsVerifiedController)
+        {
+            return WriteDecision.Deny(
+                $"controller reports '{current.ControllerVersion}', verified version is '{FirmwareMap.VerifiedControllerVersion}'");
+        }
+
+        if (currentRaw is not { } raw || KeyboardLight.LevelOf(raw) is null)
+        {
+            return WriteDecision.Deny($"the keyboard light reads {(currentRaw is { } odd ? $"0x{odd:X2}" : "nothing")}, which is not a known level");
+        }
+
+        return KeyboardLight.LevelOf(value) is not null
+            ? WriteDecision.Allow()
+            : WriteDecision.Deny($"0x{value:X2} is not a keyboard light level");
+    }
+
     public static byte WithMuteLight(byte currentRaw, bool lit) =>
         lit ? (byte)(currentRaw | FirmwareMap.MuteLightBit) : (byte)(currentRaw & ~FirmwareMap.MuteLightBit);
 

@@ -80,7 +80,7 @@ public static partial class WhatsNew
         return JsonSerializer.Deserialize<Document>(file, JsonSerializerOptions.Web)!;
     }
 
-    // "([#56](https://…))" and "([8a177e2](https://…))" at the end of release-please's lines.
+    // "([#56](https://…))" and "([8a177e2](https://…))" at the end of the lines in releases up to 1.6.2.
     [GeneratedRegex(@"\s*\(\[[^\]]*\]\([^)]*\)\)")]
     private static partial Regex CommitLinks();
 

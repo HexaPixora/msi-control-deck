@@ -23,6 +23,7 @@ public partial class App : Application
     private FnKeyService? _fnKeys;
     private TemperatureAlertService? _tempAlert;
     private PowerSourceService? _powerSource;
+    private KeyboardLightService? _keyboardLight;
     private ScreenColourService? _screenColour;
     private ShortcutService? _shortcuts;
     private GameOverlayService? _overlay;
@@ -93,6 +94,8 @@ public partial class App : Application
         _tempAlert.Fired += (limit, cpu) => Dispatcher.BeginInvoke(() => _ = _notices.HeatAsync(limit, cpu));
         _tray!.BalloonTipClicked += (_, _) => _balloonClicked?.Invoke();
         _panel.Notices = _notices;
+        _panel.Calibration.Told += words => _notices.Calibration(words);
+        _keyboardLight = new KeyboardLightService(source);
         _overlay.Changed += _panel.ReadSettings;
         _updateNotice = new UpdateNotice(_panel, _notices);
         _gameNotice = new GameNotice(_panel, _notices);
@@ -254,6 +257,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _powerSource?.Dispose();
+        _keyboardLight?.Dispose();
 
         // A game still running: put the earlier profile back before the watcher goes away.
         _gameMode?.Shutdown(TimeSpan.FromSeconds(10));

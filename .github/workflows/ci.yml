@@ -1,10 +1,15 @@
 name: CI
 
+# Pull requests only: both branches take changes in no other way, and the
+# release workflow tests again before it publishes.
 on:
   pull_request:
     branches: [develop, main]
-  push:
-    branches: [develop, main]
+
+# A new push to a pull request replaces the check that still runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-test:

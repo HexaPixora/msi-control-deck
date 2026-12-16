@@ -22,6 +22,7 @@ public sealed class SampleAgent
     private string _cpu = "99";
     private AutoBoostSettings _rule = new(false, 88, 75);
     private int[]? _fan = [45, 50, 58, 68, 76, 85];
+    private int _light = 2;
     private bool _recording;
     private DateTimeOffset _recordingSince;
     private IReadOnlyList<string> _games = ["samplequest", "demo racer"];
@@ -50,6 +51,8 @@ public sealed class SampleAgent
             AgentProtocol.LagGamesSet => Games(arg),
             AgentProtocol.CoolingCheck => Ok(new CoolingCheckResult(CoolingVerdict.Busy, "The CPU is 34% busy, so this is not a fair test.", "Close heavy apps, wait a minute and check again.", 88, 66, 34, 12, false, false, 3120)),
             AgentProtocol.FnKeys => Ok(new KeyRegisters(true, null, false, false, false, false)),
+            AgentProtocol.KeyboardLight => Ok(new KeyboardLightReport(true, _light, null)),
+            AgentProtocol.KeyboardLightSet => Set(() => _light = int.Parse(arg ?? "0", System.Globalization.CultureInfo.InvariantCulture)),
             AgentProtocol.Autostart => Ok(new ActionResult(true, "Saved.")),
             AgentProtocol.FreeMemory => Ok(new FreeMemoryResult(true, "Freed 2.1 GB.", (long)(2.1 * Gb), Memory, Memory, [])),
             AgentProtocol.PerformanceMode => Set(() => _shift = arg?.Split(';')[0] switch { "highest" => FirmwareMap.ShiftHighest, "balanced" => FirmwareMap.ShiftMiddle, _ => FirmwareMap.ShiftLowPower }),
@@ -91,6 +94,16 @@ public sealed class SampleAgent
                 new WindowsInfo("Windows 11 Pro", "25H2", "26200.1", "64-bit"), 52, 31.8, "sample", new SerialNumbers("SAMPLE-0001", "SAMPLE-0002")),
             null, DateTimeOffset.UtcNow);
     }
+
+    /// <summary>Nine months of a battery that slowly wears, with the small ups and downs a real one shows.</summary>
+    public static BatteryHistory Capacity(DateOnly today) => new(
+    [
+        .. Enumerable.Range(0, 38).Select(week => new CapacityReading(
+            today.AddDays((week - 38) * 7),
+            today.AddDays((week - 37) * 7),
+            Math.Round(36.4 - week * 0.12 + Math.Sin(week * 1.7) * 0.5 + (week == 37 ? -0.1 : 0), 1),
+            52)),
+    ]);
 
     /// <summary>Ten minutes of readings that move with the clock: a hot idle CPU and a short game-like burst.</summary>
     public static HistoryReport History(DateTimeOffset now)

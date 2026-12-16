@@ -40,6 +40,11 @@ public static class FirmwareMap
     public const byte SpeakerLightAddress = 0x2D;
     public const byte MuteLightBit = 0x02;
 
+    // Keyboard light level, see KeyboardLight. (Bit 3 of 0x2C, which MSI's code
+    // calls its backlight timer, was never set in MSI's log on this laptop.)
+    public const byte KeyboardLightAddress = 0xD3;
+    public const byte KeyboardLightBase = 0x80;
+
     // Charge limit at 0xD7, from MSI's own battery tool (MSIBatteryCalibration.exe,
     // WriteECBatteryMode_WMIACPI_2, read 2026-12-11): bit 7 is a flag MSI keeps
     // as it is, the low seven bits are the ceiling in percent. MSI writes only
