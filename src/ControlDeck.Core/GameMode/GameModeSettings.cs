@@ -13,7 +13,7 @@ public sealed record CloseAppEntry(string Key, string Name);
 /// </summary>
 public sealed record GameProfile(string Id, string Name, string Mode, string Cooling, string? Cpu)
 {
-    /// <summary>The same three profiles as <c>builtInProfiles</c> in ui/src/lib/profiles.ts.</summary>
+    /// <summary>The three profiles the app starts with.</summary>
     public static IReadOnlyList<GameProfile> BuiltIn { get; } =
     [
         new("performance", "Performance", "highest", "auto", "100"),

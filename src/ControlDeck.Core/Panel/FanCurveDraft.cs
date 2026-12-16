@@ -3,8 +3,8 @@ using ControlDeck.Core.Firmware;
 namespace ControlDeck.Core.Panel;
 
 /// <summary>
-/// The fan curve as the user drags it, before anything is written. The same
-/// rules as ui/src/FanCurve.tsx; the agent checks every speed again.
+/// The fan curve as the user drags it, before anything is written.
+/// The agent checks every speed again.
 /// </summary>
 public static class FanCurveDraft
 {

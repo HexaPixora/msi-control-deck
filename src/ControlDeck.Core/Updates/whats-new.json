@@ -2,6 +2,15 @@
   "next": [],
   "versions": [
     {
+      "version": "1.6.2",
+      "date": "2026-12-16",
+      "changes": [
+        "The earlier window, drawn by a web browser, is gone for good. Nothing changes in the one you use.",
+        "The update removes about 45 MB of its old files.",
+        "The install folder can now be changed only by administrators, without exception."
+      ]
+    },
+    {
       "version": "1.6.1",
       "date": "2026-12-16",
       "changes": [

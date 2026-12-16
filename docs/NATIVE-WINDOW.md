@@ -1,8 +1,9 @@
 # The native window
 
-Status on 13 December 2026: all six pages are built and native is the default.
-The earlier window, drawn by WebView2, opens with the start option `--web` until
-the native one has been used for about a week. Step 8 is still to do.
+Finished. The window drawn by Windows itself became the default in 1.2.0, and the
+earlier one, drawn by WebView2, was removed in 1.6.2. What follows is the plan it
+was built from; "today" in it means version 1.1.3. The start options and the checks
+at the end still apply.
 
 ## Goal
 
@@ -123,29 +124,25 @@ window before anything was merged.
 6. **Apps and Settings.** Lists, stopping apps, profiles editor, Fn keys, updates, About.
 7. **Switch over.** Full comparison of both windows, keyboard and screen reader
    check, 100/125/150% scaling, then native becomes the default. Other scalings
-   and a full screen reader pass are still to be checked. The web window
-   stays available with `--web`.
-8. **Clean up**, after the user has used the native window for about a week:
-   remove `ui`, WebView2, `webview-data` and the Node.js build steps; update the
-   setup file, README and CONTRIBUTING. The setup file should
-   then also delete `wwwroot`: updates leave the old pages' files behind today.
+   and a full screen reader pass are still to be checked.
+8. **Clean up.** `ui`, WebView2, `webview-data` and the Node.js build steps are
+   gone, and `--web` with them. The setup file deletes what earlier versions left
+   in the install folder.
 
 ## Start options
 
 | Option | What it opens |
 |---|---|
-| none | The app: tray icon and native window |
-| `--web` | The same app with the earlier web window |
+| none | The app: tray icon and window |
 | `--page <name>` | The app at `performance`, `battery`, `games` or `apps`. A copy that already runs opens it |
 | `--profile <id>` | Sets a profile, without opening the window. A copy that already runs does it |
-| `--sample` | The native window with made-up data that remembers changes, with a tray icon and shortcuts of its own |
-| `--look` | Only the native window, with the laptop's readings; it cannot change anything. With `--web`, the web window |
+| `--sample` | The window with made-up data that remembers changes, with a tray icon and shortcuts of its own |
+| `--look` | Only the window, with the laptop's readings; it cannot change anything |
 | `--pictures <folder>` | Saves a picture of every page in three sizes and both themes, then closes |
 
 ## Checks for every page
 
-- The same buttons send the same commands with the same arguments, proven by tests
-  against a recorded list from the web version.
+- Each button sends the right commands with the right arguments, proven by tests.
 - Pictures of each page from sample data at 1124 × 741 and 1040 × 561, dark and light.
 - First real click on anything that writes to the firmware is made by the user.
 - Nothing is read or redrawn while the window is hidden, minimised or completely covered by other windows, such as a full-screen game. `Sight` looks once a second.

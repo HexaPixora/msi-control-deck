@@ -26,10 +26,17 @@ SolidCompression=yes
 CloseApplications=no
 
 [Files]
-Source: "..\.cache\publish\*"; DestDir: "{app}"; Excludes: "webview-data\*,lag-data*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\.cache\publish\*"; DestDir: "{app}"; Excludes: "lag-data*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-[Dirs]
-Name: "{app}\webview-data"
+[InstallDelete]
+; Up to 1.6.1 there was a second window, drawn by WebView2. Updates kept its
+; old pages, its browser profile and its libraries.
+Type: filesandordirs; Name: "{app}\webview-data"
+Type: filesandordirs; Name: "{app}\wwwroot"
+Type: files; Name: "{app}\Microsoft.Web.WebView2.*"
+Type: filesandordirs; Name: "{app}\runtimes\win-x64"
+Type: filesandordirs; Name: "{app}\runtimes\win-x86"
+Type: filesandordirs; Name: "{app}\runtimes\win-arm64"
 
 [Icons]
 Name: "{autoprograms}\Control Deck"; Filename: "{app}\ControlDeck.App.exe"; WorkingDir: "{app}"
@@ -40,10 +47,8 @@ Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Only administrators may change the program files: the agent runs as SYSTEM
-; and trusts the tray app by its location in this folder. The panel's browser
-; profile is the one folder the signed-in user may write to.
+; and trusts the tray app by its location in this folder.
 Filename: "{sys}\icacls.exe"; Parameters: """{app}"" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX"; Flags: runhidden
-Filename: "{sys}\icacls.exe"; Parameters: """{app}\webview-data"" /grant *S-1-5-32-545:(OI)(CI)M"; Flags: runhidden
 Filename: "{sys}\sc.exe"; Parameters: "create {#ServiceName} binPath= ""\""{app}\ControlDeck.Agent.exe\"""" start= auto DisplayName= ""Control Deck Agent"""; Flags: runhidden
 Filename: "{sys}\sc.exe"; Parameters: "description {#ServiceName} ""Reads temperatures and fan state and carries out Control Deck actions."""; Flags: runhidden
 Filename: "{sys}\sc.exe"; Parameters: "failure {#ServiceName} reset= 86400 actions= restart/5000/restart/5000/none/0"; Flags: runhidden
@@ -59,7 +64,6 @@ Filename: "{sys}\sc.exe"; Parameters: "delete {#ServiceName}"; Flags: runhidden;
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im ControlDeck.Agent.exe"; Flags: runhidden; RunOnceId: "KillAgent"
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}\webview-data"
 Type: filesandordirs; Name: "{app}\lag-data"
 
 [Code]

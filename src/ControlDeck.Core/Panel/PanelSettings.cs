@@ -8,7 +8,7 @@ namespace ControlDeck.Core.Panel;
 
 /// <summary>
 /// The parts of settings.json the native window reads. A missing or damaged
-/// value means its default, as in ui/src/lib/settings.ts. <see cref="SettingsEdit"/>
+/// value means its default. <see cref="SettingsEdit"/>
 /// changes the file.
 /// </summary>
 public sealed record PanelSettings(

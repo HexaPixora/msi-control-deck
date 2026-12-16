@@ -139,7 +139,7 @@ public class AppRequestTests
     [InlineData("", "show")]
     [InlineData("--page", "show")]
     [InlineData("--page nowhere", "show")]
-    [InlineData("--web", "show")]
+    [InlineData("--unknown", "show")]
     public void A_start_asks_for_a_page_a_profile_or_the_window(string args, string expected)
     {
         var request = AppRequest.FromArgs(args.Split(' '));
@@ -154,7 +154,7 @@ public class AppRequestTests
     [InlineData("profile ")]
     [InlineData("profile a b")]
     [InlineData("profile \"x")]
-    [InlineData("profile --web")]
+    [InlineData("profile --page")]
     [InlineData("cooler-boost on")]
     public void Anything_else_is_refused(string? line) => Assert.Null(AppRequest.Parse(line));
 

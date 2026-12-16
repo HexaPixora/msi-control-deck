@@ -18,10 +18,9 @@ The [README](README.md#build-from-source) lists what to install. Then:
 
 ```powershell
 dotnet test -c Release    # all tests must pass
-cd ui; pnpm install; pnpm typecheck
 ```
 
-`scripts\dev.ps1` runs the whole app locally. For UI work, `pnpm dev` in `ui` serves the pages with sample data from `ui/src/lib/mock.ts`, so you don't need the laptop. Check your change at the window's usual size, 1124 × 741, and its smallest, 1040 × 561.
+`scripts\dev.ps1` runs the whole app locally. For work on the window, start `ControlDeck.App.exe --sample`: it shows made-up data, so you don't need the laptop. `--pictures <folder>` saves a picture of every page in three sizes, dark and light. Check your change at the window's usual size, 1124 × 741, and its smallest, 1040 × 561.
 
 ## Branches, commits and pull requests
 
@@ -53,7 +52,7 @@ Start read-only. Run the scripts in `audit/` from an Administrator PowerShell; t
 ## Code style
 
 - C#: nullable reference types on, no compiler warnings, short comments that say *why*.
-- UI: TypeScript strict mode, Tailwind classes, the shared components in `ui/src/components/ui.tsx`.
+- Window: WPF, with the shared styles in `src/ControlDeck.App/Native/Styles.xaml`. Anything that decides or words something belongs in `ControlDeck.Core`, with a test.
 - Write UI text in plain, short sentences, and say what will happen before it happens.
 
 ## License

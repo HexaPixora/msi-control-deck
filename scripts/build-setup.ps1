@@ -12,9 +12,6 @@ $iscc = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 was not found. Install it with: winget install JRSoftware.InnoSetup' }
 
-Push-Location (Join-Path $root 'ui')
-try { pnpm install --silent; pnpm build | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'UI build failed.' } } finally { Pop-Location }
-
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 foreach ($project in 'ControlDeck.Agent', 'ControlDeck.App') {
     dotnet publish (Join-Path $root "src\$project") -c Release -o $stage --nologo -v q

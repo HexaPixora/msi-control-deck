@@ -6,7 +6,7 @@ namespace ControlDeck.Core.Panel;
 /// <summary>A small figure: its name, its value, a line below, and what it means on hover.</summary>
 public sealed record SmallFigure(string Label, string Value, string? Detail = null, Tone Tone = Tone.Normal, string? Hint = null);
 
-/// <summary>The rows of four small figures under the battery and each drive, worded as in the web window.</summary>
+/// <summary>The rows of four small figures under the battery and each drive.</summary>
 public static class SmallFigures
 {
     /// <summary>Wear, cycles, power and time left, as Windows reports them.</summary>
