@@ -83,7 +83,7 @@ public sealed record GameModeSnapshot(
 /// Works out which agent commands start and end Game Mode. Only commands the
 /// panel already sends are used (performance mode, the automatic Cooler Boost
 /// rule, Cooler Boost and the CPU cap), and a step is left out when the laptop
-/// is already set that way. Mirrors <c>applyProfile</c> in ui/src/lib/profiles.ts.
+/// is already set that way.
 /// A setting whose current value cannot be named (an unknown performance mode,
 /// or a power plan that matches no offered CPU choice) is left alone, because
 /// it could not be put back afterwards.

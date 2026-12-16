@@ -74,6 +74,9 @@ reversible, hardware safety beats performance.
 
 ## 3. Architecture
 
+This is the first plan. Since 1.2.0 the window is drawn by WPF, without React and
+WebView2; see [NATIVE-WINDOW.md](NATIVE-WINDOW.md).
+
 ```
 React + shadcn/ui panel  (WebView2)          unprivileged
         |  local named pipe, JSON, fixed command list

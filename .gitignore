@@ -485,10 +485,7 @@ $RECYCLE.BIN/
 .cache/
 
 
-# UI build output and local tooling
-ui/node_modules/
-ui/dist/
-webview-data/
+# Local tooling
 lag-data*/
 .claude/
 

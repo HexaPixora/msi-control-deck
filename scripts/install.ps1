@@ -26,8 +26,6 @@ $env:TEMP = Join-Path $root '.cache\tmp'; $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Force $env:TEMP | Out-Null
 
 Write-Host '1/5 Building...'
-Push-Location (Join-Path $root 'ui')
-try { pnpm install --silent; pnpm build | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'UI build failed.' } } finally { Pop-Location }
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 foreach ($project in 'ControlDeck.Agent', 'ControlDeck.App') {
     dotnet publish (Join-Path $root "src\$project") -c Release -o $stage --nologo -v q
@@ -45,13 +43,10 @@ New-Item -ItemType Directory -Force $InstallDir | Out-Null
 # Only administrators may change the program files: the agent runs as SYSTEM
 # and trusts the tray app by its location in this folder.
 icacls $InstallDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
-Get-ChildItem $InstallDir -Exclude 'webview-data' | Remove-Item -Recurse -Force
+# The lag detective's reports and its list of games are kept.
+Get-ChildItem $InstallDir -Exclude 'lag-data' | Remove-Item -Recurse -Force
 Copy-Item (Join-Path $stage '*') $InstallDir -Recurse -Force
 Copy-Item (Join-Path $PSScriptRoot 'uninstall.ps1') $InstallDir -Force
-# The panel's browser profile is the one folder the signed-in user may write to.
-$data = Join-Path $InstallDir 'webview-data'
-New-Item -ItemType Directory -Force $data | Out-Null
-icacls $data /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
 
 Write-Host '4/5 Registering the service, shortcut and app entry...'
 $agentExe = Join-Path $InstallDir 'ControlDeck.Agent.exe'

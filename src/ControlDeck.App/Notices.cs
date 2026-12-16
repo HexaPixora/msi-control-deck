@@ -10,7 +10,7 @@ namespace ControlDeck.App;
 /// what their buttons say. For use on the window's thread.
 /// </summary>
 /// <param name="plain">Shows a notification without buttons, for when Windows does not take one with them. The last part is for a click on it.</param>
-internal sealed class Notices(IDeckWindow window, QuickControls quick, Action<NoticeText, Action> plain) : IDisposable
+internal sealed class Notices(NativeWindow window, QuickControls quick, Action<NoticeText, Action> plain) : IDisposable
 {
     /// <summary>A heat warning is about now: its button must not wait in the notification centre for hours.</summary>
     private static readonly TimeSpan HeatLasts = TimeSpan.FromMinutes(10);

@@ -14,13 +14,12 @@ using ControlDeck.Core.Updates;
 namespace ControlDeck.App.Native;
 
 /// <summary>
-/// The app's window drawn by Windows itself, without a browser.
-/// It asks the background service the same questions as the web window and
-/// sends the same commands. Nothing is asked or drawn while it is hidden,
+/// The app's window, drawn by Windows itself. It asks the background service
+/// for what it shows and sends it the user's changes. Nothing is asked or drawn while it is hidden,
 /// minimised or covered, and a page is built the first time it is opened.
 /// See docs/NATIVE-WINDOW.md.
 /// </summary>
-public partial class NativeWindow : Window, IDeckWindow
+public partial class NativeWindow : Window
 {
     private readonly WindowPlace _place = WindowPlace.Load();
     private readonly DispatcherTimer _messageTimer = new();

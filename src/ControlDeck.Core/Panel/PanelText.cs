@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace ControlDeck.Core.Panel;
 
-/// <summary>Figures as the window writes them, the same as in the web window.</summary>
+/// <summary>Figures as the window writes them.</summary>
 public static class PanelText
 {
     private static readonly CultureInfo Plain = CultureInfo.GetCultureInfo("en-US");

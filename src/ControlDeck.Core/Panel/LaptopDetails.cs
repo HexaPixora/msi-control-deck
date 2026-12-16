@@ -12,7 +12,7 @@ public sealed record KeyRegisters(bool Available, string? Error, bool? FnLock, b
     public static string OnOff(bool? value) => value switch { null => "unknown", true => "on", false => "off" };
 }
 
-/// <summary>The laptop's details in words, the same as in ui/src/lib/device.ts.</summary>
+/// <summary>The laptop's details in words.</summary>
 public static class LaptopDetails
 {
     /// <summary>Drive sizes the way makers print them: 512 GB, 1 TB (powers of ten).</summary>

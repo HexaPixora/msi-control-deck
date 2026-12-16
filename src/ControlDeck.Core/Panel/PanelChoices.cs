@@ -12,8 +12,7 @@ public sealed record Choice(string Value, string Label, string Hint);
 
 /// <summary>
 /// The everyday choices: what is offered, which one is set now, and the agent
-/// commands that set another. The same choices, commands and order as
-/// ui/src/lib/profiles.ts. A step is left out when the laptop is already set
+/// commands that set another. A step is left out when the laptop is already set
 /// that way. Run the steps in order and stop at the first that fails.
 /// </summary>
 public static class PanelChoices

@@ -13,7 +13,7 @@ public partial class App : Application
     private Mutex? _singleInstance;
     private AppRequests? _requests;
     private Forms.NotifyIcon? _tray;
-    private IDeckWindow? _panel;
+    private NativeWindow? _panel;
     private Notices? _notices;
     private UpdateNotice? _updateNotice;
     private GameNotice? _gameNotice;
@@ -76,24 +76,15 @@ public partial class App : Application
         _overlay = new GameOverlayService(source, _fnKeys.ShowPopup, Dispatcher);
         _shortcuts.Pressed += action => Do(action, quick);
 
-        // "--web" opens the earlier window, drawn by a browser, until the native one has proved itself.
-        _panel = e.Args.Contains("--web")
-            ? new PanelWindow
-            {
-                GameMode = _gameMode,
-                FnKeys = _fnKeys,
-                PowerSource = _powerSource,
-                ScreenColour = _screenColour,
-            }
-            : new NativeWindow(source)
-            {
-                GameMode = _gameMode,
-                FnKeys = _fnKeys,
-                Shortcuts = _shortcuts,
-                GameOverlay = _overlay,
-                PowerSource = _powerSource,
-                ScreenColour = _screenColour,
-            };
+        _panel = new NativeWindow(source)
+        {
+            GameMode = _gameMode,
+            FnKeys = _fnKeys,
+            Shortcuts = _shortcuts,
+            GameOverlay = _overlay,
+            PowerSource = _powerSource,
+            ScreenColour = _screenColour,
+        };
 
         var readings = AddTray(quick, source, _panel);
         _gameMode.Changed += status => Dispatcher.BeginInvoke(() => readings.ShowGame(status.Active ? status.Game : null));
@@ -101,23 +92,20 @@ public partial class App : Application
         _tempAlert = new TemperatureAlertService();
         _tempAlert.Fired += (limit, cpu) => Dispatcher.BeginInvoke(() => _ = _notices.HeatAsync(limit, cpu));
         _tray!.BalloonTipClicked += (_, _) => _balloonClicked?.Invoke();
-        if (_panel is NativeWindow native)
-        {
-            native.Notices = _notices;
-            _overlay.Changed += native.ReadSettings;
-            _updateNotice = new UpdateNotice(native, _notices);
-            _gameNotice = new GameNotice(native, _notices);
-            _healthNotice = new HealthNotice(native, _notices);
+        _panel.Notices = _notices;
+        _overlay.Changed += _panel.ReadSettings;
+        _updateNotice = new UpdateNotice(_panel, _notices);
+        _gameNotice = new GameNotice(_panel, _notices);
+        _healthNotice = new HealthNotice(_panel, _notices);
 
-            // A minute after signing in, when the laptop has calmed down. Opening the window asks at once.
-            var calm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            calm.Tick += (_, _) =>
-            {
-                calm.Stop();
-                native.Updates.Start();
-            };
-            calm.Start();
-        }
+        // A minute after signing in, when the laptop has calmed down. Opening the window asks at once.
+        var calm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        calm.Tick += (_, _) =>
+        {
+            calm.Stop();
+            _panel.Updates.Start();
+        };
+        calm.Start();
 
         _panel.HiddenToTray += () => Balloon(
             6_000, "Control Deck is still running", "It stays in the notification area. Right-click the icon there to quit.", Forms.ToolTipIcon.Info);
@@ -148,7 +136,7 @@ public partial class App : Application
         }
     }
 
-    private static void Do(AppRequest request, IDeckWindow window, QuickControls quick)
+    private static void Do(AppRequest request, NativeWindow window, QuickControls quick)
     {
         if (request.IsProfile)
         {
@@ -157,14 +145,14 @@ public partial class App : Application
         }
 
         window.ShowPanel();
-        if (request.Kind == "page" && window is NativeWindow native)
+        if (request.Kind == "page")
         {
-            native.Open(request.Value);
+            window.Open(request.Value);
         }
     }
 
     /// <summary>The icon in the notification area, with its menu and readings.</summary>
-    private TrayReadings AddTray(QuickControls quick, DeckSource source, IDeckWindow window)
+    private TrayReadings AddTray(QuickControls quick, DeckSource source, NativeWindow window)
     {
         _tray = new Forms.NotifyIcon
         {
@@ -181,10 +169,9 @@ public partial class App : Application
         };
         quick.Changed += () =>
         {
-            // The web window asks again by itself.
-            if (window is NativeWindow { IsVisible: true } native)
+            if (window.IsVisible)
             {
-                _ = native.RefreshAsync();
+                _ = window.RefreshAsync();
             }
         };
         return new TrayReadings(_tray, source, Dispatcher);
@@ -192,10 +179,9 @@ public partial class App : Application
 
     /// <summary>
     /// Opens only a window, beside an installed Control Deck: no Fn keys and no
-    /// Game Mode. "--sample" shows made-up data in the native window, with a
+    /// Game Mode. "--sample" shows made-up data, with a
     /// tray icon and shortcuts of its own that change only that data.
-    /// "--look" shows the laptop's own readings, in the web window with
-    /// "--web" and in the native window without it; the background service
+    /// "--look" shows the laptop's own readings; the background service
     /// refuses changes from a copy that is not the installed one.
     /// </summary>
     private void OpenToLook(string[] args)
@@ -226,10 +212,6 @@ public partial class App : Application
                 }
             };
             sample.ShowPanel();
-        }
-        else if (args.Contains("--web"))
-        {
-            new PanelWindow { ClosesApp = true }.ShowPanel();
         }
         else
         {

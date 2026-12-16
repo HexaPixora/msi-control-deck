@@ -81,7 +81,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 ## Install
 
-1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). The setup file checks for it and stops if it is missing. The window is drawn by Windows itself. The earlier one, opened with `--web`, uses WebView2, which is already part of Windows 11.
+1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). The setup file checks for it and stops if it is missing.
 2. Download `ControlDeckSetup-<version>.exe` from [Releases](https://github.com/HexaPixora/msi-control-deck/releases) and run it. Windows asks for Administrator rights once, to install the background service.
 3. The window opens, and a tray icon stays in the notification area. Click the icon to open the window again; right-click it for quick changes or to quit.
 
@@ -107,7 +107,6 @@ You need:
 
 - Windows 11 x64
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Node.js](https://nodejs.org/) and [pnpm](https://pnpm.io/)
 - [Inno Setup 6](https://jrsoftware.org/isinfo.php), only to build the setup file
 
 ```powershell
@@ -118,9 +117,9 @@ dotnet test -c Release
 
 Common tasks:
 
-- **Run for development:** `scripts\dev.ps1` builds the UI and the solution, then starts the service and the tray app. Run it from an Administrator PowerShell to read the firmware; without that, apps, services and memory still work.
+- **Run for development:** `scripts\dev.ps1` builds the solution, then starts the service and the tray app. Run it from an Administrator PowerShell to read the firmware; without that, apps, services and memory still work.
 - **Work on the window alone:** start `ControlDeck.App.exe --sample`. It shows made-up data and changes nothing. `--look` shows your laptop's own readings beside an installed copy.
-- **The earlier web window:** it lives in `ui` and opens with `--web`. See [docs/NATIVE-WINDOW.md](docs/NATIVE-WINDOW.md).
+- **How the window is built:** see [docs/NATIVE-WINDOW.md](docs/NATIVE-WINDOW.md).
 - **Build the setup file:** `scripts\build-setup.ps1` writes `dist\ControlDeckSetup-<version>.exe`.
 
 ## How it works
@@ -141,9 +140,8 @@ The firmware is reached through `MSI_ACPI`, the WMI class in `root\WMI` that MSI
 | `src/ControlDeck.Core` | Firmware map, write policy, reader and writer, automatic Cooler Boost rule, pipe protocol, models. No Windows calls, fully unit-tested. |
 | `src/ControlDeck.Windows` | Windows calls: WMI transport, power settings, CPU counters, processes, services, memory. |
 | `src/ControlDeck.Agent` | The background service and its named pipe server. |
-| `src/ControlDeck.App` | The tray app that hosts the window and installs updates. |
+| `src/ControlDeck.App` | The tray app with its window and the updates. |
 | `src/ControlDeck.Probe` | Command-line tool to query the service while developing. |
-| `ui` | The pages in the window. |
 | `installer` | Inno Setup script. |
 | `audit` | Read-only scripts and the firmware readings the allowlist is based on. |
 | `docs` | [Branching and releases](docs/BRANCHING.md), and the [original design plan](docs/PLAN.md). |
