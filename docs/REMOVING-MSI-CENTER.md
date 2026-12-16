@@ -67,8 +67,9 @@ open, so it can only be deleted at a restart.
 | Mode, Cooler Boost, fan curve, charge limit | Control Deck, put back after a start and a wake |
 | Fn key actions and popups, mute lights | Control Deck |
 | Graphics switch | Control Deck |
-| Keyboard light off on battery (`0x2C` bit 3) | Nobody. The keyboard light key itself works in the firmware |
-| Windows key lock, Win/Fn swap, USB power share, battery calibration | Nobody |
+| Keyboard light level (`0xD3`, `80` off to `83` brightest) | Control Deck, also off on battery if you like. The keyboard light key itself works in the firmware |
+| Battery calibration | Control Deck, with the charger unplugged by hand. MSI drains with the charger connected by setting `0xBF`, which Control Deck does not write |
+| Windows key lock, Win/Fn swap, USB power share | Nobody |
 | Driver and BIOS updates | Windows Update, or by hand from MSI's support page |
 
 ## Checked after a full shutdown

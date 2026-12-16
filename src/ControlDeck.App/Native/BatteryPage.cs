@@ -12,7 +12,7 @@ using ControlDeck.Core.Panel;
 
 namespace ControlDeck.App.Native;
 
-/// <summary>Battery level and health, the charge limit, what a plug or unplug applies, and the graphics mode.</summary>
+/// <summary>Battery level, health and history, the charge limit, calibration, what a plug or unplug applies, the keyboard light and the graphics mode.</summary>
 internal sealed class BatteryPage : UserControl, IDeckPage
 {
     private readonly NativeWindow _deck;
@@ -36,6 +36,9 @@ internal sealed class BatteryPage : UserControl, IDeckPage
     private readonly Row _pluggedRow;
     private readonly Row _unpluggedRow;
     private readonly GraphicsCard _graphics;
+    private readonly CapacityCard _history;
+    private readonly CalibrationCard _calibration;
+    private readonly KeyboardLightCard _light;
     private StatusReport? _status;
 
     public BatteryPage(NativeWindow deck)
@@ -85,20 +88,33 @@ internal sealed class BatteryPage : UserControl, IDeckPage
 
         _graphics = new GraphicsCard(deck);
         _graphics.VerticalAlignment = source.VerticalAlignment = VerticalAlignment.Top;
-        Content = Ui.Stack(_notice, Ui.Columns(_battery, _limit), Ui.Columns(source, _graphics).Placed(top: 12));
+        _history = new CapacityCard(deck.Source);
+        _calibration = new CalibrationCard(deck);
+        _light = new KeyboardLightCard(deck);
+        Content = Ui.Stack(
+            _notice,
+            Ui.Columns(_battery, _limit),
+            Ui.Columns(_history, Ui.Stack(_calibration, _light.Placed(top: 12))).Placed(top: 12),
+            Ui.Columns(source, _graphics).Placed(top: 12));
     }
 
     public bool NeedsStatus => true;
 
     public void SetLive(bool live)
     {
+        _light.Run(live);
         if (live)
         {
             _ = _graphics.LoadAsync();
+            _ = _history.LoadAsync();
         }
     }
 
-    public void SetBusy(bool busy) => _limits.IsEnabled = !busy;
+    public void SetBusy(bool busy)
+    {
+        _limits.IsEnabled = !busy;
+        _light.SetBusy(busy);
+    }
 
     public void Show(StatusReport? report)
     {
@@ -112,6 +128,9 @@ internal sealed class BatteryPage : UserControl, IDeckPage
         _notice.Children.Add(Ui.FirmwareNotice(status));
         var state = status.Firmware.State;
         ShowLevel(status.Battery, state?.ChargeLimitPercent);
+        _calibration.Show(status.Battery);
+        _light.ShowIf(state is not null);
+        _light.ShowSettings();
 
         // Level and health come from Windows, so they show even when the firmware cannot be read.
         _limit.Visibility = state is null ? Visibility.Hidden : Visibility.Visible;

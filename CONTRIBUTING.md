@@ -26,7 +26,7 @@ dotnet test -c Release    # all tests must pass
 
 - Branch from `develop`: `feature/<name>`, `fix/<name>` or `chore/<name>`. The full flow is in [docs/BRANCHING.md](docs/BRANCHING.md).
 - Open the pull request into `develop`. CI (`build-test`) must pass, and pull requests are squash-merged.
-- Titles follow [Conventional Commits](https://www.conventionalcommits.org/), because release notes and version numbers are made from them:
+- Titles follow [Conventional Commits](https://www.conventionalcommits.org/), because they decide the next version number:
   - `feat:` a new feature (minor version)
   - `fix:` a bug fix (patch version)
   - `docs:`, `chore:`, `ci:`, `test:`, `refactor:` no release

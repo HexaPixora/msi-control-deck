@@ -28,7 +28,8 @@ public sealed record PanelSettings(
     IReadOnlyList<ShortcutAction> Shortcuts,
     NoticeSettings Notices,
     bool WindowsAccent,
-    OverlaySettings Overlay)
+    OverlaySettings Overlay,
+    bool KeyboardLightOffOnBattery)
 {
     /// <summary>How many profiles of their own the user can keep.</summary>
     public const int MaxCustomProfiles = 6;
@@ -70,7 +71,8 @@ public sealed record PanelSettings(
             Shortcuts: ShortcutAction.All(root, profiles),
             Notices: NoticeSettings.Parse(root),
             WindowsAccent: Bool(root, "windowsAccent", false),
-            Overlay: OverlaySettings.Parse(root));
+            Overlay: OverlaySettings.Parse(root),
+            KeyboardLightOffOnBattery: Bool(Part(root, "keyboardLight"), "offOnBattery", false));
     }
 
     private static IEnumerable<GameProfile> Custom(JsonElement root)

@@ -13,22 +13,27 @@ Rules:
 
 - Every change reaches `develop` through a pull request with CI green.
 - Pull requests into `develop` are squash-merged; the pull request title becomes the commit.
-- A release is a pull request from `develop` into `main`, merged with a merge commit so the individual commits stay visible to Release Please.
+- A release is a pull request from `develop` into `main`, merged with a merge commit.
 
 ## Commit and pull request titles
 
-Conventional Commits, because Release Please reads them to pick the version:
+Conventional Commits, because they decide the next version:
 
 - `feat: ...` raises the minor version (`0.1.0` to `0.2.0`).
 - `fix: ...` raises the patch version.
 - `feat!: ...` or a `BREAKING CHANGE:` footer raises the major version.
-- `chore:`, `docs:`, `test:`, `refactor:`, `ci:` do not trigger a release.
+- `chore:`, `docs:`, `test:`, `refactor:`, `ci:` do not need a release.
 
-## Release Please
+## Releasing
 
-On every push to `main`, the Release Please workflow opens or updates a release
-pull request with the next version and `CHANGELOG.md`. Merging that pull request
-creates the tag and the GitHub release.
+1. Write the changes of the new version in plain words in
+   `src/ControlDeck.Core/Updates/whats-new.json`, without a date.
+2. Run `scripts\new-version.ps1 1.7.0` with the new version. It sets the version,
+   adds the date and copies the changes to `CHANGELOG.md`. Commit that with the
+   last change of the release and merge it into `develop`.
+3. Open a pull request from `develop` into `main` and merge it.
 
-One-time repository setting it needs: Settings, Actions, General, "Allow GitHub
-Actions to create and approve pull requests".
+The Release workflow then tests the code, builds the setup file and publishes the
+version with its tag. Nothing has to go back into `develop`. A merge that does not
+change the version publishes nothing. If the workflow fails, run it again from the
+Actions page: people only see a release once its setup file is there.

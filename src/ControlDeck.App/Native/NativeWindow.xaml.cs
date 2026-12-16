@@ -42,6 +42,7 @@ public partial class NativeWindow : Window
     internal NativeWindow(DeckSource source, string? note = null)
     {
         Source = source;
+        Calibration = new CalibrationService(source);
         Settings = source.Settings();
         Lag = new LagDetective(source, () =>
         {
@@ -120,6 +121,8 @@ public partial class NativeWindow : Window
     internal ScreenColourService? ScreenColour { get; init; }
 
     internal DeckSource Source { get; }
+
+    internal CalibrationService Calibration { get; }
 
     internal LagDetective Lag { get; }
 
