@@ -148,7 +148,7 @@ window before anything was merged.
   against a recorded list from the web version.
 - Pictures of each page from sample data at 1124 × 741 and 1040 × 561, dark and light.
 - First real click on anything that writes to the firmware is made by the user.
-- Nothing is read or redrawn while the window is hidden or minimised.
+- Nothing is read or redrawn while the window is hidden, minimised or completely covered by other windows, such as a full-screen game. `Sight` looks once a second.
 
 ## Risks
 
