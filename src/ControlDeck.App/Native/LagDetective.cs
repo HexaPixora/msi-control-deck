@@ -19,6 +19,7 @@ internal sealed class LagDetective
     private readonly DispatcherTimer _clock = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private readonly Dictionary<string, GameInfo> _titles = new(StringComparer.OrdinalIgnoreCase);
     private string _titlesFor = "";
+    private string[] _earlier = [];
     private bool _live;
     private int _actions;
 
@@ -56,6 +57,13 @@ internal sealed class LagDetective
 
     /// <summary>"Red Dead Redemption 2" when it is known, else the plain name.</summary>
     public string TitleOf(string game) => _titles.GetValueOrDefault(game)?.Title ?? game;
+
+    /// <summary>Finds the titles of these games too: they were played, but may no longer be on the list.</summary>
+    public void LookUp(IEnumerable<string> games)
+    {
+        _earlier = [.. games];
+        _ = LoadTitlesAsync();
+    }
 
     public GameInfo? InfoOf(string game) => _titles.GetValueOrDefault(game);
 
@@ -141,9 +149,9 @@ internal sealed class LagDetective
     /// <summary>Looks the games up when the list changes, and when one starts: a running game shows where it is.</summary>
     private async Task LoadTitlesAsync()
     {
-        var names = JsonSerializer.Serialize(Games);
+        var names = JsonSerializer.Serialize(Games.Union(_earlier).Take(GameList.MaxGames));
         var wanted = $"{names}|{Status?.Recording}";
-        if (_titlesFor == wanted || Games.Count == 0 || _source.IsSample)
+        if (_titlesFor == wanted || Games.Count + _earlier.Length == 0 || _source.IsSample)
         {
             return;
         }

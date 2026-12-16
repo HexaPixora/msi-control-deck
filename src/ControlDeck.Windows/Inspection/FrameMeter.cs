@@ -27,6 +27,7 @@ public sealed unsafe class FrameMeter : IDisposable
 
     private readonly uint _pid;
     private readonly FrameRate _rate = new(Stopwatch.Frequency);
+    private readonly FrameBook? _book;
     private readonly long _started = Stopwatch.GetTimestamp();
 
     // Windows keeps a pointer to it, so it must live as long as the reading thread.
@@ -39,10 +40,12 @@ public sealed unsafe class FrameMeter : IDisposable
     private bool _disposed;
 
     /// <param name="name">The name of the event session. One left over by a process that ended badly is closed first.</param>
+    /// <param name="book">Is told about every frame too, for the game's history.</param>
     /// <param name="onlyKernel">Asks the graphics kernel at once, to check that way of counting.</param>
-    public FrameMeter(int pid, string name, bool onlyKernel = false)
+    public FrameMeter(int pid, string name, FrameBook? book = null, bool onlyKernel = false)
     {
         _pid = (uint)pid;
+        _book = book;
         _callback = OnEvent;
         Stop(0, name);
         _trace = InvalidTrace;
@@ -144,17 +147,23 @@ public sealed unsafe class FrameMeter : IDisposable
         if (record->Provider == Dxgi && record->Id is DxgiPresent or DxgiPresentMultiplane)
         {
             _direct3D = true;
-            _rate.Add(FrameSource.Dxgi, record->Time);
+            Count(FrameSource.Dxgi, record->Time);
         }
         else if (record->Provider == Direct3D9 && record->Id == Direct3D9Present)
         {
             _direct3D = true;
-            _rate.Add(FrameSource.Direct3D9, record->Time);
+            Count(FrameSource.Direct3D9, record->Time);
         }
         else if (record->Provider == Kernel && record->Id == KernelPresent)
         {
-            _rate.Add(FrameSource.Kernel, record->Time);
+            Count(FrameSource.Kernel, record->Time);
         }
+    }
+
+    private void Count(FrameSource source, long at)
+    {
+        _rate.Add(source, at);
+        _book?.Add(source, at);
     }
 
     private static int StartSession(string name, out ulong session)

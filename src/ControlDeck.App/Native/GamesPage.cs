@@ -10,7 +10,7 @@ using ControlDeck.Core.Performance;
 
 namespace ControlDeck.App.Native;
 
-/// <summary>The lag detective, the one list of games, and what Game Mode does when one of them starts.</summary>
+/// <summary>The lag detective, the one list of games and what Game Mode does when one of them starts; and, as a second view, the history of games.</summary>
 internal sealed class GamesPage : UserControl, IDeckPage
 {
     private readonly NativeWindow _deck;
@@ -30,8 +30,12 @@ internal sealed class GamesPage : UserControl, IDeckPage
     private readonly Button _closeAdd;
     private readonly RunningApps _closePicker;
     private readonly OverlayCard _overlay;
+    private readonly Segmented _views = new() { Width = 250 };
+    private readonly ContentControl _filter = new() { Focusable = false };
+    private readonly StackPanel _overview;
     private string _shownGames = "";
     private string _shownClose = "";
+    private bool _live;
 
     public GamesPage(NativeWindow deck)
     {
@@ -85,13 +89,94 @@ internal sealed class GamesPage : UserControl, IDeckPage
 
         _list.VerticalAlignment = mode.VerticalAlignment = VerticalAlignment.Top;
         _overlay = new OverlayCard(deck);
-        Content = Ui.Stack(new LagCard(deck).Placed(bottom: 12), Ui.Columns(Ui.Stack(_list, _overlay.Placed(top: 12)), mode));
+        _overview = Ui.Stack(new LagCard(deck, ShowHistory).Placed(bottom: 12), Ui.Columns(Ui.Stack(_list, _overlay.Placed(top: 12)), mode));
+        History = new GameHistory(deck);
+        History.GamesChanged += ShowFilter;
+        _views.Offer("View", [new Choice("overview", "Overview", ""), new Choice("history", "History", "Every time you played")]);
+        _views.Chosen += Open;
+        var top = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 12) };
+        top.Children.Add(_views.Docked(Dock.Left));
+        top.Children.Add(_filter.Docked(Dock.Right));
+        Content = Ui.Stack(top, _overview, History);
+        Open("overview");
         deck.Lag.Changed += ShowGames;
         ShowGames();
     }
 
+    internal GameHistory History { get; }
+
+    public void SetLive(bool live)
+    {
+        _live = live;
+        History.SetLive(live && _views.Value == "history");
+    }
+
+    internal void Open(string view)
+    {
+        _views.Value = view;
+        var history = view == "history";
+        _overview.ShowIf(!history);
+        History.ShowIf(history);
+        _filter.ShowIf(history);
+        History.SetLive(_live && history);
+        if (history && !_live)
+        {
+            _ = History.LoadAsync(); // Opened behind another window.
+        }
+    }
+
+    private void ShowHistory()
+    {
+        Open("history");
+        _deck.ScrollToTop(); // Its button is further down on this page.
+    }
+
+    /// <summary>The games to choose from: as buttons while they fit, else as a list.</summary>
+    private void ShowFilter()
+    {
+        const string All = "";
+        var games = History.Games;
+        if (games.Count < 2)
+        {
+            _filter.Content = null;
+            return;
+        }
+
+        IReadOnlyList<Choice> choices = [new Choice(All, "All games", ""), .. games];
+        var now = History.Game ?? All;
+        if (games.Count <= 3 && games.Sum(g => g.Label.Length) <= 48)
+        {
+            var row = _filter.Content as Segmented;
+            if (row is null)
+            {
+                _filter.Content = row = new Segmented();
+                row.Chosen += Filter;
+            }
+
+            row.Offer("Game", choices, equal: false);
+            row.Value = now;
+            return;
+        }
+
+        var list = _filter.Content as Picker;
+        if (list is null)
+        {
+            _filter.Content = list = new Picker("Game") { MinWidth = 240 };
+            list.Chosen += Filter;
+        }
+
+        list.Show(choices, now);
+
+        void Filter(string game)
+        {
+            History.Game = game == All ? null : game;
+            ShowFilter();
+        }
+    }
+
     public void Show(StatusReport? status)
     {
+        History.ShowSettings();
         _overlay.Show();
         var settings = _deck.Settings.GameMode;
         _enabled.IsChecked = settings.Enabled;

@@ -89,6 +89,11 @@ internal sealed class Segmented : Border
             }
 
             button.SetResourceReference(StyleProperty, style);
+            if (!equal)
+            {
+                button.Padding = new Thickness(13, 0, 13, 0);
+            }
+
             AutomationProperties.SetName(button, $"{label}: {choice.Label}");
             AutomationProperties.SetHelpText(button, choice.Hint);
 

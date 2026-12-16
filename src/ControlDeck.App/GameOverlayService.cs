@@ -12,9 +12,10 @@ namespace ControlDeck.App;
 
 /// <summary>
 /// Shows temperatures, fan speed and FPS on top of a listed game while that
-/// game is in front. Switched off, it does nothing at all: no timer runs. The
-/// readings are the ones the service takes anyway; only the frames are counted
-/// for this, and only while a game is in front.
+/// game is in front, and has its frames counted for the history of games. With
+/// both switched off it does nothing at all: no timer runs. The readings are
+/// the ones the service takes anyway; only the frames are counted for this,
+/// and only while a game is in front.
 /// </summary>
 internal sealed class GameOverlayService : IDisposable
 {
@@ -28,6 +29,8 @@ internal sealed class GameOverlayService : IDisposable
     private readonly DispatcherTimer _timer;
     private OverlayPicture? _picture;
     private OverlaySettings _settings;
+    private bool _countsForHistory;
+    private bool _savesSessions = true;
     private IReadOnlyList<string> _games = [];
     private DateTimeOffset _gamesReadAt = DateTimeOffset.MinValue;
     private DateTimeOffset _exampleUntil = DateTimeOffset.MinValue;
@@ -40,7 +43,7 @@ internal sealed class GameOverlayService : IDisposable
     {
         _source = source;
         _popup = popup;
-        _settings = source.Settings().Overlay;
+        Read();
         _timer = new DispatcherTimer(WithoutGame, DispatcherPriority.Background, (_, _) => _ = TickAsync(), ui) { IsEnabled = false };
         Run();
     }
@@ -52,7 +55,7 @@ internal sealed class GameOverlayService : IDisposable
 
     public void SettingsChanged()
     {
-        _settings = _source.Settings().Overlay;
+        Read();
         Run();
         if (_timer.IsEnabled)
         {
@@ -60,7 +63,7 @@ internal sealed class GameOverlayService : IDisposable
         }
     }
 
-    /// <summary>The user changed the list of games: it is read again for the program in front.</summary>
+    /// <summary>The user changed the list of games, or whether they go into the history: both are read again for the program in front.</summary>
     public void GamesChanged()
     {
         _games = [];
@@ -104,11 +107,19 @@ internal sealed class GameOverlayService : IDisposable
 
     private void Run()
     {
-        _timer.IsEnabled = (_settings.Enabled || IsExample) && _settings.ShowsAnything;
-        if (!_timer.IsEnabled)
+        var shows = (_settings.Enabled || IsExample) && _settings.ShowsAnything;
+        _timer.IsEnabled = shows || _countsForHistory;
+        if (!shows)
         {
             _picture?.Hide();
         }
+    }
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_settings))]
+    private void Read()
+    {
+        var settings = _source.Settings();
+        (_settings, _countsForHistory) = (settings.Overlay, settings.CountFps);
     }
 
     private async Task TickAsync()
@@ -170,11 +181,13 @@ internal sealed class GameOverlayService : IDisposable
             return;
         }
 
-        _timer.Interval = WithGame;
-        var report = _settings.Fps ? await CountAsync((int)pid) : await ReadingsAsync();
+        var shows = _settings is { Enabled: true, ShowsAnything: true };
+        var counts = (shows && _settings.Fps) || (_countsForHistory && _savesSessions);
+        _timer.Interval = shows ? WithGame : WithoutGame;
+        var report = counts ? await CountAsync((int)pid) : shows ? await ReadingsAsync() : null;
 
         // The user may have left the game or switched the figures off while the service answered.
-        if (!_settings.Enabled || GetForegroundWindow() != window || !GetClientRect(window, out var area))
+        if (_settings is not { Enabled: true, ShowsAnything: true } || GetForegroundWindow() != window || !GetClientRect(window, out var area))
         {
             _picture?.Hide();
             return;
@@ -231,6 +244,7 @@ internal sealed class GameOverlayService : IDisposable
                 _gamesReadAt = DateTimeOffset.Now;
                 var (status, _) = await _source.AskAsync<LagStatus>(AgentProtocol.LagStatus, seconds: 10);
                 _games = status?.Games ?? _games;
+                _savesSessions = status?.SavesSessions ?? _savesSessions;
             }
         }
 

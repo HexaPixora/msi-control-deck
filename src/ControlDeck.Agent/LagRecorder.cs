@@ -1,7 +1,9 @@
 using System.Text.Json;
 using ControlDeck.Core.Firmware;
+using ControlDeck.Core.GameMode;
 using ControlDeck.Core.Ipc;
 using ControlDeck.Core.Performance;
+using ControlDeck.Windows.Control;
 using ControlDeck.Windows.Inspection;
 
 namespace ControlDeck.Agent;
@@ -12,12 +14,15 @@ namespace ControlDeck.Agent;
 /// reads; nothing here writes to the firmware. A recording starts by hand from
 /// the panel, or on its own when a listed game is running, and stops by hand
 /// or a little after that game exits. The last report and the game list are
-/// kept beside the agent.
+/// kept beside the agent, and so is a short history of each time a listed
+/// game was played.
 /// </summary>
 public sealed class LagRecorder(
     FirmwareMonitor firmware,
     CpuMeter cpuMeter,
     SystemInspector inspector,
+    FrameReader frames,
+    GameSessionStore history,
     ILogger<LagRecorder> logger)
     : BackgroundService
 {
@@ -35,6 +40,9 @@ public sealed class LagRecorder(
     private static readonly string DataFolder = Path.Combine(
         AppContext.BaseDirectory,
         "lag-data" + (Environment.GetEnvironmentVariable("CONTROLDECK_PIPE") is { Length: > 0 } pipe ? "." + pipe : ""));
+
+    /// <summary>Where the history of games is kept.</summary>
+    public static string HistoryFolder => Path.Combine(DataFolder, "history");
 
     private static string ReportPath => Path.Combine(DataFolder, "last-report.json");
     private static string GamesPath => Path.Combine(DataFolder, "games.json");
@@ -56,6 +64,8 @@ public sealed class LagRecorder(
         public List<LagSample> Samples { get; } = [];
         public bool Trimmed { get; set; }
         public DateTimeOffset? GameMissingSince { get; set; }
+        /// <summary>The session for the history, while its game runs.</summary>
+        public GameSessionBuilder? Play { get; set; }
     }
 
     private LagSampler Sampler => _sampler ??= new LagSampler(cpuMeter, _loadMeter, inspector);
@@ -76,7 +86,8 @@ public sealed class LagRecorder(
                 Games,
                 _session is { } s ? Report(s, DateTimeOffset.Now) : null,
                 _lastReport,
-                _session is not null ? _sampler?.GpuError : null);
+                _session is not null ? _sampler?.GpuError : null,
+                history.Saving);
         }
     }
 
@@ -213,19 +224,24 @@ public sealed class LagRecorder(
                     logger.LogInformation("The recording started by hand is for {Game}.", seen);
                 }
 
-                if (session.Mode == "auto" && session.Game is { } game)
+                if (session.Game is { } game)
                 {
                     if (GameList.FindRunning(running, [game]) is null)
                     {
                         session.GameMissingSince ??= DateTimeOffset.Now;
                         if (DateTimeOffset.Now - session.GameMissingSince >= GameGoneAfter)
                         {
-                            Finish(session);
+                            EndPlay(session);
+                            if (session.Mode == "auto")
+                            {
+                                Finish(session);
+                            }
                         }
                     }
                     else
                     {
                         session.GameMissingSince = null;
+                        Play(session, game, sample);
                     }
                 }
 
@@ -251,6 +267,54 @@ public sealed class LagRecorder(
         }
     }
 
+    private void Play(Session session, string game, LagSample sample)
+    {
+        if (session.Play is null)
+        {
+            // What an earlier game left behind is not this one's.
+            _ = frames.Take(game);
+            session.Play = new GameSessionBuilder(game, sample.At);
+        }
+
+        if (session.Play.Add(sample))
+        {
+            session.Play.EndMinute(frames.Take(game), Setup());
+        }
+    }
+
+    private void EndPlay(Session session)
+    {
+        if (session.Play is not { } play)
+        {
+            return;
+        }
+
+        session.Play = null;
+        var left = frames.Take(play.Game);
+        if (!history.Saving || play.Finish(left, Setup()) is not { } done)
+        {
+            return;
+        }
+
+        var problem = history.Add(done);
+        logger.LogInformation(
+            "Game session of {Game}, {Seconds:0} s, {Fps} FPS: {Outcome}.",
+            done.Game, done.Seconds, (object?)done.Fps ?? "no", problem ?? "saved");
+    }
+
+    /// <summary>What the laptop is set to now, from what is read anyway and from Windows.</summary>
+    private SessionSetup? Setup()
+    {
+        var state = FreshState();
+        var (plan, _) = ProcessorPower.Read();
+        return new SessionSetup(
+            state is null ? null : GameModePlanner.ArgFromMode(state.PerformanceMode),
+            state is null ? null : firmware.AutoBoost.Settings.Enabled ? "auto" : state.CoolerBoost ? "max" : "off",
+            plan?.Choice,
+            state is null ? null : state.FanMode == FanMode.Advanced,
+            PowerSource.IsPluggedIn());
+    }
+
     private void Begin(string mode, string? game)
     {
         _session = new Session(mode, game);
@@ -260,6 +324,7 @@ public sealed class LagRecorder(
 
     private void Finish(Session session)
     {
+        EndPlay(session);
         _session = null;
         _sampler?.End();
         if (session.Samples.Count == 0)
