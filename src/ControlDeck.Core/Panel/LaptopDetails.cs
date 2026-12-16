@@ -93,7 +93,7 @@ public static class LaptopDetails
             lines.AddRange(d.Volumes.Select(v => $"  {v.Letter} {PanelText.Bytes(v.FreeBytes)} free of {PanelText.Bytes(v.SizeBytes)}"));
         }
 
-        Add("Control Deck", $"app {appVersion}, service {a?.AgentVersion ?? "offline"}");
+        Add("Control Deck for MSI", $"app {appVersion}, service {a?.AgentVersion ?? "offline"}");
         if (withSerials)
         {
             Add("Serial number", a?.Serials.System);

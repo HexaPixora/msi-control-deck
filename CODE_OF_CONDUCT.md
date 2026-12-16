@@ -1,6 +1,6 @@
 # Code of conduct
 
-Control Deck is a small project, and everyone taking part in it, in issues, pull requests, reviews and discussions, should be able to do so without harassment, whatever their background, identity or level of experience.
+Control Deck for MSI is a small project, and everyone taking part in it, in issues, pull requests, reviews and discussions, should be able to do so without harassment, whatever their background, identity or level of experience.
 
 ## Expected
 

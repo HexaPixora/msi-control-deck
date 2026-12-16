@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using ControlDeck.Core.Display;
 using ControlDeck.Core.GameMode;
 using ControlDeck.Core.Ipc;
@@ -9,26 +10,29 @@ using ControlDeck.Core.Panel;
 
 namespace ControlDeck.App.Native;
 
-/// <summary>Things set once and left alone: the groups on the left, the chosen one on the right.</summary>
+/// <summary>Things set once and left alone: the groups as tabs at the top, which stay in sight, the chosen one under them.</summary>
 internal sealed class SettingsPage : UserControl, IDeckPage
 {
     private static readonly (string Key, string Label, string Glyph, Func<NativeWindow, SettingsGroup> Create)[] Groups =
     [
         ("general", "General", "\uE713", d => new GeneralGroup(d)),
+        ("look", "UI Controls", "\uE790", d => new LookGroup(d)),
         ("profiles", "Profiles", "\uE77B", d => new ProfilesGroup(d)),
         ("fnkeys", "Fn keys", "\uE765", d => new FnKeysGroup(d)),
         ("shortcuts", "Shortcuts", "\uE945", d => new ShortcutsGroup(d)),
         ("notifications", "Notifications", "\uEA8F", d => new NoticesGroup(d)),
         ("screen", "Screen", "\uE706", d => new ScreenGroup(d)),
         ("updates", "Updates", "\uE895", d => new UpdatesGroup(d)),
-        ("about", "This laptop", "\uE946", d => new LaptopGroup(d)),
+        ("about", "This laptop", "\uE977", d => new LaptopGroup(d)),
     ];
 
     private readonly NativeWindow _deck;
     private readonly Dictionary<string, SettingsGroup> _built = [];
     private readonly Dictionary<string, RadioButton> _items = [];
+    private readonly SlidingPill _pill = new() { Radius = 13 };
+    private readonly ScrollViewer _view = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private readonly ContentControl _host = new() { Focusable = false, VerticalAlignment = VerticalAlignment.Top };
-    private readonly TextBlock _new = new TextBlock { Text = "New", FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _new = new TextBlock { Text = "Update" };
     private SettingsGroup? _group;
     private StatusReport? _status;
     private bool _live;
@@ -37,36 +41,39 @@ internal sealed class SettingsPage : UserControl, IDeckPage
     {
         _deck = deck;
         _new.Colour("Brand");
-        var list = Ui.Stack().Named("Settings");
+        var row = new UniformGrid { Rows = 1 };
         foreach (var (key, label, glyph, _) in Groups)
         {
-            var content = new DockPanel();
-            if (key == "updates")
-            {
-                content.Children.Add(_new.Docked(Dock.Right));
-            }
-
-            content.Children.Add(new TextBlock { Text = label });
-            var item = new RadioButton { Content = content, Tag = glyph, GroupName = "SettingsGroups" }.Styled("NavItem").Named(label);
+            // A new version stands where its tab's name is.
+            var name = new TextBlock { Text = label };
+            var item = new RadioButton { Content = key == "updates" ? new Grid { Children = { name, _new } } : name, Tag = glyph, GroupName = "SettingsGroups" }.Styled("TabItem").Named(label);
             item.Checked += (_, _) => Switch(key);
             _items[key] = item;
-            list.Children.Add(item);
+            row.Children.Add(item);
         }
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 760 });
-        list.VerticalAlignment = VerticalAlignment.Top;
-        grid.Children.Add(list);
-        grid.Children.Add(_host.InColumn(2));
-        Content = grid;
+        row.SizeChanged += (_, _) => _pill.Settle();
+        var tabs = new Border { Padding = new Thickness(5), Margin = new Thickness(0, 0, 14, 12), Child = new Grid { Children = { _pill, row } } }.Styled("CardBox").Named("Settings");
+        _host.Margin = new Thickness(0, 0, 14, 4);
+        _view.Content = _host;
+        var all = new DockPanel();
+        all.Children.Add(tabs.Docked(Dock.Top));
+        all.Children.Add(_view);
+        Content = all;
+
+        // Room for the scrollbar, which the window's own pages have beside them.
+        Margin = new Thickness(0, 0, -14, -16);
         deck.Updates.Changed += ShowNew;
         ShowNew();
         Open("general");
     }
 
+    public bool FillsWindow => true;
+
     public void Open(string group) => _items[group].IsChecked = true;
+
+    /// <summary>Puts settings in the form for a new profile and asks for its name.</summary>
+    public void FillProfile(GameProfile settings) => ((ProfilesGroup)_built["profiles"]).Fill(settings);
 
     public void SetLive(bool live)
     {
@@ -80,7 +87,11 @@ internal sealed class SettingsPage : UserControl, IDeckPage
         _group?.Show(status);
     }
 
-    private void ShowNew() => _new.ShowIf(_deck.Updates.Available);
+    private void ShowNew()
+    {
+        _new.ShowIf(_deck.Updates.Available);
+        ((Grid)_new.Parent).Children[0].ShowIf(!_deck.Updates.Available);
+    }
 
     private void Switch(string key)
     {
@@ -92,8 +103,11 @@ internal sealed class SettingsPage : UserControl, IDeckPage
 
         _group = group;
         _host.Content = group;
+        _pill.MoveTo(_items[key]);
+        _view.ScrollToTop();
         group.Show(_status);
         group.SetLive(_live);
+        Dispatcher.BeginInvoke(() => Motion.Rise(_host), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 }
 
@@ -116,7 +130,6 @@ internal sealed class GeneralGroup : SettingsGroup
     private readonly CheckBox _autostart;
     private readonly Border _problemBlock;
     private readonly TextBlock _problem = Ui.Note(colour: "Warn");
-    private readonly Segmented _theme = new() { Width = 224 };
     private readonly Segmented _speed = new() { Width = 160 };
     private readonly List<(CheckBox Box, Func<PanelSettings, bool> Value)> _switches = [];
 
@@ -126,19 +139,14 @@ internal sealed class GeneralGroup : SettingsGroup
         var section = new Section("\uE713", "General", flush: true);
         _autostart = Ui.Switch("Start with Windows", on => _ = SetAutostartAsync(on));
         _problemBlock = Ui.Block(_problem, 8);
-        _theme.Offer("Theme", [new Choice("dark", "Dark", ""), new Choice("light", "Light", ""), new Choice("system", "System", "The same as Windows")]);
-        _theme.Chosen += theme => deck.ChangeSettings(s => SettingsEdit.Set(s, theme, "theme"));
         _speed.Offer("Update speed", [new Choice("normal", "Normal", ""), new Choice("slow", "Slow", "")]);
         _speed.Chosen += speed => deck.ChangeSettings(s => SettingsEdit.Set(s, speed, "refresh"));
         section.Body.Children.Add(new Row("Start with Windows", "Show the tray icon when you sign in. Closing the window also leaves it there.", _autostart));
         section.Body.Children.Add(_problemBlock);
-        section.Body.Children.Add(new Row("Theme", null, _theme));
-        Add("Windows accent colour", "Buttons, switches and links in the colour you chose in Windows. The graphs keep their own.", "windowsAccent", s => s.WindowsAccent);
         section.Body.Children.Add(new Row("Update speed", "Slow uses less power; numbers refresh less often.", _speed));
         Add("Set Windows power mode with each mode", "Extreme: Best performance. Balanced: Balanced. Super Battery: Best power efficiency.", "pairWindowsPowerMode", s => s.PairWindowsPowerMode);
         Add("Ask before stopping", "Confirm before an app or service is stopped.", "confirmStop", s => s.ConfirmStop);
         Add("Show protected apps", "Windows and security components. They can never be stopped.", "showProtected", s => s.ShowProtected);
-        Add("Show memory on Home", "The memory bar and the Free RAM button.", "showMemory", s => s.ShowMemory);
         Content = section;
 
         void Add(string title, string hint, string name, Func<PanelSettings, bool> value)
@@ -158,7 +166,6 @@ internal sealed class GeneralGroup : SettingsGroup
         }
 
         _problemBlock.ShowIf(_problem.Text.Length > 0);
-        _theme.Value = settings.Theme;
         _speed.Value = settings.SlowRefresh ? "slow" : "normal";
         foreach (var (box, value) in _switches)
         {
@@ -185,14 +192,15 @@ internal sealed class ProfilesGroup : SettingsGroup
     private readonly Segmented _cooling = new() { Value = "auto" };
     private readonly CpuChoice _cpu = new("New profile: CPU speed");
     private readonly Button _add;
-    private readonly TextBlock _problem = Ui.Note(colour: "Warn").Placed(left: 8);
+    private readonly Section _list = new("\uE77B", "Profiles", flush: true);
+    private readonly TextBlock _problem = Ui.Note(colour: "Warn").Placed(right: 10);
     private string _cpuValue = "99";
     private IReadOnlyList<GameProfile>? _shown;
 
     public ProfilesGroup(NativeWindow deck)
         : base(deck)
     {
-        _add = Ui.Button("Add profile", Add);
+        _add = Ui.Button("Add profile", Add, "PrimaryButton", glyph: "\uE710");
         _problem.VerticalAlignment = VerticalAlignment.Center;
         _name.TextChanged += (_, _) => ShowAdd();
         _mode.Offer("New profile: performance", PanelChoices.Modes);
@@ -205,11 +213,30 @@ internal sealed class ProfilesGroup : SettingsGroup
             _cpu.Show(cpu, null);
         };
         _cpu.Show(_cpuValue, null);
-        var section = new Section("\uE77B", "Profiles", flush: true);
-        section.Body.Children.Add(_rows);
-        section.Body.Children.Add(Ui.Block(Ui.Stack(
-            Ui.Title("New profile"), _name.Placed(top: 8), _mode.Placed(top: 8), _cooling.Placed(top: 8), _cpu.Placed(top: 8), Ui.Line(_add, _problem).Placed(top: 8))));
-        Content = section;
+        _list.Body.Children.Add(_rows);
+        _name.Height = 36;
+        var end = new DockPanel { LastChildFill = false };
+        end.Children.Add(_add.Docked(Dock.Right));
+        end.Children.Add(_problem.Docked(Dock.Right));
+        var form = new Section("\uE710", "New profile");
+        foreach (var part in new FrameworkElement[] { _name, _mode, _cooling, _cpu, end })
+        {
+            form.Body.Children.Add(part.Placed(top: part == _name ? 0 : part == end ? 13 : 9));
+        }
+
+        Content = Ui.Stack(_list, form.Placed(top: 12));
+    }
+
+    /// <summary>The settings of now, ready to get a name.</summary>
+    public void Fill(GameProfile settings)
+    {
+        (_mode.Value, _cooling.Value, _cpuValue) = (settings.Mode, settings.Cooling, settings.Cpu ?? "99");
+        _cpu.Show(_cpuValue, null);
+        Dispatcher.BeginInvoke(() =>
+        {
+            _name.BringIntoView();
+            _name.Focus();
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     public override void Show(StatusReport? status)
@@ -222,13 +249,14 @@ internal sealed class ProfilesGroup : SettingsGroup
         }
 
         _shown = profiles;
+        _list.Say($"{profiles.Count} of {GameProfile.BuiltIn.Count + PanelSettings.MaxCustomProfiles}");
         _rows.Children.Clear();
         foreach (var profile in profiles)
         {
             FrameworkElement end = GameProfile.BuiltIn.Contains(profile)
-                ? Ui.Note("Built in")
-                : Ui.IconButton("\uE74D", $"Remove {profile.Name}", () => Deck.ChangeSettings(s => SettingsEdit.RemoveProfile(s, profile.Id)));
-            _rows.Children.Add(new Row(profile.Name, PanelChoices.Describe(profile), end));
+                ? Ui.Badge("Built in", Tone.Normal)
+                : Ui.IconButton("\uE74D", $"Remove {profile.Name}", () => Deck.ChangeSettings(s => SettingsEdit.RemoveProfile(s, profile.Id)), style: "RemoveButton");
+            _rows.Children.Add(new Row(profile.Name, PanelChoices.Describe(profile), end, ProfileLook.Tile(profile.Id)));
         }
     }
 
@@ -270,6 +298,7 @@ internal sealed class FnKeysGroup : SettingsGroup
     private readonly Border _msiBlock;
     private readonly CheckBox _enabled;
     private readonly CheckBox _popups;
+    private readonly CheckBox _pictures;
     private readonly CheckBox _lights;
     private readonly CheckBox _both;
     private readonly TextBlock _lightsNow = Ui.Note();
@@ -290,6 +319,7 @@ internal sealed class FnKeysGroup : SettingsGroup
         _msiBlock = Ui.Block(_msi, 8);
         _enabled = Switch("Handle Fn keys", "enabled");
         _popups = Switch("Show popups", "popups");
+        _pictures = Switch("My own pictures", "ownPictures");
         _lights = Switch("Mute lights", "muteLights");
         _both = Switch("Also while MSI runs", "evenWithMsi");
         _again = Ui.IconButton("\uE72C", "Read the keyboard registers again", () => _ = ReadAsync());
@@ -318,7 +348,9 @@ internal sealed class FnKeysGroup : SettingsGroup
         {
             _deafBlock, _msiBlock,
             new Row("Handle Fn keys", "Fn+F5 mutes the microphone and Fn+F7 switches mode, as MSI Center did.", _enabled),
-            popups, lights,
+            popups,
+            new Row("My own pictures", "Show the pictures in your key-icons folder, such as those of MSI Center, in place of the app's own tile.", _pictures).ShownIf(KeyPopup.HasPictures),
+            lights,
             new Row("Also while MSI runs", "Act even while MSI's own handler runs. Both then react to each key, so the microphone is muted and unmuted again.", _both),
             Ui.Block(foot, 8),
         })
@@ -344,9 +376,10 @@ internal sealed class FnKeysGroup : SettingsGroup
         var keys = Deck.Settings.FnKeys;
         _enabled.IsChecked = keys.Enabled;
         _popups.IsChecked = keys.Popups;
+        _pictures.IsChecked = keys.OwnPictures;
         _lights.IsChecked = keys.MuteLights;
         _both.IsChecked = keys.EvenWithMsi;
-        _popups.IsEnabled = _lights.IsEnabled = _both.IsEnabled = keys.Enabled;
+        _popups.IsEnabled = _pictures.IsEnabled = _lights.IsEnabled = _both.IsEnabled = keys.Enabled;
         ShowKeys();
     }
 
@@ -363,7 +396,7 @@ internal sealed class FnKeysGroup : SettingsGroup
             : status.MsiBroker ? "the microphone key and its popups"
             : status.MsiCenter ? "the mode key"
             : null;
-        _msi.Text = $"MSI's own key handler is running, so it keeps {kept}. Control Deck takes over once MSI's services are stopped.";
+        _msi.Text = $"MSI's own key handler is running, so it keeps {kept}. This app takes over once MSI's services are stopped.";
         _msiBlock.ShowIf(kept is not null);
         _lightsProblem.Say(status?.LightsProblem);
         _lastKey.Say(status?.LastKey is { } key ? $"Last key: {KeyNames.GetValueOrDefault(key, key)}{(status.LastKeyAt is { } at ? $", {at.LocalDateTime:HH:mm:ss}" : "")}." : null);

@@ -29,11 +29,13 @@ internal static class Pictures
     [
         ("home", w => w.Open("home")),
         ("performance", w => w.Open("performance")),
-        ("performance-end", w => w.OpenLag()),
+        ("performance-end", w => ScrollToEnd(w, "performance")),
         ("battery", w => w.Open("battery")),
         ("games", w => w.Open("games")),
+        ("games-end", w => ScrollToEnd(w, "games")),
         ("apps", w => w.Open("apps")),
         ("settings-general", w => w.OpenSettings("general")),
+        ("settings-look", w => w.OpenSettings("look")),
         ("settings-profiles", w => w.OpenSettings("profiles")),
         ("settings-fnkeys", w => w.OpenSettings("fnkeys")),
         ("settings-shortcuts", w => w.OpenSettings("shortcuts")),
@@ -42,20 +44,36 @@ internal static class Pictures
         ("settings-updates", w => w.OpenSettings("updates")),
         ("settings-update-found", w => _ = w.Updates.CheckAsync()),
         ("settings-about", w => w.OpenSettings("about")),
+        ("about", w => w.Open("about")),
         ("whats-new", w => w.ShowWhatsNew(Core.Updates.WhatsNew.Until("999.0.0").Take(1).ToList())),
     ];
 
-    public static async Task SaveAsync(string folder)
+    /// <param name="only">Parts of the names wanted, such as "games" or "usual-dark"; empty for every picture.</param>
+    public static async Task SaveAsync(string folder, string[] only)
     {
+        bool Wanted(string name) => only.Length == 0 || only.Any(name.Contains);
+
         Directory.CreateDirectory(folder);
         SaveFigures(folder);
+        if (Wanted("small-windows"))
+        {
+            await SaveSmallWindowsAsync(folder);
+        }
+
         foreach (var (look, colours) in Looks)
         {
             foreach (var (size, width, height) in look is "dark" or "light" ? Sizes : Sizes[..1])
             {
+                var views = Views.Where(v => Wanted($"{v.Name}-{size}-{look}")).ToArray();
+                if (views.Length == 0)
+                {
+                    continue;
+                }
+
                 var window = new NativeWindow(new DeckSource(new SampleAgent()), "Sample data")
                 {
                     ClosesApp = true,
+                    IsStill = true,
                     ShowActivated = false,
                     ShowInTaskbar = false,
                     WindowState = WindowState.Normal,
@@ -64,9 +82,9 @@ internal static class Pictures
                     Width = width,
                     Height = height,
                 };
-                Palette.Apply(window, colours);
+                window.Paint(colours, LiquidTint.Of(look == "accent" ? "orange" : "blue"), plain: look is "aquatic" or "desert");
                 window.Show();
-                foreach (var (name, open) in Views)
+                foreach (var (name, open) in views)
                 {
                     open(window);
                     await Task.Delay(700);
@@ -76,6 +94,49 @@ internal static class Pictures
                 window.Close();
             }
         }
+    }
+
+    /// <summary>The tray's panel, notifications and the tile of a key, dark and light. They stand in a corner of the screen for a moment.</summary>
+    private static async Task SaveSmallWindowsAsync(string folder)
+    {
+        foreach (var dark in new[] { true, false })
+        {
+            var source = new DeckSource(new SampleAgent());
+            source.Change(s => SettingsEdit.Set(s, dark ? "dark" : "light", "theme"));
+            var name = dark ? "dark" : "light";
+            var tray = new TrayPanel(new QuickControls(source, (_, _) => { }), () => { }, () => { }, () => { }) { ShowActivated = false };
+            tray.OpenAt(new System.Drawing.Point(1700, 1060));
+            await Task.Delay(900);
+            Save((FrameworkElement)tray.Content, Path.Combine(folder, $"small-windows-tray-{name}.png"));
+            tray.Close();
+            (string Name, GlassNotice Notice)[] notices =
+            [
+                ("heat", Notice(source.Settings(), "\uE9CA", Tone.Bad, NoticeText.Heat(95, 97, fansFull: false), [("full-fan", "Full fan speed"), ("close", "Close")])),
+                ("update", Notice(source.Settings(), "\uE895", Tone.Normal, new NoticeText("Version 1.8.0 is ready", "A new look, with colours that follow the mode."), [("update", "Update"), ("later", "Later")])),
+            ];
+            foreach (var (kind, notice) in notices)
+            {
+                notice.Present();
+                await Task.Delay(700);
+                Save((FrameworkElement)notice.Content, Path.Combine(folder, $"small-windows-{kind}-{name}.png"));
+                notice.Withdraw();
+            }
+
+            var tile = new KeyPopup();
+            foreach (var icon in new[] { Core.FnKeys.FnPopupIcon.ModeExtreme, Core.FnKeys.FnPopupIcon.MicOff })
+            {
+                tile.Present(new Core.FnKeys.FnPopup(icon, icon == Core.FnKeys.FnPopupIcon.MicOff ? "Microphone off" : "Extreme"), source.Settings());
+                await Task.Delay(300);
+                Save((FrameworkElement)tile.Content, Path.Combine(folder, $"small-windows-{icon}-{name}.png"));
+            }
+
+            tile.Close();
+        }
+
+        Motion.Panel = false;
+
+        static GlassNotice Notice(PanelSettings settings, string glyph, Tone tone, NoticeText words, (string, string)[] buttons) =>
+            new(settings, "balanced", glyph, tone, words, buttons, _ => { }, TimeSpan.FromSeconds(9));
     }
 
     /// <summary>The figures on top of a game, as they are and in their corner of a plain picture.</summary>
@@ -96,9 +157,18 @@ internal static class Pictures
         }
     }
 
+    private static void ScrollToEnd(NativeWindow window, string page)
+    {
+        window.Open(page);
+        window.UpdateLayout();
+        ((System.Windows.Controls.ScrollViewer)window.FindName("Scroller")).ScrollToEnd();
+    }
+
     private static void Save(FrameworkElement content, string path)
     {
-        var picture = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        // With the room around it: a small window's shadow lies there.
+        var (room, size) = (content.Margin, new Size(content.ActualWidth, content.ActualHeight));
+        var picture = new RenderTargetBitmap((int)(size.Width + room.Left + room.Right), (int)(size.Height + room.Top + room.Bottom), 96, 96, PixelFormats.Pbgra32);
         picture.Render(content);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(picture));

@@ -6,15 +6,15 @@
         <BooleanToVisibilityConverter x:Key="Shown" />
 
         <DataTemplate x:Key="RowButtons">
-            <Grid MinWidth="28">
+            <Grid MinWidth="32">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding IsAsking, Converter={StaticResource Shown}}">
                     <Button Style="{DynamicResource OutlineButton}" Height="24" Padding="8,0" Foreground="{DynamicResource Bad}" Content="Stop" Click="OnStopSure" />
                     <Button Style="{DynamicResource OutlineButton}" Height="24" Padding="8,0" Margin="4,0,0,0" Content="Cancel" Click="OnStopCancel" />
                 </StackPanel>
-                <Button Style="{DynamicResource PlainButton}" Width="28" Height="28" Padding="0" HorizontalAlignment="Right" HorizontalContentAlignment="Center"
+                <Button Style="{DynamicResource RemoveButton}" Height="30" HorizontalAlignment="Right" HorizontalContentAlignment="Center"
                         ToolTip="{Binding StopName}" AutomationProperties.Name="{Binding StopName}" IsEnabled="{Binding IsIdle}"
                         Visibility="{Binding CanStop, Converter={StaticResource Shown}}" Click="OnStop">
-                    <TextBlock Style="{DynamicResource Icon}" FontSize="11" Foreground="{DynamicResource MutedText}" Text="{Binding StopGlyph}" />
+                    <TextBlock Style="{DynamicResource Icon}" FontSize="11" Text="{Binding StopGlyph}" />
                 </Button>
             </Grid>
         </DataTemplate>
@@ -43,7 +43,7 @@
                 <StackPanel>
                     <DockPanel>
                         <ContentControl DockPanel.Dock="Right" Focusable="False" VerticalAlignment="Center" Margin="0,0,12,0" Content="{Binding}" ContentTemplate="{StaticResource RowButtons}" />
-                        <Button x:Name="Header" Style="{DynamicResource StripButton}" Padding="16,7,8,7" AutomationProperties.Name="{Binding Name}" Click="OnOpen">
+                        <Button x:Name="Header" Style="{DynamicResource StripButton}" Padding="16,9,8,9" AutomationProperties.Name="{Binding Name}" Click="OnOpen">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition />
@@ -88,7 +88,7 @@
         <DataTemplate x:Key="ServiceTemplate">
             <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                 <StackPanel>
-                    <DockPanel MinHeight="42">
+                    <DockPanel MinHeight="48">
                         <ContentControl DockPanel.Dock="Right" Focusable="False" VerticalAlignment="Center" Margin="0,0,12,0" Content="{Binding}" ContentTemplate="{StaticResource RowButtons}" />
                         <Grid Margin="16,0,8,0">
                             <Grid.ColumnDefinitions>
@@ -114,14 +114,14 @@
         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12">
             <native:Segmented x:Name="Tabs" Width="240" />
             <Grid DockPanel.Dock="Right" Width="288">
-                <TextBox x:Name="Search" Style="{DynamicResource Input}" Padding="24,0,0,0" TextChanged="OnSearch" AutomationProperties.Name="Filter list" />
+                <TextBox x:Name="Search" Style="{DynamicResource Input}" Padding="24,0,0,0" Height="36" TextChanged="OnSearch" AutomationProperties.Name="Filter list" />
                 <TextBlock Style="{DynamicResource Icon}" FontSize="12" Foreground="{DynamicResource MutedText}" HorizontalAlignment="Left" Margin="11,0,0,0" Text="&#xE721;" IsHitTestVisible="False" />
             </Grid>
         </DockPanel>
         <Border Style="{DynamicResource CardBox}">
             <DockPanel>
                 <!-- The last column leaves the same room as the buttons and the scrollbar below. -->
-                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,8,58,8">
+                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10,62,9">
                     <Grid>
                         <Grid x:Name="AppHeadings">
                             <Grid.ColumnDefinitions>

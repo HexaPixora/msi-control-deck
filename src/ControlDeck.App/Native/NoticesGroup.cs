@@ -6,11 +6,13 @@ using ControlDeck.Core.Panel;
 
 namespace ControlDeck.App.Native;
 
-/// <summary>A switch for each kind of Windows notification, and an example of each.</summary>
+/// <summary>A switch for each kind of notification, and an example of each.</summary>
 internal sealed class NoticesGroup : SettingsGroup
 {
     private readonly List<(CheckBox Box, Func<PanelSettings, bool> Value)> _switches = [];
     private readonly Segmented _limit = new() { Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+
+    private readonly Segmented _by = new() { Width = 200 };
 
     public NoticesGroup(NativeWindow deck)
         : base(deck)
@@ -25,7 +27,10 @@ internal sealed class NoticesGroup : SettingsGroup
         Add("drive", "Drive needs attention", "When Windows reports a problem with a drive, or one is running out of space.", s => s.Notices.Drive, "notifications", "drive");
         Add("battery", "Battery is worn", "Once when it has lost 40% of its capacity, and once at 60%.", s => s.Notices.Battery, "notifications", "battery");
         Add("update", "New version", "Looked for every hour. Told once, and again a day later while it is not installed.", s => s.Notices.Update, "notifications", "update");
-        section.Body.Children.Add(Ui.Block(Ui.Note("They wait until a game or film that fills the screen is over. Only the heat warning comes at once, but Windows may hide it during a game and keep it in the notification centre.")));
+        _by.Offer("Shown by", [new Choice("app", "This app", "In the look of the app, above the clock"), new Choice("windows", "Windows", "As Windows shows them, kept in its notification centre")]);
+        _by.Chosen += by => deck.ChangeSettings(s => SettingsEdit.Set(s, by == "windows", "notifications", "byWindows"));
+        section.Body.Children.Add(new Row("Shown by", "This app: in its own look, and they wait for you while you are away. Windows: kept in the notification centre, and silent with Do not disturb.", _by));
+        section.Body.Children.Add(Ui.Block(Ui.Note("They wait until a game or film that fills the screen is over. Only the heat warning comes at once, through Windows, which may keep it in the notification centre during a game.")));
         Content = section;
 
         Row Add(string kind, string title, string hint, Func<PanelSettings, bool> value, params string[] path)
@@ -52,6 +57,7 @@ internal sealed class NoticesGroup : SettingsGroup
             box.IsChecked = value(settings);
         }
 
+        _by.Value = settings.Notices.ByWindows ? "windows" : "app";
         _limit.ShowIf(settings.TempAlertOn);
         _limit.Value = settings.TempAlertLimitC.ToString(CultureInfo.InvariantCulture);
     }
@@ -60,7 +66,7 @@ internal sealed class NoticesGroup : SettingsGroup
     {
         if (Deck.Notices is { } notices && !notices.Example(kind) && !Deck.Source.IsSample)
         {
-            Deck.Notify("Windows did not take the notification. Look for Control Deck in Windows Settings > System > Notifications.", warn: true);
+            Deck.Notify($"Windows did not take the notification. Look for {Updater.AppName} in Windows Settings > System > Notifications.", warn: true);
         }
     }
 }

@@ -130,7 +130,7 @@ public sealed class FirmwareWritePolicy
         live.IsFactory || writtenByControlDeck.Contains(FanCurve.Format(live.Speeds))
             ? WriteDecision.Allow()
             : WriteDecision.Deny(
-                $"the fan table holds {FanCurve.Format(live.Speeds)}, which is neither the factory curve nor one Control Deck wrote");
+                $"the fan table holds {FanCurve.Format(live.Speeds)}, which is neither the factory curve nor one this app wrote");
 
     /// <summary>
     /// A mute light write: allowed only on the verified controller, only at

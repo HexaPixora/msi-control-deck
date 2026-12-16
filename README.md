@@ -1,11 +1,11 @@
-# Control Deck
+# Control Deck for MSI
 
 A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**. It sets the performance mode, cooling, CPU speed, battery charge limit and graphics mode, handles the Fn keys, and shows what is using your memory and lets you stop it. It opens as a normal desktop window, and closing the window leaves it in the notification area.
 
 [![Release](https://github.com/HexaPixora/msi-control-deck/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/HexaPixora/msi-control-deck/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Not affiliated with MSI.** Control Deck is an independent project. It is not made, endorsed or supported by Micro-Star International. "MSI" and "Cyborg" are trademarks of their owner and are used here only to say which laptop this works with.
+> **Not affiliated with MSI.** Control Deck for MSI is an independent project. It is not made, endorsed or supported by Micro-Star International. "MSI" and "Cyborg" are trademarks of their owner and are used here only to say which laptop this works with.
 
 ## Features
 
@@ -27,7 +27,6 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - **Fan curve:** your own fan speeds for the laptop's six temperature steps. No step goes below its factory speed or above 100%. Drag the steps on the chart. Off until you click Apply, and Back to automatic restores the factory speeds.
 - **CPU speed:** Turbo, a steady 4.2, 3.8 or 3.4 GHz, or Base (no turbo), with 80% and 60% of base under More. All go through the Windows power plan. A live line shows the current speed and whether heat or power is holding the CPU back.
 - **History:** graphs of the last ten minutes of temperature, CPU speed, fan, GPU power and load.
-- **Lag detective:** records a game and names the likely causes of stutter, such as heat, power limits or full memory.
 - **Cooling health:** a short check of how well the laptop sheds heat.
 - **CPU temperature alert:** a warning when the CPU stays above a limit you choose for a minute, with a button for full fan speed. Off until you turn it on.
 
@@ -46,7 +45,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 - **Your games:** pick a game by its .exe or from the running apps. The list shows its title and logo, read from the game's own file.
 - **Game Mode:** when a game on your list starts, it applies a gaming profile and can shut down WSL, close apps and free memory. When the game ends, your earlier settings come back.
 - **On top of a game:** FPS, CPU and graphics temperature and fan speed in a corner of the screen, only over the games on your list and only while the game is in front. Off at first. You choose the figures, the corner and a keyboard shortcut. Frames are counted from Windows' own event log, so nothing is loaded into the game; while the overlay is off, nothing runs. It needs a borderless or windowed full-screen mode to be visible.
-- The lag detective records the same games on its own.
+- **Lag detective:** records the games on your list on its own, or anything you start it for, and names the likely causes of stutter, such as heat, power limits or full memory.
 
 **Apps**
 
@@ -58,14 +57,15 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 **Tray icon and taskbar**
 
 - Point at the tray icon to see the temperatures and the fan speed.
-- Right-click it to change profile, mode or cooling, or to free RAM, without opening the window. A popup says what was set.
-- Right-click Control Deck on the taskbar to set a profile or open a page.
+- Right-click it for a panel that changes profile, mode and cooling or frees RAM, without opening the window. A popup says what was set.
+- Right-click Control Deck for MSI on the taskbar to set a profile or open a page.
 
 **Settings**
 
-- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile. While MSI's own key handler runs, Control Deck leaves those keys to it.
+- **UI Controls:** dark, light or as Windows is set, the colours behind the glass (they follow the performance mode, or stay one you choose), how strong they are, how clear the glass is, and whether things move.
+- **Fn keys:** works without MSI's services. Fn+F5 mutes the microphone and Fn+F7 steps through the modes. Microphone, camera, mode, keyboard light, Fn lock, touchpad, Caps Lock and Num Lock each show a popup tile in the app's look, or your own pictures. While MSI's own key handler runs, Control Deck leaves those keys to it.
 - **Shortcuts:** your own keys for each profile and for full fan speed. They need two of Ctrl, Alt and Shift, so they do not take keys other programs use, and none is set until you choose one.
-- **Notifications:** a switch and an example for each kind: CPU running hot, after a game (how long it ran and whether it slowed down), a drive with a problem or little space left, a worn battery, and a new version. All but the heat warning wait until a full-screen game or film is over.
+- **Notifications:** a switch and an example for each kind: CPU running hot, after a game (how long it ran and whether it slowed down), a drive with a problem or little space left, a worn battery, and a new version. They come in the app's own look, or through Windows if you prefer. All but the heat warning wait until a full-screen game or film is over.
 - **Your choices stay:** the mode, charge limit, cooling and fan curve you chose are put back after a restart, an update and sleep, also when MSI Center writes its own over them.
 - **Screen:** Warm cuts blue light on the built-in screen. Default puts its own colours back.
 - **This laptop:** each internal drive with Windows' own health verdict, then model, BIOS, controller firmware, CPU, memory, graphics, screens and Windows, with a button to copy them.
@@ -90,7 +90,7 @@ A small Windows tray app that replaces MSI Center on the **MSI Cyborg 15 A13VE**
 
 Once installed, updates come through **Settings → Updates**.
 
-**Uninstall:** Settings → Apps → Installed apps → Control Deck → Uninstall. This removes the service, the tray app and the start-with-Windows entry.
+**Uninstall:** Settings → Apps → Installed apps → Control Deck for MSI → Uninstall. This removes the service, the tray app and the start-with-Windows entry.
 
 **Running MSI Center at the same time:** both apps write the same firmware settings, so whichever wrote last wins. Close MSI Center, or stop it from starting with Windows, if your choices keep changing back.
 

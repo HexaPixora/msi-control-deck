@@ -15,7 +15,7 @@ public static class StopPolicy
 {
     public static StopDecision ForApp(AppInfo app) =>
         app.IsProtected
-            ? StopDecision.Deny($"{app.Name} is protected (Windows, security software or Control Deck itself) and cannot be stopped.")
+            ? StopDecision.Deny($"{app.Name} is protected (Windows, security software or this app itself) and cannot be stopped.")
             : StopDecision.Allow();
 
     public static StopDecision ForService(ServiceInfo service, string windowsDirectory)

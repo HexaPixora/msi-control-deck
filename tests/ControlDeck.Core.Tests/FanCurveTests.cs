@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ControlDeck.Core.Firmware;
+using ControlDeck.Core.Panel;
 using ControlDeck.Core.Ipc;
 
 namespace ControlDeck.Core.Tests;
@@ -565,4 +566,13 @@ public class FanCurveTests
         Assert.Contains(AgentProtocol.FanCurveSet, AgentProtocol.ChangeCommands);
         Assert.DoesNotContain(AgentProtocol.FanCurveSet, AgentProtocol.ReadCommands);
     }
+
+    [Theory]
+    [InlineData(20, 0)]
+    [InlineData(50, 0)]
+    [InlineData(59, 0)]
+    [InlineData(60, 1)]
+    [InlineData(99, 2)]
+    public void The_step_in_use_is_the_last_one_reached(int celsius, int step) =>
+        Assert.Equal(step, FanCurveDraft.StepAt([50, 60, 70], celsius));
 }

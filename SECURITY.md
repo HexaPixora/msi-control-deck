@@ -1,6 +1,6 @@
 # Security policy
 
-Control Deck runs a Windows service with LocalSystem rights and writes to laptop firmware. A flaw in it could let another program change hardware settings or gain those rights, so security reports are taken seriously.
+Control Deck for MSI runs a Windows service with LocalSystem rights and writes to laptop firmware. A flaw in it could let another program change hardware settings or gain those rights, so security reports are taken seriously.
 
 ## Supported versions
 

@@ -55,6 +55,12 @@ internal sealed class Updates
     /// <summary>The last check was made with the button, so the user is looking at what it found.</summary>
     public bool AskedByHand { get; private set; }
 
+    /// <summary>Why the last check found nothing out, or null when it went well.</summary>
+    public string? Error => _memory.CheckBy(Current)?.Error;
+
+    /// <summary>The last check went well and there is nothing newer.</summary>
+    public bool IsNewest => !Available && _memory.CheckBy(Current) is { Error: null };
+
     public bool IsBusy => _doing is not null;
 
     /// <summary>An update is being fetched and started.</summary>

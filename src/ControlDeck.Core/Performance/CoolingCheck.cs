@@ -84,7 +84,7 @@ public static class CoolingCheck
             return new CoolingCheckResult(
                 CoolingVerdict.Unknown,
                 "The temperatures could not be read.",
-                "Make sure the Control Deck agent is running with Administrator rights.",
+                "Make sure the background service is running.",
                 null, null, busy, gpuUsePercent, false, false, fan);
         }
 

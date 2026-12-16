@@ -19,6 +19,9 @@ public readonly record struct Rgb(byte R, byte G, byte B, byte A = 255)
         byte Part(byte from, byte to) => (byte)Math.Round(from + ((to - from) * share));
     }
 
+    /// <summary>What is seen where this colour lies on another one that nothing shows through.</summary>
+    public Rgb On(Rgb behind) => behind.Mix(this, A / 255d);
+
     /// <summary>How well text in one colour reads on the other, 1 to 21 (WCAG). Small text needs 4.5.</summary>
     public double ContrastWith(Rgb other)
     {
@@ -35,8 +38,9 @@ public readonly record struct Rgb(byte R, byte G, byte B, byte A = 255)
 public sealed record ContrastTheme(Rgb Window, Rgb Text, Rgb Highlight, Rgb HighlightText);
 
 /// <summary>
-/// The window's colours by name, in plain RGB: dark and light; with the user's Windows accent
-/// colour when they want it; or only those of a Windows contrast theme.
+/// The window's colours by name, in plain RGB: dark and light, with the buttons in the colour of
+/// the liquid behind them or in the user's Windows accent colour; or only those of a Windows
+/// contrast theme. The cards are glass: their colour lets some of the liquid through.
 /// </summary>
 public static class DeckColours
 {
@@ -44,39 +48,47 @@ public static class DeckColours
 
     private static readonly (string Key, string Dark, string Light)[] Own =
     [
-        ("Background", "#09090B", "#FFFFFF"),
-        ("Foreground", "#FAFAFA", "#09090B"),
-        ("Card", "#18181B", "#FFFFFF"),
-        ("Primary", "#E4E4E7", "#18181B"),
-        ("Muted", "#27272A", "#F4F4F5"),
-        ("MutedText", "#9F9FA9", "#71717B"),
-        ("Hover", "#9927272A", "#99F4F4F5"),
-        ("Line", "#1AFFFFFF", "#E4E4E7"),
-        ("Grid", "#1AFFFFFF", "#E4E4E7"), // The lines behind a graph; fainter than Line in a contrast theme.
-        ("Track", "#27272A", "#F4F4F5"),
-        ("Chosen", "#17FFFFFF", "#FFFFFF"),
-        ("ChosenLine", "#00000000", "#00000000"), // Around what is chosen; only a contrast theme needs it.
-        ("Brand", "#2FD4EC", "#007590"),
-        ("BrandText", "#18181B", "#FAFAFA"),
-        ("BrandSoft", "#1F2FD4EC", "#1F007590"),
-        ("Chart", "#2FD4EC", "#007590"), // Stays when Brand is the user's accent, which may be close to Graphics.
-        ("Graphics", "#E989E1", "#B139AB"),
-        ("Ok", "#42CB80", "#17A35F"),
-        ("OkSoft", "#1A42CB80", "#1A17A35F"),
-        ("Warn", "#F5AE39", "#E38F00"),
-        ("WarnSoft", "#1AF5AE39", "#1AE38F00"),
-        ("Bad", "#FF6467", "#E7000B"),
-        ("BadSoft", "#1AFF6467", "#1AE7000B"),
-        ("Field", "#0BFFFFFF", "#FFFFFF"),
-        ("Off", "#3F3F46", "#D4D4D8"),
-        ("Knob", "#FAFAFA", "#FFFFFF"),
+        ("Background", "#070A13", "#DFE6F3"),
+        ("Foreground", "#F6F8FC", "#10141F"),
+        ("Card", "#80131726", "#80FFFFFF"),
+        ("Sheen", "#16FFFFFF", "#66FFFFFF"), // The light on a card's upper left corner.
+        ("Edge", "#21FFFFFF", "#BFFFFFFF"), // Around a card, with its brighter top.
+        ("EdgeTop", "#57FFFFFF", "#FFFFFF"),
+        ("Solid", "#161B2C", "#F5F7FD"), // Where nothing may show through: lists, tooltips, panels over a page.
+        ("Muted", "#3D000000", "#171E2D55"), // Sunk into the glass.
+        ("MutedText", "#B6BDCC", "#485063"),
+        ("Hover", "#0FFFFFFF", "#66FFFFFF"),
+        ("Line", "#1AFFFFFF", "#1A141E3C"),
+        ("Grid", "#1AFFFFFF", "#1A141E3C"), // The lines behind a graph; fainter than Line in a contrast theme.
+        ("Track", "#21FFFFFF", "#241E2D55"),
+        ("Chosen", "#2BFFFFFF", "#EBFFFFFF"),
+        ("ChosenLine", "#21FFFFFF", "#BFFFFFFF"),
+        ("Brand", "#39C9EA", "#00698A"),
+        ("BrandLift", "#39C9EA", "#00698A"), // The upper end of a filled button.
+        ("BrandText", "#0B0F18", "#FFFFFF"),
+        ("BrandSoft", "#2E39C9EA", "#2E00698A"),
+        ("Chart", "#3FD6EE", "#007590"), // Stays when Brand changes, which may be close to Graphics.
+        ("Graphics", "#EE96E6", "#A12F9B"),
+        ("Factory", "#29AAB9D7", "#293C4B6E"), // The factory's part of the fan curve.
+        ("Ok", "#4FD78D", "#0B7A43"),
+        ("OkSoft", "#244FD78D", "#240B7A43"),
+        ("Warn", "#F7B84A", "#8F5600"),
+        ("WarnSoft", "#24F7B84A", "#248F5600"),
+        ("Bad", "#FF7A7C", "#C81E25"),
+        ("BadSoft", "#24FF7A7C", "#24C81E25"),
+        ("Field", "#3D000000", "#171E2D55"),
+        ("Off", "#33FFFFFF", "#421E2D55"),
+        ("Knob", "#FFFFFF", "#FFFFFF"),
+        ("Grip", "#161C2C", "#FFFFFF"), // A handle on the fan curve.
         ("Thumb", "#33FFFFFF", "#33000000"),
-        ("Veil", "#B3000000", "#66000000"),
+        ("Veil", "#99000000", "#66142040"),
     ];
 
-    /// <param name="accent">The Windows accent colour, or null for the app's own.</param>
+    /// <param name="accent">The Windows accent colour, or null for the liquid's.</param>
     /// <param name="contrast">The contrast theme in use, which replaces everything else.</param>
-    public static IReadOnlyDictionary<string, Rgb> For(bool dark, Rgb? accent = null, ContrastTheme? contrast = null)
+    /// <param name="tint">The liquid behind the cards; null is the usual blue.</param>
+    /// <param name="glass">One of <see cref="LookSettings.Glasses"/>.</param>
+    public static IReadOnlyDictionary<string, Rgb> For(bool dark, Rgb? accent = null, ContrastTheme? contrast = null, LiquidTint? tint = null, string glass = "normal")
     {
         var colours = Own.ToDictionary(c => c.Key, c => Rgb.Parse(dark ? c.Dark : c.Light));
         if (contrast is not null)
@@ -84,15 +96,22 @@ public static class DeckColours
             return colours.Keys.ToDictionary(key => key, key => InContrast(key, contrast));
         }
 
-        if (accent is { } wanted)
+        if (glass != "normal")
         {
-            var brand = Fit(wanted, colours["Card"]);
-            var (black, white) = (Rgb.Parse("#18181B"), new Rgb(255, 255, 255));
-            colours["Brand"] = brand;
-            colours["BrandSoft"] = brand with { A = 0x1F };
-            colours["BrandText"] = brand.ContrastWith(black) >= brand.ContrastWith(white) ? black : white;
+            var clear = glass == "clear";
+            colours["Card"] = Rgb.Parse(dark ? (clear ? "#59131726" : "#E6151A2A") : clear ? "#57FFFFFF" : "#EBFAFBFF");
+            colours["Sheen"] = colours["Sheen"] with { A = dark ? (byte)(clear ? 0x1A : 0x08) : (byte)0x66 };
         }
 
+        tint ??= LiquidTint.Of("blue");
+        var brand = Fit(accent ?? (dark ? tint.Dark : tint.Light), colours["Solid"]);
+        var (black, white) = (colours["BrandText"] with { R = 0x0B, G = 0x0F, B = 0x18 }, new Rgb(255, 255, 255));
+        colours["Brand"] = brand;
+        colours["BrandSoft"] = brand with { A = 0x2E };
+        colours["BrandText"] = brand.ContrastWith(black) >= brand.ContrastWith(white) ? black : white;
+
+        // Never so light that the text on the button suffers.
+        colours["BrandLift"] = brand.Mix(white, colours["BrandText"] == black ? 0.28 : 0.04);
         return colours;
     }
 
@@ -122,11 +141,11 @@ public static class DeckColours
             : (theme.Text, theme.Window);
         return key switch
         {
-            "Background" or "Card" or "Muted" or "Field" or "Knob" or "OkSoft" or "WarnSoft" or "BadSoft" => theme.Window,
+            "Background" or "Card" or "Sheen" or "Solid" or "Muted" or "Field" or "Knob" or "Grip" or "OkSoft" or "WarnSoft" or "BadSoft" => theme.Window,
             "Hover" or "Chosen" or "BrandSoft" => theme.Window.Mix(theme.Text, 0.15),
-            "Track" or "Grid" => theme.Window.Mix(theme.Text, 0.25),
+            "Track" or "Grid" or "Factory" => theme.Window.Mix(theme.Text, 0.25),
             "Off" => theme.Window.Mix(theme.Text, 0.6),
-            "Brand" or "Chart" or "ChosenLine" => mark,
+            "Brand" or "BrandLift" or "Chart" or "ChosenLine" => mark,
             "BrandText" => onMark,
             "Veil" => theme.Window with { A = 0xCC },
             _ => theme.Text,

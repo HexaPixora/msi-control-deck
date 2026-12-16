@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using ControlDeck.App.Native;
 using ControlDeck.Core.FnKeys;
 using ControlDeck.Core.Ipc;
@@ -36,9 +36,16 @@ public partial class App : Application
         // driver out of the process, which costs 75 MB and a second at every start.
         System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
-        if (e.Args is ["--pictures", var folder])
+        if (e.Args is ["--pictures", var folder, ..])
         {
-            SavePictures(folder);
+            SavePictures(folder, e.Args[2..]);
+            return;
+        }
+
+        if (e.Args is ["--setup-art", var art])
+        {
+            SetupArt.Save(art);
+            Shutdown();
             return;
         }
 
@@ -65,7 +72,7 @@ public partial class App : Application
             return;
         }
 
-        PanelLog.Write($"Control Deck {Updater.CurrentVersion} started{(e.Args.Length > 0 ? " with " + string.Join(' ', e.Args) : "")}");
+        PanelLog.Write($"{Updater.AppName} {Updater.CurrentVersion} started{(e.Args.Length > 0 ? " with " + string.Join(' ', e.Args) : "")}");
         _gameMode = new GameModeService();
         _fnKeys = new FnKeyService(Dispatcher);
         _powerSource = new PowerSourceService(_gameMode);
@@ -110,8 +117,7 @@ public partial class App : Application
         };
         calm.Start();
 
-        _panel.HiddenToTray += () => Balloon(
-            6_000, "Control Deck is still running", "It stays in the notification area. Right-click the icon there to quit.", Forms.ToolTipIcon.Info);
+        _panel.HiddenToTray += () => _notices.Tray();
         var taskbar = new TaskbarMenu();
         taskbar.Show(source.Settings().Profiles);
         _shortcuts.Changed += () => taskbar.Show(source.Settings().Profiles);
@@ -160,14 +166,18 @@ public partial class App : Application
         _tray = new Forms.NotifyIcon
         {
             Icon = TrayIcon.Create(),
-            ContextMenuStrip = new TrayMenu(quick, window.ShowPanel, window.ReloadPanel, Quit).Strip,
             Visible = true,
         };
+        TrayPanel? menu = null;
         _tray.MouseClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left)
             {
                 window.ShowPanel();
+            }
+            else if (args.Button == Forms.MouseButtons.Right)
+            {
+                (menu ??= new TrayPanel(quick, window.ShowPanel, window.ReloadPanel, Quit)).Toggle();
             }
         };
         quick.Changed += () =>
@@ -194,7 +204,7 @@ public partial class App : Application
         {
             var source = new DeckSource(new SampleAgent());
             var popup = new KeyPopup();
-            void Say(FnPopup said, bool always) => popup.Present(said, TitleBar.IsDark(source.Settings().Theme));
+            void Say(FnPopup said, bool always) => popup.Present(said, source.Settings());
             var quick = new QuickControls(source, Say);
             _overlay = new GameOverlayService(source, Say, Dispatcher);
             _shortcuts = new ShortcutService(source.Settings);
@@ -222,11 +232,11 @@ public partial class App : Application
         }
     }
 
-    private async void SavePictures(string folder)
+    private async void SavePictures(string folder, string[] only)
     {
         try
         {
-            await Pictures.SaveAsync(folder);
+            await Pictures.SaveAsync(folder, only);
             Shutdown();
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)

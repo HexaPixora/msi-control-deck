@@ -23,6 +23,11 @@ internal sealed class Updater
     private static readonly HttpClient Http = CreateClient(follows: true);
     private static readonly HttpClient Pages = CreateClient(follows: false);
 
+    /// <summary>The name people see. Folders, the service and the files keep the short one.</summary>
+    public const string AppName = "Control Deck for MSI";
+
+    public static readonly string ProjectPage = $"https://github.com/{UpdateFeed.Repository}";
+
     public static string CurrentVersion =>
         Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
@@ -78,7 +83,7 @@ internal sealed class Updater
         {
             // /SILENT shows only a progress window. The setup stops this app, replaces the files and opens it again.
             Process.Start(new ProcessStartInfo(file, "/SILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true, Verb = "runas" });
-            return new UpdateInstallResult(true, $"Installing {info.Version}. Control Deck will reopen when it is done.");
+            return new UpdateInstallResult(true, $"Installing {info.Version}. The app will reopen when it is done.");
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {

@@ -112,16 +112,16 @@ public class QuickControlsTests
     [Fact]
     public void The_tray_icon_shows_temperatures_and_fan()
     {
-        Assert.Equal("Control Deck\nCPU 71 °C · GPU 45 °C\nFan 3,120 rpm", TrayText.Tooltip(Sample(71.4, 45, 3120), null, Now));
-        Assert.Equal("Control Deck\nCPU 71 °C\nFan off\nGame Mode: FarCry3", TrayText.Tooltip(Sample(71, null, 0), "FarCry3", Now));
+        Assert.Equal("Control Deck for MSI\nCPU 71 °C · GPU 45 °C\nFan 3,120 rpm", TrayText.Tooltip(Sample(71.4, 45, 3120), null, Now));
+        Assert.Equal("Control Deck for MSI\nCPU 71 °C\nFan off\nGame Mode: FarCry3", TrayText.Tooltip(Sample(71, null, 0), "FarCry3", Now));
     }
 
     [Fact]
     public void Old_or_missing_readings_are_not_shown_as_new()
     {
-        Assert.Equal("Control Deck", TrayText.Tooltip(Sample(71, 45, 3120, secondsAgo: 60), null, Now));
-        Assert.Equal("Control Deck", TrayText.Tooltip(null, null, Now));
-        Assert.Equal("Control Deck", TrayText.Tooltip(Sample(null, null, null), null, Now));
+        Assert.Equal("Control Deck for MSI", TrayText.Tooltip(Sample(71, 45, 3120, secondsAgo: 60), null, Now));
+        Assert.Equal("Control Deck for MSI", TrayText.Tooltip(null, null, Now));
+        Assert.Equal("Control Deck for MSI", TrayText.Tooltip(Sample(null, null, null), null, Now));
     }
 
     [Fact]

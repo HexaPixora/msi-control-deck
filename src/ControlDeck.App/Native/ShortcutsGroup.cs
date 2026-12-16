@@ -181,7 +181,7 @@ internal sealed class ShortcutBox : StackPanel
 
     private void Write()
     {
-        _button.Content = _listening ? "Press the keys…" : _keys?.ToString() ?? "Set";
+        _button.Content = _listening ? "Press the keys…" : _keys?.ToString() ?? "Choose keys";
         _button.Named($"Shortcut for {_name}: {(_listening ? "press the keys" : _keys?.ToString() ?? "not set")}");
         _clear.Visibility = _keys is null ? Visibility.Hidden : Visibility.Visible;
     }

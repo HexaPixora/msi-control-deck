@@ -1,4 +1,4 @@
-# Installs Control Deck as a normal Windows app. Run from an Administrator PowerShell:
+# Installs Control Deck for MSI as a normal Windows app. Run from an Administrator PowerShell:
 #
 #   .\scripts\install.ps1
 #
@@ -6,7 +6,7 @@
 #   - builds the app and copies it to the install folder
 #   - registers the agent as a Windows service that starts with Windows
 #   - adds a Start Menu shortcut and starts the tray icon at sign-in
-#   - lists Control Deck under Settings > Apps > Installed apps (with Uninstall)
+#   - lists Control Deck for MSI under Settings > Apps > Installed apps (with Uninstall)
 # Running it again upgrades the installed copy in place.
 param(
     [string]$InstallDir = (Join-Path $env:ProgramFiles 'Control Deck'),
@@ -54,14 +54,14 @@ $appExe = Join-Path $InstallDir 'ControlDeck.App.exe'
 if (Get-Service $service -ErrorAction SilentlyContinue) {
     sc.exe config $service binPath= "`"$agentExe`"" start= auto | Out-Null
 } else {
-    New-Service -Name $service -BinaryPathName "`"$agentExe`"" -DisplayName 'Control Deck Agent' -StartupType Automatic `
-        -Description 'Reads temperatures and fan state and carries out Control Deck actions.' | Out-Null
+    New-Service -Name $service -BinaryPathName "`"$agentExe`"" -DisplayName 'Control Deck for MSI (service)' -StartupType Automatic `
+        -Description 'Reads temperatures and fan state and carries out the actions of Control Deck for MSI.' | Out-Null
 }
 sc.exe failure $service reset= 86400 actions= restart/5000/restart/5000/none/0 | Out-Null
 
 $shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Control Deck.lnk'))
-$link.TargetPath = $appExe; $link.WorkingDirectory = $InstallDir; $link.Description = 'Control Deck'; $link.Save()
+$link = $shell.CreateShortcut((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Control Deck for MSI.lnk'))
+$link.TargetPath = $appExe; $link.WorkingDirectory = $InstallDir; $link.Description = 'Control Deck for MSI'; $link.Save()
 
 Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'ControlDeck' -Value "`"$appExe`" --background"
 
@@ -69,7 +69,7 @@ $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ControlDeck'
 New-Item $key -Force | Out-Null
 $sizeKb = [int]((Get-ChildItem $InstallDir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
 $values = @{
-    DisplayName     = 'Control Deck'
+    DisplayName     = 'Control Deck for MSI'
     DisplayVersion  = $version
     Publisher       = 'HexaPixora'
     InstallLocation = $InstallDir
@@ -84,6 +84,6 @@ Write-Host '5/5 Starting...'
 Start-Service $service
 if (-not $NoStart) {
     # Start the tray app as the normal (non-elevated) desktop user, not as this elevated shell.
-    Start-Process explorer.exe "`"$(Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Control Deck.lnk')`""
+    Start-Process explorer.exe "`"$(Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Control Deck for MSI.lnk')`""
 }
-Write-Host "Control Deck $version is installed. Open it from the Start Menu or its tray icon."
+Write-Host "Control Deck for MSI $version is installed. Open it from the Start Menu or its tray icon."

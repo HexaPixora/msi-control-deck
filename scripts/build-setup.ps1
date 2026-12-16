@@ -1,4 +1,4 @@
-# Builds dist\ControlDeckSetup-<version>.exe. Needs Inno Setup 6 (winget install JRSoftware.InnoSetup).
+# Builds dist\ControlDeckSetup-<version>.exe. Needs Inno Setup 6.7 or newer (winget install JRSoftware.InnoSetup).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $stage = Join-Path $root '.cache\publish'

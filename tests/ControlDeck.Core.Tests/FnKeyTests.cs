@@ -174,8 +174,8 @@ public class FnKeySettingsTests
     [Fact]
     public void Reads_each_flag_and_the_power_mode_pairing()
     {
-        var settings = Parse("""{"pairWindowsPowerMode":false,"fnKeys":{"enabled":false,"popups":false,"muteLights":true,"evenWithMsi":true}}""");
-        Assert.Equal(new FnKeySettings(false, false, true, true, false), settings);
+        var settings = Parse("""{"pairWindowsPowerMode":false,"fnKeys":{"enabled":false,"popups":false,"muteLights":true,"evenWithMsi":true,"ownPictures":true}}""");
+        Assert.Equal(new FnKeySettings(false, false, true, true, false, OwnPictures: true), settings);
     }
 
     [Fact]

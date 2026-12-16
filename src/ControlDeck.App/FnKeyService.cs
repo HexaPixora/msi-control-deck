@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using ControlDeck.Core.Firmware;
 using ControlDeck.Core.FnKeys;
 using ControlDeck.Core.Ipc;
+using ControlDeck.Core.Panel;
 using Microsoft.Win32;
 
 namespace ControlDeck.App;
@@ -50,7 +51,7 @@ internal sealed class FnKeyService : IDisposable
     private string? _watchError;
 
     private FnKeySettings _settings = FnKeySettings.Default;
-    private bool _dark = true;
+    private PanelSettings? _look;
     private DateTimeOffset _settingsAt = DateTimeOffset.MinValue;
     private MsiPresence _msi = MsiPresence.None;
     private DateTimeOffset _msiAt = DateTimeOffset.MinValue;
@@ -99,7 +100,7 @@ internal sealed class FnKeyService : IDisposable
     }
 
     /// <summary>A sample popup, so the user can see what the keys will show.</summary>
-    public void ShowSample() => Present(FnPopups.Mode(PerformanceMode.Middle), force: true);
+    public void ShowSample() => ShowPopup(FnPopups.Mode(PerformanceMode.Middle), force: true);
 
     /// <summary>A popup for a change made from the tray menu or with a shortcut.</summary>
     public void ShowPopup(FnPopup popup, bool force)
@@ -429,13 +430,7 @@ internal sealed class FnKeyService : IDisposable
         _settingsAt = DateTimeOffset.Now;
         var root = SettingsStore.Load();
         _settings = FnKeySettings.Parse(root);
-        var theme = root.TryGetProperty("theme", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : "dark";
-        _dark = theme switch
-        {
-            "light" => false,
-            "system" => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0,
-            _ => true,
-        };
+        _look = PanelSettings.Parse(root);
     }
 
     private void RefreshMsi(bool force)
@@ -468,7 +463,7 @@ internal sealed class FnKeyService : IDisposable
         }
 
         _popup ??= new KeyPopup();
-        _popup.Present(popup, _dark);
+        _popup.Present(popup, _look ?? PanelSettings.Parse(SettingsStore.Load()));
     }
 
     public void Dispose()

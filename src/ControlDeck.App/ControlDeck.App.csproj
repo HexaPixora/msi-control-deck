@@ -8,8 +8,8 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <AssemblyTitle>Control Deck</AssemblyTitle>
-    <Product>Control Deck</Product>
+    <AssemblyTitle>Control Deck for MSI</AssemblyTitle>
+    <Product>Control Deck for MSI</Product>
     <!-- Compiling hot code a second time cost several seconds of CPU at every start, on a laptop that runs hot. -->
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>

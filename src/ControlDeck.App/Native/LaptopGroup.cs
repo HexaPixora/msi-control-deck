@@ -85,7 +85,7 @@ internal sealed class LaptopGroup : SettingsGroup
 
         var problem = _error ?? _device?.DrivesError;
         body.Add(Ui.Block(Ui.Note(
-            problem is not null ? Unavailable(problem, "Drive health needs the newer background service. Update Control Deck to see it.", "Drive health is unavailable")
+            problem is not null ? Unavailable(problem, "Drive health needs the newer background service. Update the app to see it.", "Drive health is unavailable")
             : _answered ? "Windows lists no internal drives."
             : "Reading the drives…")));
     }
@@ -137,7 +137,7 @@ internal sealed class LaptopGroup : SettingsGroup
             line.Children.Add(Ui.Note($"{PanelText.Bytes(volume.FreeBytes)} free of {PanelText.Bytes(volume.SizeBytes)}", volumeTone.Key("MutedText")).Docked(Dock.Right));
             line.Children.Add(Ui.Stressed(volume.Letter, volume.Label is { Length: > 0 } name ? "  " + name : ""));
             var bar = new ProgressBar { Value = volume.SizeBytes > 0 ? 100 - volume.FreePercent : 0 }.Named($"{volume.Letter} used").Placed(top: 4);
-            bar.SetResourceReference(ForegroundProperty, volumeTone.Key("Primary"));
+            bar.SetResourceReference(ForegroundProperty, volumeTone.Key("Brand"));
             body.Children.Add(Ui.Stack(line, bar).Placed(top: 10));
         }
 
@@ -194,7 +194,7 @@ internal sealed class LaptopGroup : SettingsGroup
             Line("Battery", $"{PanelText.Number(design, 1)} Wh design", a.BatteryFullWh is { } full ? $"Holds {PanelText.Number(full, 1)} Wh now" : null);
         }
 
-        Line("Control Deck", $"App {Updates.Current}", $"Background service {_status?.AgentVersion ?? "offline"}");
+        Line("App version", $"App {Updates.Current}", $"Background service {_status?.AgentVersion ?? "offline"}");
         if (a is not null)
         {
             (_serials.Parent as DockPanel)?.Children.Remove(_serials);
