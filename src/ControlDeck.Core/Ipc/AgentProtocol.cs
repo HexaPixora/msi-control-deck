@@ -127,6 +127,14 @@ public static class AgentProtocol
     /// </summary>
     public const string History = "history";
 
+    /// <summary>
+    /// Argument: the process id of the game in front. Its frames per second and
+    /// the newest readings. Frames are counted only while this keeps being asked.
+    /// Changes no setting, but it starts an event session as administrator, so it
+    /// is kept to the tray app.
+    /// </summary>
+    public const string Overlay = "overlay";
+
     public static readonly IReadOnlySet<string> ReadCommands =
         new HashSet<string>(StringComparer.Ordinal) { Status, Apps, Services, GpuSwitch, GpuSwitchFirmware, LagStatus, CoolingCheck, FnKeys, History, DeviceInfo, FanCurve };
 
@@ -136,7 +144,7 @@ public static class AgentProtocol
     /// they write files beside the agent, so they are kept to the tray app too.
     /// </summary>
     public static readonly IReadOnlySet<string> ChangeCommands =
-        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, FanCurveSet, KeepMode };
+        new HashSet<string>(StringComparer.Ordinal) { StopApp, StopService, FreeMemory, CoolerBoost, PerformanceMode, Autostart, GpuSwitchSet, AutoBoostSet, ChargeLimit, CpuLimit, CpuClock, LagStart, LagStop, LagGamesSet, MuteLight, FanCurveSet, KeepMode, Overlay };
 
     public static bool IsKnown(string command) =>
         ReadCommands.Contains(command) || ChangeCommands.Contains(command);
