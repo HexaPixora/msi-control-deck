@@ -14,7 +14,7 @@ public static class TrayText
     /// <param name="game">The game Game Mode is on for, or null.</param>
     public static string Tooltip(HistorySample? sample, string? game, DateTimeOffset now)
     {
-        var lines = new List<string> { "Control Deck" };
+        var lines = new List<string> { "Control Deck for MSI" };
         if (sample is not null && now - sample.At < Fresh)
         {
             string[] heat = [Degrees("CPU", sample.CpuTemperatureC), Degrees("GPU", sample.GpuTemperatureC)];

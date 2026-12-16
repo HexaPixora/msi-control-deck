@@ -10,7 +10,7 @@ using ControlDeck.Core.Performance;
 
 namespace ControlDeck.App.Native;
 
-/// <summary>The one list of games, and what Game Mode does when one of them starts.</summary>
+/// <summary>The lag detective, the one list of games, and what Game Mode does when one of them starts.</summary>
 internal sealed class GamesPage : UserControl, IDeckPage
 {
     private readonly NativeWindow _deck;
@@ -55,7 +55,6 @@ internal sealed class GamesPage : UserControl, IDeckPage
         field.Children.Add(_name);
         var orAdd = Ui.Note("Or add");
         orAdd.VerticalAlignment = VerticalAlignment.Center;
-        _list.Body.Children.Add(Ui.Block(Ui.Note("When one of these runs, the lag detective records the session on its own and stops shortly after the game closes.")));
         _list.Body.Children.Add(_rows);
         _list.Body.Children.Add(Ui.Block(Ui.Stack(field, Ui.Line(orAdd, _running, _browse).Placed(top: 8), _gamePicker.Placed(top: 8))));
 
@@ -86,7 +85,7 @@ internal sealed class GamesPage : UserControl, IDeckPage
 
         _list.VerticalAlignment = mode.VerticalAlignment = VerticalAlignment.Top;
         _overlay = new OverlayCard(deck);
-        Content = Ui.Columns(Ui.Stack(_list, _overlay.Placed(top: 12)), mode);
+        Content = Ui.Stack(new LagCard(deck).Placed(bottom: 12), Ui.Columns(Ui.Stack(_list, _overlay.Placed(top: 12)), mode));
         deck.Lag.Changed += ShowGames;
         ShowGames();
     }
@@ -161,7 +160,7 @@ internal sealed class GamesPage : UserControl, IDeckPage
             var title = lag.TitleOf(game);
             var info = lag.InfoOf(game);
             var row = Entry(
-                new AppIcon { Width = 36, Height = 36, Title = title, Path = info?.Path },
+                new AppIcon { Width = 36, Height = 36, CornerRadius = new CornerRadius(11), Title = title, Path = info?.Path },
                 title,
                 $"{game}.exe{(info is { Path: null } ? " · title and logo appear after its next start" : "")}",
                 $"Remove {title}",
@@ -240,7 +239,7 @@ internal sealed class GamesPage : UserControl, IDeckPage
     private static Border Entry(UIElement? icon, string title, string detail, string removeName, Action remove, bool enabled)
     {
         var row = new DockPanel();
-        var button = Ui.IconButton("\uE74D", removeName, remove).Placed(left: 12);
+        var button = Ui.IconButton("\uE74D", removeName, remove, style: "RemoveButton").Placed(left: 12);
         button.ToolTip = "Remove";
         button.IsEnabled = enabled;
         row.Children.Add(button.Docked(Dock.Right));
@@ -254,7 +253,7 @@ internal sealed class GamesPage : UserControl, IDeckPage
         note.TextTrimming = TextTrimming.CharacterEllipsis;
         note.ToolTip = detail;
         row.Children.Add(Ui.Stack(Ui.Title(title), note).Placed(left: icon is null ? 0 : 12));
-        return Ui.Block(row, 7);
+        return Ui.Block(row, 9);
     }
 }
 
@@ -272,7 +271,7 @@ internal sealed class RunningApps : Border
     {
         (_deck, _skip, _pick) = (deck, skip, pick);
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(8);
+        CornerRadius = new CornerRadius(12);
         Padding = new Thickness(0, 4, 0, 4);
         SetResourceReference(BorderBrushProperty, "Line");
         var head = new DockPanel { Margin = new Thickness(12, 0, 4, 2) };

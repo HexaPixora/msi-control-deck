@@ -60,6 +60,18 @@ public static class SettingsEdit
         return settings.ToJsonString(Plain);
     }
 
+    /// <summary>Everything under UI Controls as it was at first: what is not written has its default.</summary>
+    public static string ResetLook(JsonElement root)
+    {
+        var settings = Copy(root);
+        foreach (var name in new[] { "look", "theme", "windowsAccent", "showMemory" })
+        {
+            settings.Remove(name);
+        }
+
+        return settings.ToJsonString(Plain);
+    }
+
     /// <summary>Saves the keys for an action, or takes them away with null.</summary>
     public static string SetShortcut(JsonElement root, string action, Shortcut? keys) =>
         Set(root, keys is null ? null : JsonValue.Create(keys.ToString()), "shortcuts", action);

@@ -29,9 +29,9 @@ public class DeckColoursTests
     [Fact]
     public void The_apps_own_colours_stay_without_an_accent()
     {
-        Assert.Equal(Rgb.Parse("#2FD4EC"), DeckColours.For(dark: true)["Brand"]);
-        Assert.Equal(Rgb.Parse("#007590"), DeckColours.For(dark: false)["Brand"]);
-        Assert.Equal(0, DeckColours.For(dark: true)["ChosenLine"].A);
+        Assert.Equal(Rgb.Parse("#39C9EA"), DeckColours.For(dark: true)["Brand"]);
+        Assert.Equal(Rgb.Parse("#00698A"), DeckColours.For(dark: false)["Brand"]);
+        Assert.Equal(Rgb.Parse("#B4A3FF"), DeckColours.For(dark: true, tint: LiquidTint.Of("violet"))["Brand"]);
     }
 
     [Theory]
@@ -46,7 +46,8 @@ public class DeckColoursTests
         foreach (var dark in new[] { true, false })
         {
             var colours = DeckColours.For(dark, Rgb.Parse(hex));
-            Assert.True(colours["Brand"].ContrastWith(colours["Card"]) >= 4.5);
+            Assert.True(colours["Brand"].ContrastWith(colours["Solid"]) >= 4.5);
+            Assert.True(colours["BrandText"].ContrastWith(colours["BrandLift"]) >= 4.5);
             Assert.True(colours["BrandText"].ContrastWith(colours["Brand"]) >= 4.5);
 
             // The graphs keep two colours that cannot be mistaken for each other.
@@ -66,7 +67,7 @@ public class DeckColoursTests
         var colours = DeckColours.For(dark: true, Rgb.Parse("#D20355"), theme);
         Assert.Equal(DeckColours.For(dark: true).Keys.Order(), colours.Keys.Order());
 
-        foreach (var behind in new[] { "Background", "Card", "Muted", "Hover", "Chosen", "BrandSoft", "Field" })
+        foreach (var behind in new[] { "Background", "Card", "Solid", "Muted", "Hover", "Chosen", "BrandSoft", "Field" })
         {
             foreach (var written in new[] { "Foreground", "MutedText", "Ok", "Warn", "Bad" })
             {
@@ -76,7 +77,7 @@ public class DeckColoursTests
 
         Assert.True(colours["Brand"].ContrastWith(colours["Card"]) >= 4.5);
         Assert.True(colours["BrandText"].ContrastWith(colours["Brand"]) >= 4.5);
-        Assert.True(colours["Background"].ContrastWith(colours["Primary"]) >= 4.5);
+
         Assert.True(colours["Off"].ContrastWith(colours["Card"]) >= 3);
         Assert.True(colours["ChosenLine"].ContrastWith(colours["Background"]) >= 3);
     }

@@ -7,24 +7,41 @@ using ControlDeck.Core.Panel;
 namespace ControlDeck.App.Native;
 
 /// <summary>
-/// One choice out of a few, as a row of buttons. A click only asks: the marked
-/// button changes when <see cref="Value"/> is set from what the laptop reports,
+/// One choice out of a few, as a row of buttons with a mark that slides behind the chosen one.
+/// A click only asks: the mark moves when <see cref="Value"/> is set from what the laptop reports,
 /// so it never shows a setting that did not take.
 /// </summary>
 internal sealed class Segmented : Border
 {
     private readonly string _group = Guid.NewGuid().ToString("N");
     private readonly List<RadioButton> _buttons = [];
+    private readonly SlidingPill _pill;
     private IReadOnlyList<Choice> _offered = [];
     private string? _value;
     private bool _setting;
 
     public Segmented()
+        : this(false)
     {
-        CornerRadius = new CornerRadius(10);
-        Height = 34; // The buttons fill it: with a height of their own, rounding could cut off their lower edge.
-        Padding = new Thickness(2, 3, 2, 3);
+    }
+
+    /// <param name="profiles">The row of the profiles: without a field behind it, the mark in the window's colour.</param>
+    public Segmented(bool profiles)
+    {
+        _pill = new SlidingPill();
+        if (profiles)
+        {
+            _pill.Coloured().Radius = 11;
+            Height = 34;
+            return;
+        }
+
+        CornerRadius = new CornerRadius(13);
+        Height = 36; // The buttons fill it: with a height of their own, rounding could cut off their lower edge.
+        Padding = new Thickness(3);
+        BorderThickness = new Thickness(1);
         SetResourceReference(BackgroundProperty, "Muted");
+        SetResourceReference(BorderBrushProperty, "Line");
     }
 
     /// <summary>The user picked another choice.</summary>
@@ -44,11 +61,14 @@ internal sealed class Segmented : Border
             }
 
             _setting = false;
+            _pill.MoveTo(_buttons.FirstOrDefault(b => b.IsChecked == true));
         }
     }
 
+    /// <param name="style">How each button looks.</param>
     /// <param name="equal">Equal widths that fill the row, or each as wide as its text.</param>
-    public void Offer(string label, IReadOnlyList<Choice> choices, string style = "Segment", bool equal = true)
+    /// <param name="glyph">An icon before the text.</param>
+    public void Offer(string label, IReadOnlyList<Choice> choices, string style = "Segment", bool equal = true, Func<Choice, string>? glyph = null)
     {
         // The same choices again: leave the buttons, so the focus stays on them.
         if (_offered.SequenceEqual(choices))
@@ -62,7 +82,12 @@ internal sealed class Segmented : Border
         _buttons.Clear();
         foreach (var choice in choices)
         {
-            var button = new RadioButton { Content = choice.Label, ToolTip = choice.Hint, Tag = choice.Value, GroupName = _group };
+            var button = new RadioButton { Content = choice.Label, ToolTip = choice.Hint.Length > 0 ? choice.Hint : null, Tag = choice.Value, GroupName = _group };
+            if (glyph is not null)
+            {
+                button.Content = Ui.Line(Ui.Glyph(glyph(choice)).Placed(right: 7), new TextBlock { Text = choice.Label, VerticalAlignment = VerticalAlignment.Center });
+            }
+
             button.SetResourceReference(StyleProperty, style);
             AutomationProperties.SetName(button, $"{label}: {choice.Label}");
             AutomationProperties.SetHelpText(button, choice.Hint);
@@ -82,7 +107,14 @@ internal sealed class Segmented : Border
             row.Children.Add(button);
         }
 
-        Child = row;
+        row.SizeChanged += (_, _) => _pill.Settle();
+        row.IsVisibleChanged += (_, _) => Dispatcher.BeginInvoke(_pill.Settle, System.Windows.Threading.DispatcherPriority.Loaded);
+        if (_pill.Parent is Panel before)
+        {
+            before.Children.Clear();
+        }
+
+        Child = new Grid { Children = { _pill, row } };
         Value = _value;
     }
 }

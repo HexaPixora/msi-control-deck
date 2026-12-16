@@ -10,6 +10,7 @@ public partial class FigureCard : UserControl
 {
     private Action? _action;
     private Action? _more;
+    private Waves? _waves;
 
     public FigureCard() => InitializeComponent();
 
@@ -29,6 +30,26 @@ public partial class FigureCard : UserControl
         }
     }
 
+    /// <summary>The card itself fills up like a glass, in place of the bar.</summary>
+    public bool IsGlass
+    {
+        set
+        {
+            if (value && _waves is null)
+            {
+                _waves = new Waves { Radius = 16 };
+                var content = (UIElement)Box.Child;
+                Box.Child = null;
+                Box.Child = new Grid { Children = { _waves, content } };
+                Bar.Visibility = Visibility.Hidden;
+
+                // Grey words would drown in the colour.
+                Rest.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Foreground");
+                Detail.SetResourceReference(TextBlock.ForegroundProperty, "Foreground");
+            }
+        }
+    }
+
     internal bool ActionEnabled
     {
         set => ActionButton.IsEnabled = value;
@@ -39,7 +60,13 @@ public partial class FigureCard : UserControl
         Value.Text = figures.Value;
         Rest.Text = " " + figures.Rest;
         Bar.Value = Math.Clamp(figures.Percent, 0, 100);
-        Bar.SetResourceReference(ForegroundProperty, Key(figures.Tone, "Primary"));
+        Bar.SetResourceReference(ForegroundProperty, Key(figures.Tone, "Brand"));
+        if (_waves is not null)
+        {
+            _waves.Key = Key(figures.Tone, "Ok");
+            _waves.Show(figures.Percent);
+        }
+
         Detail.Text = figures.Detail;
         Detail.ToolTip = figures.Detail;
     }
@@ -56,7 +83,7 @@ public partial class FigureCard : UserControl
         BadgeText.Text = shown.Label;
         BadgeText.SetResourceReference(TextBlock.ForegroundProperty, key);
         Badge.SetResourceReference(Border.BackgroundProperty, key + "Soft");
-        Badge.SetResourceReference(Border.BorderBrushProperty, key + "Soft");
+        Badge.SetResourceReference(Border.BorderBrushProperty, key + "Line");
     }
 
     internal void ShowAction(string text, string hint, Action run)

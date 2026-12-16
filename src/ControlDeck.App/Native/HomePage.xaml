@@ -13,51 +13,55 @@
             </StackPanel>
         </Border>
 
+        <!-- The readings now, each opening its own graph underneath. -->
+        <Border Style="{DynamicResource CardBox}" Padding="5" Margin="0,0,0,12" AutomationProperties.Name="Readings">
+            <UniformGrid Rows="1">
+                <RadioButton x:Name="CpuTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" IsChecked="True" Checked="OnTile">
+                    <DockPanel>
+                        <native:Ring x:Name="CpuRing" DockPanel.Dock="Right" Key="Chart" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{DynamicResource Small}" Text="CPU" />
+                            <TextBlock Margin="0,1,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="CpuValue" FontSize="24" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" °C" /></TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                </RadioButton>
+                <RadioButton x:Name="GpuTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" Checked="OnTile">
+                    <DockPanel>
+                        <native:Ring x:Name="GpuRing" DockPanel.Dock="Right" Key="Graphics" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{DynamicResource Small}" Text="GPU" />
+                            <TextBlock Margin="0,1,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="GpuValue" FontSize="24" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" °C" /></TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                </RadioButton>
+                <RadioButton x:Name="FanTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" Checked="OnTile">
+                    <DockPanel>
+                        <native:FanDial x:Name="FanWheel" DockPanel.Dock="Right" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="FanLabel" Style="{DynamicResource Small}" Text="Fan" />
+                            <TextBlock Margin="0,1,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="FanValue" FontSize="24" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" rpm" /></TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                </RadioButton>
+                <RadioButton x:Name="SpeedTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" Checked="OnTile">
+                    <DockPanel>
+                        <native:Ring x:Name="SpeedRing" DockPanel.Dock="Right" Key="Brand" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{DynamicResource Small}" Text="CPU speed" />
+                            <TextBlock Margin="0,1,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="SpeedValue" FontSize="24" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" GHz" /></TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                </RadioButton>
+            </UniformGrid>
+        </Border>
+
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />
                 <ColumnDefinition x:Name="ControlsColumn" Width="340" />
             </Grid.ColumnDefinitions>
-
-            <!-- The readings now, each opening its own graph underneath. -->
-            <Border Style="{DynamicResource CardBox}" AutomationProperties.Name="Readings">
-                <DockPanel>
-                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                        <UniformGrid Rows="1">
-                            <RadioButton x:Name="CpuTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" Foreground="{DynamicResource Chart}" BorderThickness="0,0,1,0" IsChecked="True" Checked="OnTile">
-                                <RadioButton.Tag>
-                                    <CornerRadius>13,0,0,0</CornerRadius>
-                                </RadioButton.Tag>
-                                <StackPanel>
-                                    <TextBlock Style="{DynamicResource Small}" Text="CPU" />
-                                    <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="CpuValue" FontSize="22" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" °C" /></TextBlock>
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="GpuTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" Foreground="{DynamicResource Graphics}" BorderThickness="0,0,1,0" Checked="OnTile">
-                                <StackPanel>
-                                    <TextBlock Style="{DynamicResource Small}" Text="GPU" />
-                                    <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="GpuValue" FontSize="22" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" °C" /></TextBlock>
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="FanTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" Foreground="{DynamicResource Chart}" BorderThickness="0,0,1,0" Checked="OnTile">
-                                <StackPanel>
-                                    <TextBlock x:Name="FanLabel" Style="{DynamicResource Small}" Text="Fan" />
-                                    <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="FanValue" FontSize="22" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" rpm" /></TextBlock>
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="SpeedTile" Style="{DynamicResource ReadingTile}" GroupName="Readings" Foreground="{DynamicResource Chart}" BorderThickness="0" Checked="OnTile">
-                                <RadioButton.Tag>
-                                    <CornerRadius>0,13,0,0</CornerRadius>
-                                </RadioButton.Tag>
-                                <StackPanel>
-                                    <TextBlock Style="{DynamicResource Small}" Text="CPU speed" />
-                                    <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Foreground}"><Run x:Name="SpeedValue" FontSize="22" FontWeight="SemiBold" Text="—" /><Run Foreground="{DynamicResource MutedText}" Text=" GHz" /></TextBlock>
-                                </StackPanel>
-                            </RadioButton>
-                        </UniformGrid>
-                    </Border>
-                    <native:HistoryChart x:Name="Chart" Margin="16,12,16,12" />
-                </DockPanel>
+            <Border Style="{DynamicResource CardBox}" AutomationProperties.Name="Graph">
+                <native:HistoryChart x:Name="Chart" Margin="16,12,16,12" />
             </Border>
 
             <!-- The everyday controls, beside the readings. -->
@@ -114,7 +118,7 @@
 
         <UniformGrid Rows="1" Margin="-6,12,-6,0">
             <native:FigureCard x:Name="MemoryCard" Margin="6,0" Glyph="&#xEEA0;" Heading="Memory" />
-            <native:FigureCard x:Name="BatteryCard" Margin="6,0" Glyph="&#xEBAA;" Heading="Battery" />
+            <native:FigureCard x:Name="BatteryCard" Margin="6,0" IsGlass="True" Glyph="&#xEBAA;" Heading="Battery" />
             <native:FigureCard x:Name="StorageCard" Margin="6,0" Glyph="&#xEDA2;" Heading="Storage" />
         </UniformGrid>
     </StackPanel>

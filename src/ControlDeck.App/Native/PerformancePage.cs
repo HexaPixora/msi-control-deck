@@ -11,7 +11,7 @@ using ControlDeck.Core.Power;
 
 namespace ControlDeck.App.Native;
 
-/// <summary>Mode, cooling, CPU speed and the fan curve; below them the graphs, the lag detective and the cooling check.</summary>
+/// <summary>Mode, cooling, CPU speed and the fan curve; below them the graphs and the cooling check.</summary>
 internal sealed class PerformancePage : UserControl, IDeckPage
 {
     private static readonly (string Key, string Label, HistoryGraph Graph)[] Graphs =
@@ -30,7 +30,7 @@ internal sealed class PerformancePage : UserControl, IDeckPage
     private readonly Section _mode = new("\uEC4A", "Mode");
     private readonly Section _cooling = new("\uE9CA", "Cooling");
     private readonly Section _cpu = new("\uE950", "CPU speed");
-    private readonly Section _graphs = new("\uE9D2", "History");
+    private readonly Section _graphs = new("\uE81C", "History");
     private readonly Segmented _modes = new();
     private readonly Segmented _coolings = new();
     private readonly CpuChoice _speeds = new("CPU speed");
@@ -38,10 +38,9 @@ internal sealed class PerformancePage : UserControl, IDeckPage
     private readonly Thresholds _thresholds;
     private readonly FanCurveCard _fan;
     private readonly CheckBox _alert;
-    private readonly Segmented _alertLimit = new Segmented().Placed(top: 8);
+    private readonly Segmented _alertLimit = new Segmented().Placed(top: 11);
     private readonly Segmented _graphChoice = new();
     private readonly HistoryChart _chart = new();
-    private readonly LagCard _lag;
     private HistoryGraph _graph = HistoryGraph.Temperature;
     private StatusReport? _status;
 
@@ -50,7 +49,6 @@ internal sealed class PerformancePage : UserControl, IDeckPage
         _deck = deck;
         _history = new Poll(TimeSpan.FromSeconds(2), LoadHistoryAsync);
         _fan = new FanCurveCard(deck);
-        _lag = new LagCard(deck);
 
         _modes.Offer("Performance mode", PanelChoices.Modes);
         _modes.Chosen += mode => Change(s => PanelChoices.SetMode(mode, s, deck.Settings.PairWindowsPowerMode), $"Mode set to {PanelChoices.Label(PanelChoices.Modes, mode)}");
@@ -71,13 +69,13 @@ internal sealed class PerformancePage : UserControl, IDeckPage
         _alertLimit.Chosen += limit => deck.ChangeSettings(s => SettingsEdit.Set(s, int.Parse(limit, System.Globalization.CultureInfo.InvariantCulture), "tempAlert", "limitC"));
         var warn = new Row(
             "Warn when the CPU runs hot",
-            "After a minute above the limit. At most once every 10 minutes. While you use another window it is a Windows notification with a button for full fan speed.",
+            "After a minute above the limit, with a button for full fan speed. At most once every 10 minutes.",
             _alert)
         { BorderThickness = default, Padding = new Thickness(0) };
-        var alertCard = new Border { Child = Ui.Stack(warn, _alertLimit), Padding = new Thickness(16, 10, 16, 12) }.Styled("CardBox");
+        var alertCard = new Border { Child = Ui.Stack(warn, _alertLimit), Padding = new Thickness(16, 13, 16, 15) }.Styled("CardBox");
 
         var left = Ui.Stack(_mode, _cooling.Placed(top: 12), _cpu.Placed(top: 12), alertCard.Placed(top: 12));
-        _controls = Ui.Columns(left, _fan, new GridLength(340)).Placed(bottom: 12);
+        _controls = Ui.Columns(left, _fan, new GridLength(330)).Placed(bottom: 12);
 
         _graphChoice.Offer("Graph", [.. Graphs.Select(g => new Choice(g.Key, g.Label, ""))]);
         _graphChoice.Value = "temp";
@@ -87,8 +85,7 @@ internal sealed class PerformancePage : UserControl, IDeckPage
         _graphs.Body.Children.Add(_graphChoice);
         _graphs.Body.Children.Add(_chart.Placed(top: 12));
 
-        var diagnostics = Ui.Columns(_graphs, Ui.Stack(_lag, new CoolingCard(deck).Placed(top: 12)));
-        _graphs.VerticalAlignment = VerticalAlignment.Top;
+        var diagnostics = Ui.Columns(_graphs, new CoolingCard(deck) { VerticalAlignment = VerticalAlignment.Top }, new GridLength(1.55, GridUnitType.Star));
         Content = Ui.Stack(_notice, _controls, diagnostics);
     }
 
@@ -102,14 +99,7 @@ internal sealed class PerformancePage : UserControl, IDeckPage
         _fan.SetBusy(busy);
     }
 
-    public void Fit(Size window) => _controls.ColumnDefinitions[0].Width = new GridLength(window.Width >= 1280 ? 400 : 340);
-
-    /// <summary>Opens the lag detective and brings it into sight, for the recording badge.</summary>
-    public void OpenLag()
-    {
-        _lag.Open();
-        Dispatcher.BeginInvoke(() => _lag.BringIntoView(), System.Windows.Threading.DispatcherPriority.Background);
-    }
+    public void Fit(Size window) => _controls.ColumnDefinitions[0].Width = new GridLength(window.Width >= 1280 ? 400 : 330);
 
     public void Show(StatusReport? report)
     {

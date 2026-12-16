@@ -8,17 +8,17 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ControlDeck.Core.FnKeys;
+using ControlDeck.Core.Panel;
 
 namespace ControlDeck.App;
 
 /// <summary>
 /// The on-screen popup for a key, laid out like MSI's own: a square tile with a
 /// large icon, near the bottom in the middle of the screen, sized to the screen
-/// as MSI sizes it (304×268 at 3840 pixels wide). It never takes focus and
-/// clicks pass through it. A native window rather than a second web view, so it
-/// shows instantly.
+/// as MSI sizes it (304×268 at 3840 pixels wide), in the window's own look. It
+/// never takes focus and clicks pass through it.
 ///
-/// The tile is drawn here. A picture of the same name in
+/// The tile is drawn here. If the user wants it, a picture of the same name in
 /// <c>%LOCALAPPDATA%\ControlDeck\key-icons\dark</c> (or <c>light</c>), for
 /// example <c>mic-off.png</c>, is shown in its place: that is how a user can
 /// keep the images of their own MSI install. None are shipped with Control Deck.
@@ -33,8 +33,11 @@ internal sealed class KeyPopup : Window
     public static string IconFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ControlDeck", "key-icons");
 
+    /// <summary>The user has put pictures there.</summary>
+    public static bool HasPictures => Directory.Exists(IconFolder) && Directory.EnumerateFiles(IconFolder, "*.png", SearchOption.AllDirectories).Any();
+
     private readonly Image _picture;
-    private readonly Border _card;
+    private readonly Native.GlassPane _card;
     private readonly TextBlock _glyph;
     private readonly TextBlock _caption;
     private readonly DispatcherTimer _hide;
@@ -68,11 +71,7 @@ internal sealed class KeyPopup : Window
         stack.Children.Add(_caption);
 
         // The drawn tile, in MSI's proportions: its card sits inside the 304×268 picture with room for a shadow.
-        _card = new Border
-        {
-            Child = stack,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.4 },
-        };
+        _card = new Native.GlassPane(stack);
 
         var root = new Grid();
         root.Children.Add(_card);
@@ -98,16 +97,19 @@ internal sealed class KeyPopup : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var handle = new WindowInteropHelper(this).Handle;
+        var source = (HwndSource)PresentationSource.FromVisual(this);
+        source.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
+        var handle = source.Handle;
         var style = GetWindowLongPtr(handle, GwlExStyle);
         SetWindowLongPtr(handle, GwlExStyle, style | WsExNoActivate | WsExToolWindow | WsExTransparent);
     }
 
     /// <summary>Shows a popup, or replaces the one on screen and starts its time again.</summary>
-    public void Present(FnPopup popup, bool dark)
+    /// <param name="settings">Their look: the tile has the window's colours.</param>
+    public void Present(FnPopup popup, PanelSettings settings)
     {
         Place();
-        Apply(popup, dark);
+        Apply(popup, settings);
         _hide.Stop();
         if (!IsVisible)
         {
@@ -133,11 +135,11 @@ internal sealed class KeyPopup : Window
         Top = high - Height * TopFactor;
     }
 
-    private void Apply(FnPopup popup, bool dark)
+    private void Apply(FnPopup popup, PanelSettings settings)
     {
         // MSI's pictures have fixed colours, which a contrast theme does not allow.
         var contrast = Native.Palette.Contrast;
-        var picture = contrast is null ? Picture(popup.Icon, dark) : null;
+        var picture = contrast is null && settings.FnKeys.OwnPictures ? Picture(popup.Icon, TitleBar.IsDark(settings.Theme)) : null;
         _picture.Source = picture;
         _picture.Visibility = picture is null ? Visibility.Collapsed : Visibility.Visible;
         _card.Visibility = picture is null ? Visibility.Visible : Visibility.Collapsed;
@@ -146,40 +148,28 @@ internal sealed class KeyPopup : Window
             return;
         }
 
-        // MSI's two looks: "on" is a dark tile with a white icon, "off" a lighter tile with a grey icon.
+        // Like MSI's, "on" is bright and "off" is grey. A mode comes in its own colour.
         var (glyph, symbolFont, on) = Glyph(popup.Icon);
         var width = Width;
+        _card.Dress(this, settings, popup.Icon switch
+        {
+            FnPopupIcon.ModeExtreme => "highest",
+            FnPopupIcon.ModeSuperBattery => "low-power",
+            _ => null,
+        });
         _card.Margin = new Thickness(width * 0.055, width * 0.055, width * 0.055, width * 0.075);
-        _card.CornerRadius = new CornerRadius(width * 0.03);
-        _card.Background = new SolidColorBrush(dark
-            ? (on ? Color.FromArgb(0xF2, 0x16, 0x20, 0x2C) : Color.FromArgb(0xF2, 0x42, 0x4D, 0x59))
-            : (on ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xF8) : Color.FromArgb(0xF2, 0xBC, 0xC8, 0xD6)));
-        var foreground = dark
-            ? (on ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0xA4, 0xAA, 0xB0))
-            : (on ? Color.FromRgb(0x18, 0x20, 0x2A) : Color.FromRgb(0x4A, 0x52, 0x5C));
-        if (popup.Icon == FnPopupIcon.Problem)
-        {
-            foreground = dark ? Color.FromRgb(0xF0, 0xB4, 0x4C) : Color.FromRgb(0xA8, 0x6A, 0x0C);
-        }
-
-        _card.BorderThickness = new Thickness(contrast is null ? 0 : 2);
-        if (contrast is not null)
-        {
-            foreground = Color.FromRgb(contrast.Text.R, contrast.Text.G, contrast.Text.B);
-            _card.Background = new SolidColorBrush(Color.FromRgb(contrast.Window.R, contrast.Window.G, contrast.Window.B));
-            _card.BorderBrush = new SolidColorBrush(foreground);
-        }
-
+        _card.Radius = width * 0.13;
         _glyph.Text = glyph;
         _glyph.FontFamily = symbolFont ? new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") : new FontFamily("Segoe UI Light, Segoe UI");
         _glyph.FontSize = width * (symbolFont ? 0.28 : 0.26);
-        _glyph.Foreground = new SolidColorBrush(foreground);
+        _glyph.SetResourceReference(TextBlock.ForegroundProperty, popup.Icon == FnPopupIcon.Problem ? "Warn" : on ? "Brand" : "MutedText");
 
         // MSI's tiles carry no words; the drawn ones name the state, since some icons alone are ambiguous.
         _caption.Text = popup.Title;
         _caption.FontSize = Math.Max(10, width * 0.085);
+        _caption.FontWeight = FontWeights.SemiBold;
         _caption.Margin = new Thickness(6, width * 0.04, 6, 0);
-        _caption.Foreground = new SolidColorBrush(Color.FromArgb(contrast is null ? (byte)0xD0 : (byte)0xFF, foreground.R, foreground.G, foreground.B));
+        _caption.SetResourceReference(TextBlock.ForegroundProperty, on ? "Foreground" : "MutedText");
     }
 
     private BitmapImage? Picture(FnPopupIcon icon, bool dark)
@@ -230,7 +220,7 @@ internal sealed class KeyPopup : Window
     private static (string Glyph, bool SymbolFont, bool On) Glyph(FnPopupIcon icon) => icon switch
     {
         FnPopupIcon.MicOn => ("", true, true),
-        FnPopupIcon.MicOff => ("", true, false),
+        FnPopupIcon.MicOff => ("\uEC54", true, false),
         FnPopupIcon.CameraOn => ("", true, true),
         FnPopupIcon.CameraOff => ("", true, false),
         FnPopupIcon.ModeExtreme => ("", true, true),

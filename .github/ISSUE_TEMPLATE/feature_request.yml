@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something Control Deck could do.
+description: Suggest something Control Deck for MSI could do.
 labels: [enhancement]
 body:
   - type: textarea

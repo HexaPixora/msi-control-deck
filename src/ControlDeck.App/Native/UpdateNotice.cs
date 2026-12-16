@@ -51,8 +51,8 @@ internal sealed class UpdateNotice
         }
 
         updates.Told(version);
-        var title = $"Control Deck {version} is ready";
-        var text = updates.NewerChanges is [var first, ..] ? first : "Open Control Deck to see what's new.";
+        var title = $"Version {version} is ready";
+        var text = updates.NewerChanges is [var first, ..] ? first : "Open the app to see what's new.";
         _notices.Show("update", new NoticeText(title, text), [("update", "Update"), ("later", "Later")], Chosen, stays: true);
     }
 

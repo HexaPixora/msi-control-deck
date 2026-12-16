@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Control Deck does not work as expected.
+description: Something in Control Deck for MSI does not work as expected.
 labels: [bug]
 body:
   - type: markdown

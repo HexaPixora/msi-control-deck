@@ -13,4 +13,4 @@ Get-Process ControlDeck.Agent, ControlDeck.App -ErrorAction SilentlyContinue | S
 $bin = 'bin\Debug\net10.0-windows'
 Start-Process (Join-Path $root "src\ControlDeck.Agent\$bin\ControlDeck.Agent.exe") -WindowStyle Hidden
 Start-Process (Join-Path $root "src\ControlDeck.App\$bin\ControlDeck.App.exe")
-Write-Host 'Control Deck is running. Click the tray icon to open the window; Exit is in its right-click menu.'
+Write-Host 'Control Deck for MSI is running. Click the tray icon to open the window; Exit is in its right-click menu.'

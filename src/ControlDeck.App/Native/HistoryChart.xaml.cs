@@ -58,7 +58,7 @@ public partial class HistoryChart : UserControl
         Oldest.Text = $"-{plot.Window.TotalMinutes:0} min";
         Middle.Text = $"-{plot.Window.TotalMinutes / 2:0} min";
         Totals.Text = string.Join("     ", plot.Lines.Where(l => l.Peak is not null).Select(l =>
-            $"{(plot.Lines.Count > 1 ? l.Line.Label + " " : "")}avg {PanelText.Number(l.Average, _graph.Digits)} · peak {PanelText.Number(l.Peak, _graph.Digits)} {_graph.Unit}"));
+            $"{(plot.Lines.Count > 1 ? l.Line.Label + " " : "")}average {PanelText.Number(l.Average, _graph.Digits)}, peak {PanelText.Number(l.Peak, _graph.Digits)} {_graph.Unit}"));
         AutomationProperties.SetName(this, string.Join("; ", plot.Lines.Select(l =>
             $"{l.Line.Label} now {PanelText.Number(plot.Latest is { } now ? l.Line.Pick(now) : null, _graph.Digits)} {_graph.Unit}")) + ". " + Totals.Text);
         PlaceMark();
@@ -84,7 +84,7 @@ public partial class HistoryChart : UserControl
 
         var pointed = Area.Pointer is { } x ? plot.Nearest(x) : null;
         var sample = pointed ?? plot.Latest;
-        When.Text = pointed is null ? "now" : plot.Ago(pointed);
+        When.Text = pointed is null ? $"last {plot.Window.TotalMinutes:0} minutes" : plot.Ago(pointed);
         Value(plot, 0, sample, FirstDot, FirstLabel, FirstValue, FirstUnit);
         Second.Visibility = plot.Lines.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (plot.Lines.Count > 1)

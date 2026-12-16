@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.7.0...v1.8.0) (2026-12-16)
+
+* The app has a new name, Control Deck for MSI, and a new look: cards of glass with colours that drift behind them and follow the performance mode.
+* Settings > UI Controls: choose the colours, how strong they are, how clear the glass is, and whether things move.
+* The fan curve is easier to read and to drag, and the lag detective is now on the Games page.
+* The tray icon's menu, the notifications, the popup of the Fn keys and the setup have the same look. Settings > Notifications can leave the notifications to Windows.
+* Settings has its pages on top, and the i button shows who makes the app.
+
 ## [1.7.0](https://github.com/HexaPixora/msi-control-deck/compare/v1.6.2...v1.7.0) (2026-12-16)
 
 * Battery history: a graph of how much your battery held over the past months, on the Battery page.

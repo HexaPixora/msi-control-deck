@@ -22,6 +22,10 @@ public static class FanCurveDraft
 
     public static bool Same(IReadOnlyList<int>? a, IReadOnlyList<int>? b) => a is not null && b is not null && a.SequenceEqual(b);
 
+    /// <summary>Which step the fan is on at this temperature.</summary>
+    public static int StepAt(IReadOnlyList<int> temperatures, int celsius) =>
+        Enumerable.Range(0, temperatures.Count).LastOrDefault(i => celsius >= temperatures[i]);
+
     /// <summary>Moves one step and takes its neighbours along, so the speeds never fall as the temperature rises.</summary>
     public static int[] Move(IReadOnlyList<int> speeds, int index, int value, IReadOnlyList<int> factory, int max)
     {
@@ -50,13 +54,13 @@ public static class FanCurveDraft
         FanCurveState.Lost => "Not running",
         FanCurveState.Orphan => "On, not saved",
         FanCurveState.On => "On",
-        _ => "Off",
+        _ => "Automatic",
     };
 
     /// <summary>What is wrong and what to do about it, or null.</summary>
     public static string? Problem(FanCurveStatus curve) => State(curve) switch
     {
-        FanCurveState.Foreign => $"The laptop holds fan speeds Control Deck did not set ({string.Join(", ", curve.Live!)}%), perhaps from MSI Center. Choose Back to automatic first. That replaces them with the factory speeds.",
+        FanCurveState.Foreign => $"The laptop holds fan speeds this app did not set ({string.Join(", ", curve.Live!)}%), perhaps from MSI Center. Choose Back to automatic first. That replaces them with the factory speeds.",
         FanCurveState.Lost => "Your curve is saved, but the fan is not following it. Apply it again, or go back to automatic.",
         FanCurveState.Orphan => "The fan follows a curve that is not saved here. Apply one, or go back to automatic.",
         _ => null,

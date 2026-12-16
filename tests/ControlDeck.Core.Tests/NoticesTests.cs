@@ -41,6 +41,21 @@ public class NoticesTests
     }
 
     [Fact]
+    public void The_app_shows_them_itself_until_Windows_is_asked_to()
+    {
+        Assert.False(NoticeSettings.Parse(Json("{}")).ByWindows);
+        Assert.False(NoticeSettings.Parse(Json("""{"notifications":{"byWindows":"yes"}}""")).ByWindows);
+        Assert.Equal(new NoticeSettings(ByWindows: true), PanelSettings.Parse(Json(SettingsEdit.Set(Json("{}"), true, "notifications", "byWindows"))).Notices);
+    }
+
+    [Fact]
+    public void Resetting_the_look_leaves_everything_else()
+    {
+        var root = Json("""{"theme":"light","windowsAccent":true,"showMemory":false,"look":{"strength":"strong"},"notifications":{"game":false},"unknown":1}""");
+        Assert.Equal("""{"notifications":{"game":false},"unknown":1}""", SettingsEdit.ResetLook(root));
+    }
+
+    [Fact]
     public void The_heat_warning_offers_full_fans_only_when_they_are_not_on()
     {
         Assert.Contains("set the fans to full speed", NoticeText.Heat(95, 97.4, fansFull: false).Text);

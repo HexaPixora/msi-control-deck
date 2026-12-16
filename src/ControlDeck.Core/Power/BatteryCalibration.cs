@@ -133,7 +133,7 @@ public static class CalibrationText
     public static IReadOnlyList<string> Before { get; } =
     [
         "Takes several hours. You can keep using the laptop.",
-        "Control Deck tells you when to unplug and when to plug in.",
+        "The app tells you when to unplug and when to plug in.",
         "Your charge limit goes to 100% meanwhile and comes back at the end.",
     ];
 

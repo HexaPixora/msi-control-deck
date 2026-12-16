@@ -7,15 +7,18 @@ using ControlDeck.Core.Power;
 namespace ControlDeck.Core.Panel;
 
 /// <summary>
-/// Which Windows notifications the user wants. The heat warning has its own,
-/// older setting (<see cref="PanelSettings.TempAlertOn"/>).
+/// Which notifications the user wants, and whether Windows shows them in place
+/// of the app itself. The heat warning has its own, older setting
+/// (<see cref="PanelSettings.TempAlertOn"/>).
 /// </summary>
-public sealed record NoticeSettings(bool Game = true, bool Drive = true, bool Battery = true, bool Update = true)
+public sealed record NoticeSettings(bool Game = true, bool Drive = true, bool Battery = true, bool Update = true, bool ByWindows = false)
 {
     public static NoticeSettings Parse(JsonElement root)
     {
         var part = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("notifications", out var value) ? value : default;
-        return new NoticeSettings(On("game"), On("drive"), On("battery"), On("update"));
+        return new NoticeSettings(
+            On("game"), On("drive"), On("battery"), On("update"),
+            part.ValueKind == JsonValueKind.Object && part.TryGetProperty("byWindows", out var windows) && windows.ValueKind == JsonValueKind.True);
 
         bool On(string name) => part.ValueKind != JsonValueKind.Object || !part.TryGetProperty(name, out var on) || on.ValueKind != JsonValueKind.False;
     }

@@ -433,7 +433,7 @@ public sealed class PipeServer(
             }
 
             logger.LogInformation("Start with Windows set to {On}.", on);
-            return new ActionResult(true, on ? "Control Deck starts with Windows." : "Control Deck no longer starts with Windows.");
+            return new ActionResult(true, on ? "The app starts with Windows." : "The app no longer starts with Windows.");
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
         {

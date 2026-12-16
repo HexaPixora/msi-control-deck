@@ -17,7 +17,7 @@ internal sealed class CapacityChart : DockPanel
     private readonly TextBlock _low = Small(HorizontalAlignment.Right, VerticalAlignment.Bottom);
     private readonly TextBlock _oldest = Small(HorizontalAlignment.Left, VerticalAlignment.Top);
     private readonly TextBlock _newest = Small(HorizontalAlignment.Right, VerticalAlignment.Top);
-    private readonly Plot _plot = new() { Height = 116 };
+    private readonly Plot _plot = new() { Height = 186 };
     private BatteryHistory? _history;
 
     public CapacityChart()
@@ -103,7 +103,21 @@ internal sealed class CapacityChart : DockPanel
             }
 
             line.Freeze();
-            dc.DrawGeometry(null, PenOf("Chart", 1.75), line);
+            if (points.Length > 1)
+            {
+                var under = new StreamGeometry();
+                using (var context = under.Open())
+                {
+                    context.BeginFigure(new Point(points[0].X, height), isFilled: true, isClosed: true);
+                    context.PolyLineTo(points, isStroked: false, isSmoothJoin: false);
+                    context.LineTo(new Point(points[^1].X, height), isStroked: false, isSmoothJoin: false);
+                }
+
+                under.Freeze();
+                dc.DrawGeometry(PlotArea.Fade(BrushOf("Chart"), 0.4), null, under);
+            }
+
+            dc.DrawGeometry(null, PenOf("Chart", 2), line);
             if (_pointed is { } pointed)
             {
                 var place = Place(pointed);
