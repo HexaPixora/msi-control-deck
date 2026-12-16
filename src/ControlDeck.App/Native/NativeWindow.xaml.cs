@@ -16,9 +16,9 @@ namespace ControlDeck.App.Native;
 /// <summary>
 /// The app's window drawn by Windows itself, without a browser.
 /// It asks the background service the same questions as the web window and
-/// sends the same commands. Nothing is asked or drawn while it is hidden or
-/// minimised, and a page is built the first time it is opened. See
-/// docs/NATIVE-WINDOW.md.
+/// sends the same commands. Nothing is asked or drawn while it is hidden,
+/// minimised or covered, and a page is built the first time it is opened.
+/// See docs/NATIVE-WINDOW.md.
 /// </summary>
 public partial class NativeWindow : Window, IDeckWindow
 {
@@ -29,6 +29,7 @@ public partial class NativeWindow : Window, IDeckWindow
     private readonly Poll _statusPoll;
     private readonly Poll _appsPoll;
     private readonly Poll _servicesPoll;
+    private readonly Sight _sight;
     private StatusReport? _status;
     private string? _problem;
     private string _page = "home";
@@ -78,6 +79,8 @@ public partial class NativeWindow : Window, IDeckWindow
 
         _place.ApplyTo(this);
         SourceInitialized += (_, _) => TitleBar.Paint(this, Settings.Theme);
+        _sight = new Sight(this);
+        _sight.Changed += UpdateLive;
         IsVisibleChanged += (_, _) => UpdateLive();
         StateChanged += (_, _) => UpdateLive();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnWindowsPreferenceChanged;
@@ -132,7 +135,9 @@ public partial class NativeWindow : Window, IDeckWindow
 
     internal PanelSettings Settings { get; private set; }
 
-    private bool IsLive => IsVisible && WindowState != WindowState.Minimized;
+    private bool IsOpen => IsVisible && WindowState != WindowState.Minimized;
+
+    private bool IsLive => IsOpen && !_sight.IsHidden;
 
     public void ShowPanel()
     {
@@ -306,6 +311,7 @@ public partial class NativeWindow : Window, IDeckWindow
 
     private void UpdateLive()
     {
+        _sight.Run(IsOpen);
         var live = IsLive;
         _statusPoll.Run(live);
         _servicesPoll.Run(live);
