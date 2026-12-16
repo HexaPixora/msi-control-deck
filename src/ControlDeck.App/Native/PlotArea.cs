@@ -66,11 +66,9 @@ internal sealed class PlotArea : FrameworkElement
         foreach (var line in plot.Lines)
         {
             var brush = Brush(line.Line.Graphics ? "Graphics" : "Chart");
-            var pen = new Pen(brush, 1.75) { LineJoin = PenLineJoin.Round };
+            var pen = new Pen(brush, 2) { LineJoin = PenLineJoin.Round };
             pen.Freeze();
-            dc.PushOpacity(0.08);
-            dc.DrawGeometry(brush, null, Shape(line, width, height, closed: true));
-            dc.Pop();
+            dc.DrawGeometry(Fade(brush, line.Line.Graphics ? 0.30 : 0.36), null, Shape(line, width, height, closed: true));
             dc.DrawGeometry(null, pen, Shape(line, width, height, closed: false));
         }
 
@@ -112,6 +110,15 @@ internal sealed class PlotArea : FrameworkElement
         // On a half pixel, so a one pixel line stays sharp.
         var at = Math.Floor(y) + 0.5;
         dc.DrawLine(pen, new Point(0, at), new Point(width, at));
+    }
+
+    /// <summary>The colour under a line, gone at the bottom.</summary>
+    internal static Brush Fade(Brush brush, double opacity)
+    {
+        var colour = (brush as SolidColorBrush)?.Color ?? Colors.Gray;
+        var fade = new LinearGradientBrush(Color.FromArgb((byte)(opacity * 255), colour.R, colour.G, colour.B), Color.FromArgb(0, colour.R, colour.G, colour.B), 90);
+        fade.Freeze();
+        return fade;
     }
 
     private Pen PenOf(string key, double thickness)

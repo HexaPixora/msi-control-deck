@@ -1,5 +1,5 @@
-# Removes Control Deck: service, shortcut, start-with-Windows entry, app entry and files.
-# Used by Settings > Apps > Installed apps > Control Deck > Uninstall.
+# Removes Control Deck for MSI: service, shortcut, start-with-Windows entry, app entry and files.
+# Used by Settings > Apps > Installed apps > Control Deck for MSI > Uninstall.
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -19,7 +19,7 @@ if (Get-Service $service -ErrorAction SilentlyContinue) {
 Get-Process ControlDeck.App, ControlDeck.Agent -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
 
-Remove-Item (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Control Deck.lnk') -Force -ErrorAction SilentlyContinue
+foreach ($name in 'Control Deck for MSI', 'Control Deck') { Remove-Item (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\$name.lnk") -Force -ErrorAction SilentlyContinue }
 Remove-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'ControlDeck' -ErrorAction SilentlyContinue
 Remove-Item $key -Recurse -Force -ErrorAction SilentlyContinue
 
@@ -29,4 +29,4 @@ if ($installDir -and (Test-Path (Join-Path $installDir 'ControlDeck.Agent.exe'))
     # This script lives in that folder, so remove it from a separate process after we exit.
     Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/c', "timeout /t 2 /nobreak >nul & rmdir /s /q `"$installDir`""
 }
-Write-Host 'Control Deck has been removed.'
+Write-Host 'Control Deck for MSI has been removed.'

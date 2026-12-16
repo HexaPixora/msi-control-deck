@@ -29,7 +29,7 @@ internal sealed class AppIcon : Border
     public AppIcon()
     {
         Width = Height = 28;
-        CornerRadius = new CornerRadius(7);
+        CornerRadius = new CornerRadius(9);
         _letter.Colour("MutedText");
         ShowLetter();
     }

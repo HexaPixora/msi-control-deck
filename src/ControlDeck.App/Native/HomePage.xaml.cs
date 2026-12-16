@@ -13,9 +13,16 @@ namespace ControlDeck.App.Native;
 /// <summary>Home: the readings with their graph, the everyday controls, and memory, battery and storage.</summary>
 public partial class HomePage : UserControl, IDeckPage
 {
+    /// <summary>The processor's highest turbo speed, which fills the ring.</summary>
+    private const double TopSpeedMhz = 4700;
+
     private readonly NativeWindow _deck;
     private readonly Poll _history;
     private readonly Poll _drives;
+    private readonly Counter _cpu;
+    private readonly Counter _gpu;
+    private readonly Counter _fan;
+    private readonly Counter _speed;
     private StatusReport? _status;
     private bool _cpuMore;
     private bool _wide;
@@ -24,6 +31,7 @@ public partial class HomePage : UserControl, IDeckPage
     {
         _deck = deck;
         InitializeComponent();
+        (_cpu, _gpu, _fan, _speed) = (new Counter(CpuValue), new Counter(GpuValue), new Counter(FanValue), new Counter(SpeedValue));
         _history = new Poll(TimeSpan.FromSeconds(2), LoadHistoryAsync);
         _drives = new Poll(TimeSpan.FromSeconds(60), LoadDrivesAsync);
 
@@ -61,7 +69,7 @@ public partial class HomePage : UserControl, IDeckPage
     public void Fit(Size window)
     {
         _wide = window.Width >= 1280;
-        Chart.Height = Math.Clamp(window.Height * 0.42, 290, 520) + 90;
+        Chart.Height = Math.Clamp(window.Height * 0.42, 300, 520) + 48;
         if (ControlsColumn.Width.Value > 0)
         {
             ControlsColumn.Width = new GridLength(_wide ? 372 : 340);
@@ -86,10 +94,16 @@ public partial class HomePage : UserControl, IDeckPage
         Controls.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
         ControlsColumn.Width = new GridLength(state is null ? 0 : _wide ? 372 : 340);
 
-        Reading(CpuValue, PanelText.Number(state?.CpuTemperatureC, 0), state is null ? Tone.Normal : HomeFigures.Temperature(state.CpuTemperatureC));
-        Reading(GpuValue, PanelText.Number(state?.GpuTemperatureC, 0), state is null ? Tone.Normal : HomeFigures.Temperature(state.GpuTemperatureC));
-        Reading(FanValue, PanelText.Number(state?.FanRpm, 0), Tone.Normal);
-        Reading(SpeedValue, PanelText.Number(status.Cpu?.SpeedMhz / 1000d, 1), Tone.Normal);
+        _cpu.Show(state?.CpuTemperatureC, 0);
+        _gpu.Show(state?.GpuTemperatureC, 0);
+        _fan.Show(state?.FanRpm, 0);
+        _speed.Show(status.Cpu?.SpeedMhz / 1000d, 1);
+        Temperature(CpuValue, state?.CpuTemperatureC);
+        Temperature(GpuValue, state?.GpuTemperatureC);
+        CpuRing.Show((state?.CpuTemperatureC ?? 0) / 100d);
+        GpuRing.Show((state?.GpuTemperatureC ?? 0) / 100d);
+        FanWheel.Show(state?.FanRpm);
+        SpeedRing.Show((status.Cpu?.SpeedMhz ?? 0) / TopSpeedMhz);
         FanLabel.Text = state?.CoolerBoost == true ? "Fan, boosting" : "Fan";
 
         Mode.Value = PanelChoices.CurrentMode(status);
@@ -118,11 +132,8 @@ public partial class HomePage : UserControl, IDeckPage
         }
     }
 
-    private static void Reading(Run run, string text, Tone tone)
-    {
-        run.Text = text;
-        run.SetResourceReference(TextElement.ForegroundProperty, tone switch { Tone.Bad => "Bad", Tone.Warn => "Warn", _ => "Foreground" });
-    }
+    private static void Temperature(Run run, int? celsius) =>
+        run.SetResourceReference(TextElement.ForegroundProperty, (celsius is { } c ? HomeFigures.Temperature(c) : Tone.Normal).Key("Foreground"));
 
     private void ShowCpu()
     {

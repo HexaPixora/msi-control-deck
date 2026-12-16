@@ -35,8 +35,9 @@ public sealed record MsiPresence(bool Broker, bool Center)
 /// <param name="Popups">Control Deck shows its own popup for each key.</param>
 /// <param name="MuteLights">Keep the F1 and F5 lights in step with the mute state (a firmware write; off until the user turns it on).</param>
 /// <param name="EvenWithMsi">Act even while MSI's own handlers run (both then react to each key).</param>
+/// <param name="OwnPictures">Show the pictures in the user's key-icons folder in place of the app's own tile.</param>
 /// <param name="PairWindowsPowerMode">The panel's "Set Windows power mode with each mode" setting.</param>
-public sealed record FnKeySettings(bool Enabled, bool Popups, bool MuteLights, bool EvenWithMsi, bool PairWindowsPowerMode)
+public sealed record FnKeySettings(bool Enabled, bool Popups, bool MuteLights, bool EvenWithMsi, bool PairWindowsPowerMode, bool OwnPictures = false)
 {
     public static FnKeySettings Default { get; } = new(true, true, false, false, true);
 
@@ -59,7 +60,8 @@ public sealed record FnKeySettings(bool Enabled, bool Popups, bool MuteLights, b
             Flag(keys, "popups", Default.Popups),
             Flag(keys, "muteLights", Default.MuteLights),
             Flag(keys, "evenWithMsi", Default.EvenWithMsi),
-            pair);
+            pair,
+            Flag(keys, "ownPictures", Default.OwnPictures));
     }
 
     private static bool Flag(JsonElement parent, string name, bool fallback) =>

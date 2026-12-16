@@ -35,7 +35,7 @@ internal sealed class OverlayPicture : IDisposable
     {
         _window.CreateHandle(new CreateParams
         {
-            Caption = "Control Deck game figures",
+            Caption = $"{Updater.AppName}: game figures",
             Style = unchecked((int)0x80000000), // WS_POPUP, not visible yet
             ExStyle = WsExNoActivate | WsExLayered | WsExToolWindow | WsExTransparent | WsExTopmost,
             Width = 1,

@@ -4,7 +4,7 @@
              xmlns:native="clr-namespace:ControlDeck.App.Native">
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-            <TextBlock x:Name="When" DockPanel.Dock="Right" Style="{DynamicResource Small}" FontSize="11" VerticalAlignment="Bottom" Text="now" />
+            <TextBlock x:Name="When" DockPanel.Dock="Right" Style="{DynamicResource Small}" FontSize="11" VerticalAlignment="Center" Text="" />
             <StackPanel Orientation="Horizontal">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="FirstDot" Width="8" Height="8" Margin="0,1,6,0" />

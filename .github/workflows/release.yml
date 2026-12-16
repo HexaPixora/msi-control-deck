@@ -54,9 +54,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
           dotnet test ControlDeck.sln -c Release --no-build
           if ($LASTEXITCODE -ne 0) { throw 'A test failed.' }
-      - name: Install Inno Setup if missing
+      - name: Install Inno Setup 6.7 or newer if missing
         if: steps.version.outputs.new == 'true'
-        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+        run: |
+          $inno = "${env:ProgramFiles(x86)}\Inno Setup 6\unins000.exe"
+          if (-not (Test-Path $inno) -or [version]((Get-Item $inno).VersionInfo.ProductVersion.Trim()) -lt [version]'6.7') {
+            choco upgrade innosetup -y --no-progress
+          }
       - name: Build setup
         if: steps.version.outputs.new == 'true'
         run: ./scripts/build-setup.ps1

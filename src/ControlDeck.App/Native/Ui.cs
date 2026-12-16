@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
+using System.Windows.Media;
 using ControlDeck.Core.Panel;
 
 namespace ControlDeck.App.Native;
@@ -42,6 +43,22 @@ internal static class Ui
         where T : DependencyObject
     {
         AutomationProperties.SetName(element, name);
+        return element;
+    }
+
+    /// <summary>A plain part filled with one of the window's colours.</summary>
+    public static Border In(this Border part, string colour, double opacity = 1)
+    {
+        part.SetResourceReference(Border.BackgroundProperty, colour);
+        part.Opacity = opacity;
+        return part;
+    }
+
+    /// <summary>A part that is there or not from the start.</summary>
+    public static T ShownIf<T>(this T element, bool shown)
+        where T : UIElement
+    {
+        element.ShowIf(shown);
         return element;
     }
 
@@ -95,8 +112,34 @@ internal static class Ui
         return button;
     }
 
+    /// <summary>
+    /// Runs something a button starts: it turns and says so, then shows for a
+    /// moment how it ended. The button keeps its width, so nothing jumps.
+    /// </summary>
+    /// <param name="work">Null when it did not work: the button is as before at once, and whoever runs it says why.</param>
+    public static async Task RunAsync(this Button button, string busy, Func<Task<string?>> work)
+    {
+        var (content, width) = (button.Content, button.MinWidth);
+        button.MinWidth = button.ActualWidth;
+        button.IsHitTestVisible = false;
+        button.Content = Line(new Spinner().Placed(right: 8), new TextBlock { Text = busy });
+        try
+        {
+            if (await work() is { } done)
+            {
+                button.Content = Line(Glyph("\uE73E", 12).Placed(right: 7), new TextBlock { Text = done });
+                await Task.Delay(1300);
+            }
+        }
+        finally
+        {
+            (button.Content, button.MinWidth) = (content, width);
+            button.IsHitTestVisible = true;
+        }
+    }
+
     /// <summary>A square button with only an icon; its name is read out and shown on hover.</summary>
-    public static Button IconButton(string glyph, string name, Action click, double size = 28)
+    public static Button IconButton(string glyph, string name, Action click, double size = 32, string style = "PlainButton")
     {
         var button = new Button
         {
@@ -105,8 +148,8 @@ internal static class Ui
             Padding = default,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             ToolTip = name,
-            Content = Glyph(glyph, 12, "MutedText"),
-        }.Styled("PlainButton").Named(name);
+            Content = Glyph(glyph, 12, style == "PlainButton" ? "MutedText" : null),
+        }.Styled(style).Named(name);
         button.Click += (_, _) => click();
         return button;
     }
@@ -121,11 +164,11 @@ internal static class Ui
     public static Border Badge(string text, Tone tone)
     {
         var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.Medium };
-        label.Colour(tone.Key("Foreground"));
+        label.Colour(tone.Key("MutedText"));
         var badge = new Border { Child = label }.Styled("BadgeBox");
         var back = tone == Tone.Normal ? "Muted" : tone.Key("") + "Soft";
         badge.SetResourceReference(Border.BackgroundProperty, back);
-        badge.SetResourceReference(Border.BorderBrushProperty, back);
+        badge.SetResourceReference(Border.BorderBrushProperty, tone == Tone.Normal ? "Line" : tone.Key("") + "Line");
         return badge;
     }
 
@@ -214,12 +257,53 @@ internal static class Ui
     }
 }
 
-/// <summary>On or off. Like <see cref="Segmented"/>, a click only asks; it moves when <see cref="ToggleButton.IsChecked"/> is set.</summary>
+/// <summary>On or off. Like <see cref="Segmented"/>, a click only asks; the knob moves when <see cref="ToggleButton.IsChecked"/> is set.</summary>
 internal sealed class Switch : CheckBox
 {
+    private FrameworkElement? _lit;
+    private TranslateTransform? _knob;
+
     public event Action<bool>? Asked;
 
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        _lit = GetTemplateChild("Lit") as FrameworkElement;
+
+        // The template's own one may be shared between switches.
+        if (GetTemplateChild("Knob") is FrameworkElement knob)
+        {
+            knob.RenderTransform = _knob = new TranslateTransform();
+        }
+
+        Place(slides: false);
+    }
+
     protected override void OnToggle() => Asked?.Invoke(IsChecked != true);
+
+    protected override void OnChecked(RoutedEventArgs e)
+    {
+        base.OnChecked(e);
+        Place(slides: IsLoaded);
+    }
+
+    protected override void OnUnchecked(RoutedEventArgs e)
+    {
+        base.OnUnchecked(e);
+        Place(slides: IsLoaded);
+    }
+
+    private void Place(bool slides)
+    {
+        if (_lit is null || _knob is null)
+        {
+            return;
+        }
+
+        var on = IsChecked == true;
+        Motion.To(_knob, TranslateTransform.XProperty, on ? 17 : 0, slides ? 380 : 1, spring: slides);
+        Motion.To(_lit, OpacityProperty, on ? 1 : 0, slides ? 300 : 1);
+    }
 }
 
 /// <summary>A titled card: an icon, a title, something at the right, and its body.</summary>
@@ -234,12 +318,12 @@ internal sealed class Section : Border
         this.Named(title);
         AsideText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis }.Styled("Small");
         _aside.Content = AsideText;
-        var header = new DockPanel { Height = 28, Margin = new Thickness(16, 10, 16, flush ? 10 : 8) };
+        var header = new DockPanel { Height = 32, Margin = new Thickness(16, 11, 16, 9) };
         header.Children.Add(Tile(glyph).Docked(Dock.Left));
         header.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }.Docked(Dock.Left).Placed(right: 12));
         _aside.HorizontalAlignment = HorizontalAlignment.Right;
         header.Children.Add(_aside);
-        Body = new StackPanel { Margin = flush ? default : new Thickness(16, 0, 16, 14) };
+        Body = new StackPanel { Margin = flush ? default : new Thickness(16, 0, 16, 15) };
         var all = new DockPanel();
         all.Children.Add(header.Docked(Dock.Top));
         all.Children.Add(Body);
@@ -265,7 +349,7 @@ internal sealed class Section : Border
     {
         var icon = Ui.Glyph(glyph);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
-        var tile = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 0), Child = icon };
+        var tile = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 9, 0), Child = icon };
         tile.SetResourceReference(Border.BackgroundProperty, "Muted");
         return tile;
     }
@@ -274,7 +358,7 @@ internal sealed class Section : Border
 /// <summary>One setting: its name, what it does, and its control at the right.</summary>
 internal sealed class Row : Border
 {
-    public Row(string title, string? hint, FrameworkElement? control = null)
+    public Row(string title, string? hint, FrameworkElement? control = null, FrameworkElement? before = null)
     {
         BorderThickness = new Thickness(0, 1, 0, 0);
         Padding = new Thickness(16, 10, 16, 10);
@@ -288,6 +372,12 @@ internal sealed class Row : Border
         {
             control.VerticalAlignment = VerticalAlignment.Center;
             panel.Children.Add(control.Docked(Dock.Right).Placed(left: 12));
+        }
+
+        if (before is not null)
+        {
+            before.VerticalAlignment = VerticalAlignment.Center;
+            panel.Children.Add(before.Docked(Dock.Left).Placed(right: 12));
         }
 
         var text = Ui.Stack(Heading, Hint, Extra);
@@ -318,6 +408,14 @@ internal sealed class Figure : StackPanel
         Children.Add(_value);
         Children.Add(_detail);
         _label.FontSize = _detail.FontSize = 11;
+    }
+
+    /// <summary>Every word in the main colour, for a card that is itself coloured.</summary>
+    public Figure Plain()
+    {
+        _label.Colour("Foreground");
+        _detail.Colour("Foreground");
+        return this;
     }
 
     public Figure Show(SmallFigure figure)
@@ -363,7 +461,7 @@ internal sealed class Fold : Border
         {
             Body.ShowIf(value);
             _chevron.Text = value ? "\uE70E" : "\uE70D";
-            _header.Tag = value ? new CornerRadius(13, 13, 0, 0) : new CornerRadius(13);
+            _header.Tag = value ? new CornerRadius(17, 17, 0, 0) : new CornerRadius(17);
             AutomationProperties.SetItemStatus(_header, value ? "Open" : "Closed");
             if (value)
             {
@@ -425,8 +523,8 @@ internal sealed class Stepper : Border
 
     public Stepper(string name)
     {
-        CornerRadius = new CornerRadius(8);
-        Padding = new Thickness(2);
+        CornerRadius = new CornerRadius(13);
+        Padding = new Thickness(4);
         SetResourceReference(BackgroundProperty, "Muted");
         this.Named(name);
         _lower = Ui.IconButton("\uE738", $"{name}: lower", () => Chosen?.Invoke(_value - 1), 24);

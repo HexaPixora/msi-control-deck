@@ -18,11 +18,8 @@ internal sealed class BatteryPage : UserControl, IDeckPage
     private readonly NativeWindow _deck;
     private readonly StackPanel _notice = Ui.Stack();
     private readonly Section _battery = new("\uEBAA", "Battery");
-    private readonly TextBlock _level = new() { FontSize = 26, FontWeight = FontWeights.SemiBold };
-    private readonly ProgressBar _bar = new ProgressBar().Named("Battery level");
-    private readonly Grid _meter = new();
-    private readonly Border _mark = new() { Width = 2, Height = 12, CornerRadius = new CornerRadius(1), HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Grid _markGrid = new() { IsHitTestVisible = false };
+    private readonly TextBlock _level = new() { FontSize = 40, FontWeight = FontWeights.SemiBold };
+    private readonly Waves _waves = new() { Radius = 16 };
     private readonly TextBlock _unknown = Ui.Note();
     private readonly UniformGrid _figures = new() { Rows = 1 };
     private readonly Section _limit = new("\uE83E", "Charge limit");
@@ -44,22 +41,18 @@ internal sealed class BatteryPage : UserControl, IDeckPage
     public BatteryPage(NativeWindow deck)
     {
         _deck = deck;
-        _mark.SetResourceReference(Border.BackgroundProperty, "Foreground");
-        _markGrid.ColumnDefinitions.Add(new ColumnDefinition());
-        _markGrid.ColumnDefinitions.Add(new ColumnDefinition());
-        _markGrid.Children.Add(_mark.InColumn(1));
-        _bar.VerticalAlignment = VerticalAlignment.Center;
-        _meter.Children.Add(_bar);
-        _meter.Children.Add(_markGrid);
         for (var i = 0; i < 4; i++)
         {
-            _figures.Children.Add(new Figure());
+            _figures.Children.Add(new Figure().Plain());
         }
 
-        _battery.Body.Children.Add(_level);
-        _battery.Body.Children.Add(_meter.Placed(top: 6));
+        // The card fills up like a glass behind its words.
+        var content = _battery.Child;
+        _battery.Child = null;
+        _battery.Child = new Grid { Children = { _waves, content } };
+        _battery.Body.Children.Add(_level.Placed(top: -6));
         _battery.Body.Children.Add(_unknown);
-        _battery.Body.Children.Add(_figures.Placed(top: 12));
+        _battery.Body.Children.Add(_figures.Placed(top: 10));
 
         _limits.Offer("Charge limit", PanelChoices.Charges);
         _limits.Chosen += charge =>
@@ -157,14 +150,10 @@ internal sealed class BatteryPage : UserControl, IDeckPage
     {
         var level = SmallFigures.Level(battery);
         _level.ShowIf(level is not null);
-        _meter.ShowIf(level is not null);
         _level.Text = $"{level}%";
-        _bar.Value = level ?? 0;
-        _bar.SetResourceReference(ForegroundProperty, level <= 15 && battery is { PluggedIn: false } ? "Warn" : "Ok");
-        _markGrid.ShowIf(limit is < 100);
-        _markGrid.ColumnDefinitions[0].Width = new GridLength(limit ?? 0, GridUnitType.Star);
-        _markGrid.ColumnDefinitions[1].Width = new GridLength(100 - (limit ?? 0), GridUnitType.Star);
-        _meter.ToolTip = limit is < 100 ? $"Charging stops at {limit}%" : null;
+        _waves.Key = level <= 15 && battery is { PluggedIn: false } ? "Warn" : "Ok";
+        _waves.Show(level ?? 0);
+        _waves.Limit = limit is < 100 ? limit : null;
         if (battery is not { Present: true } present)
         {
             _battery.Say("Unknown");
@@ -173,7 +162,8 @@ internal sealed class BatteryPage : UserControl, IDeckPage
             return;
         }
 
-        _battery.Say(present.Charging ? "Charging" : present.PluggedIn ? "Plugged in, not charging" : "On battery", present.Charging ? Tone.Ok : Tone.Normal);
+        _battery.Say(present.Charging ? "Charging" : present.PluggedIn ? "Plugged in, not charging" : "On battery", Tone.Normal);
+        _battery.AsideText.Colour("Foreground");
         _unknown.Say(null);
         _figures.ShowIf(true);
         foreach (var (figure, view) in SmallFigures.Battery(present, limit).Zip(_figures.Children.OfType<Figure>()))

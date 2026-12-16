@@ -1,4 +1,4 @@
-# Contributing to Control Deck
+# Contributing to Control Deck for MSI
 
 Thanks for helping. This app writes to laptop firmware, so the bar for changes that touch hardware is higher than usual. Everything else works like most GitHub projects.
 

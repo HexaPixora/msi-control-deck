@@ -197,12 +197,12 @@ public class PanelWordsTests
         Assert.DoesNotContain("SYS-1", hidden);
         Assert.DoesNotContain("BRD-1", hidden);
         Assert.Contains("Display: Built-in, 1920 × 1080 at 144 Hz", hidden);
-        Assert.Contains("Control Deck: app 1.2.0", hidden);
+        Assert.Contains("Control Deck for MSI: app 1.2.0", hidden);
 
         var shown = LaptopDetails.Text(details, [], "1.2.0", true);
         Assert.Contains("Serial number: SYS-1", shown);
         Assert.Contains("Board serial: BRD-1", shown);
-        Assert.Equal("Control Deck: app 1.2.0, service offline", LaptopDetails.Text(null, [], "1.2.0", true));
+        Assert.Equal("Control Deck for MSI: app 1.2.0, service offline", LaptopDetails.Text(null, [], "1.2.0", true));
     }
 
     private static DeviceInfoReport SampleDetails() => new(

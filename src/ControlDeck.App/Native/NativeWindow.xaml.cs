@@ -23,7 +23,8 @@ public partial class NativeWindow : Window
 {
     private readonly WindowPlace _place = WindowPlace.Load();
     private readonly DispatcherTimer _messageTimer = new();
-    private readonly Segmented _profiles = new();
+    private readonly ProfileBar _profiles;
+    private readonly DispatcherTimer _asleep = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Dictionary<string, IDeckPage> _pages = [];
     private readonly Poll _statusPoll;
     private readonly Poll _appsPoll;
@@ -33,6 +34,9 @@ public partial class NativeWindow : Window
     private string? _problem;
     private string _page = "home";
     private IReadOnlyDictionary<string, Rgb> _colours;
+    private LookSettings? _look;
+    private string? _mode;
+    private bool _entering;
     private int? _powerSeen;
     private int? _gameSeen;
     private bool _busy;
@@ -51,8 +55,10 @@ public partial class NativeWindow : Window
         });
         Updates = new Updates(source);
         InitializeComponent();
-        _colours = Palette.Now(Settings);
+        _colours = Palette.Now(Settings, null);
         Palette.Apply(this, _colours);
+        _ = new Caption(this, Root, CaptionButtons);
+        Light.Follow(Front, () => Settings.Look.Light && Motion.On);
         _messageTimer.Tick += (_, _) => HideMessage();
         _statusPoll = new Poll(Settings.StatusEvery, LoadStatusAsync);
         _appsPoll = new Poll(Settings.AppsEvery, LoadAppsAsync);
@@ -63,9 +69,23 @@ public partial class NativeWindow : Window
         TaskbarItemInfo = new TaskbarItemInfo();
         Updates.Changed += ShowUpdate;
         ShowUpdate();
-        ProfileHost.Content = _profiles;
-        _profiles.Chosen += ApplyProfile;
-        OfferProfiles();
+        ProfileBlock.Content = _profiles = new ProfileBar(this, ProfilePanel);
+        PreviewMouseDown += (_, e) =>
+        {
+            if (_profiles.IsOpen && !_profiles.Holds(e.OriginalSource as DependencyObject))
+            {
+                _profiles.Open(false);
+            }
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape && _profiles.IsOpen)
+            {
+                _profiles.Open(false);
+                e.Handled = true;
+            }
+        };
+        PaintTheme();
         NoteText.Text = note ?? "";
         NoteBadge.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
 
@@ -79,6 +99,11 @@ public partial class NativeWindow : Window
 
         _place.ApplyTo(this);
         SourceInitialized += (_, _) => TitleBar.Paint(this, Settings.Theme);
+        _asleep.Tick += (_, _) =>
+        {
+            _asleep.Stop();
+            Drawing.Use(graphicsChip: false);
+        };
         _sight = new Sight(this);
         _sight.Changed += UpdateLive;
         IsVisibleChanged += (_, _) => UpdateLive();
@@ -113,6 +138,9 @@ public partial class NativeWindow : Window
 
     internal GameOverlayService? GameOverlay { get; init; }
 
+    /// <summary>Nothing moves, for pictures.</summary>
+    internal bool IsStill { get; init; }
+
     /// <summary>Set once the window exists: the notifications open it.</summary>
     internal Notices? Notices { get; set; }
 
@@ -136,6 +164,9 @@ public partial class NativeWindow : Window
     internal IReadOnlyList<Choice> ProfileChoices => [.. Settings.Profiles.Select(p => new Choice(p.Id, p.Name, PanelChoices.Describe(p)))];
 
     internal PanelSettings Settings { get; private set; }
+
+    /// <summary>The performance mode last read, which the colours may follow.</summary>
+    internal string? Mode => _mode;
 
     private bool IsOpen => IsVisible && WindowState != WindowState.Minimized;
 
@@ -190,6 +221,7 @@ public partial class NativeWindow : Window
             "games" => NavGames,
             "apps" => NavApps,
             "settings" => NavSettings,
+            "about" => NavAbout,
             _ => NavHome,
         };
         item.IsChecked = true;
@@ -203,8 +235,8 @@ public partial class NativeWindow : Window
 
     internal void OpenLag()
     {
-        Open("performance");
-        ((PerformancePage)_pages["performance"]).OpenLag();
+        Open("games");
+        Scroller.ScrollToTop();
     }
 
     /// <summary>What an update changed, over the page until the user closes it.</summary>
@@ -221,7 +253,7 @@ public partial class NativeWindow : Window
             }
         };
         Overlay.Content = card;
-        Overlay.ShowIf(true);
+        Motion.Enter(Overlay, 24);
     }
 
     internal Task RefreshAsync() => _statusPoll.NowAsync();
@@ -285,7 +317,7 @@ public partial class NativeWindow : Window
         MessageText.Text = text;
         MessageIcon.Text = warn ? "\uE7BA" : "\uE73E";
         MessageIcon.SetResourceReference(TextBlock.ForegroundProperty, warn ? "Warn" : "Ok");
-        Message.Visibility = Visibility.Visible;
+        Motion.Enter(Message, 40);
         UIElementAutomationPeer.CreatePeerForElement(MessageText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         _messageTimer.Stop();
         _messageTimer.Interval = TimeSpan.FromSeconds(warn ? 7 : 2.8);
@@ -315,6 +347,17 @@ public partial class NativeWindow : Window
     {
         _sight.Run(IsOpen);
         var live = IsLive;
+        if (IsOpen)
+        {
+            _asleep.Stop();
+            Drawing.Use(graphicsChip: true);
+        }
+        else
+        {
+            _asleep.Start();
+        }
+
+        Move();
         _statusPoll.Run(live);
         _servicesPoll.Run(live);
         Lag.Run(live);
@@ -344,6 +387,7 @@ public partial class NativeWindow : Window
         }
 
         (_powerSeen, _gameSeen) = (power?.Seq, game?.Seq);
+        Move();
         GameBadge.ShowIf(game is { Active: true });
         GameText.Text = $"Game Mode on: {game?.Game}";
         GameBadge.ToolTip = string.Join(Environment.NewLine, (game?.Notes ?? []).Prepend($"Game Mode is on for {game?.Game}. Open its settings."));
@@ -376,25 +420,70 @@ public partial class NativeWindow : Window
         Settings = Source.Settings();
         _statusPoll.Every = Settings.StatusEvery;
         PaintTheme();
-        OfferProfiles();
         ShowPage();
         UpdateLive();
     }
 
     private void PaintTheme()
     {
-        var colours = Palette.Now(Settings);
-        if (!colours.All(c => _colours[c.Key] == c.Value))
+        if (IsStill)
         {
-            _colours = colours;
-            Palette.Apply(this, colours);
-            TitleBar.Paint(this, Settings.Theme);
+            return;
+        }
+
+        var look = Settings.Look;
+        var colours = Palette.Now(Settings, _mode);
+        if (look == _look && colours.All(c => _colours[c.Key] == c.Value))
+        {
+            return;
+        }
+
+        (_look, _colours) = (look, colours);
+        Palette.Apply(this, colours);
+        TitleBar.Paint(this, Settings.Theme);
+        Back.Show(look.TintFor(_mode), colours, look.StrengthFactor, plain: Palette.Contrast is not null);
+        Move();
+    }
+
+    /// <summary>The window in these colours whatever the settings say, for pictures.</summary>
+    internal void Paint(IReadOnlyDictionary<string, Rgb> colours, LiquidTint tint, bool plain)
+    {
+        Palette.Apply(this, colours);
+        Back.Show(tint, colours, 1, plain);
+    }
+
+    /// <summary>
+    /// What may move now. The liquid, the fan and the waves rest while nobody can see them,
+    /// on battery, in a game, and where Windows is set to show no animations.
+    /// </summary>
+    private void Move()
+    {
+        var look = Settings.Look;
+        var wanted = IsLive && !IsStill && SystemParameters.ClientAreaAnimation && Palette.Contrast is null;
+        Motion.On = look.Motion && wanted;
+        var drifts = wanted && Drawing.IsQuick && SystemParameters.PowerLineStatus != PowerLineStatus.Offline && GameMode?.Status.Active != true;
+        Back.Run(look.Background && drifts);
+        Motion.Flow(look.Motion && drifts);
+
+        // Only a moving background needs the rest as a finished picture.
+        var kept = look.Background && drifts;
+        if (kept != Front.CacheMode is not null)
+        {
+            Front.CacheMode = kept ? new System.Windows.Media.BitmapCache(System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX) { SnapsToDevicePixels = true } : null;
         }
     }
 
-    private void OfferProfiles() => _profiles.Offer("Profile", ProfileChoices, "ProfileSegment", equal: false);
+    /// <summary>Opens the form for a new profile, filled in with these settings.</summary>
+    internal void NewProfile(Core.GameMode.GameProfile? settings)
+    {
+        OpenSettings("profiles");
+        if (settings is not null)
+        {
+            ((SettingsPage)_pages["settings"]).FillProfile(settings);
+        }
+    }
 
-    private void ApplyProfile(string id)
+    internal void ApplyProfile(string id)
     {
         if (_status is { } status && Settings.Profiles.FirstOrDefault(p => p.Id == id) is { } profile)
         {
@@ -407,8 +496,14 @@ public partial class NativeWindow : Window
         var (status, problem) = await Source.AskAsync<StatusReport>(AgentProtocol.Status);
         _status = status ?? _status;
         _problem = problem;
-        ServiceText.Text = problem is null ? "Running" : "Not answering";
+        ServiceText.Text = problem is null ? "Background service on" : "Service not answering";
         ServiceDot.SetResourceReference(Shape.FillProperty, problem is null ? "Ok" : "Bad");
+        if (_status is { } known && PanelChoices.CurrentMode(known) is var mode && mode != _mode)
+        {
+            _mode = mode;
+            PaintTheme();
+        }
+
         ShowPage();
     }
 
@@ -423,6 +518,7 @@ public partial class NativeWindow : Window
                 "games" => new GamesPage(this),
                 "apps" => new AppsPage(this),
                 "settings" => new SettingsPage(this),
+                "about" => new AboutPage(this),
                 _ => new HomePage(this),
             };
             page.SetBusy(_busy);
@@ -441,14 +537,19 @@ public partial class NativeWindow : Window
         WaitingText.Text = _problem is null ? "Reading…" : $"Cannot reach the background service: {_problem}";
         Scroller.VerticalScrollBarVisibility = page.FillsWindow ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         ProfileBlock.Visibility = _status?.Firmware.State is null ? Visibility.Hidden : Visibility.Visible;
-        _profiles.Value = _status is { } status ? Settings.Profiles.FirstOrDefault(p => PanelChoices.IsActive(p, status))?.Id : null;
+        _profiles.Show(_status);
         page.Show(_status);
+        if (ready && _entering)
+        {
+            _entering = false;
+            Dispatcher.BeginInvoke(() => Motion.Rise(PageHost), DispatcherPriority.Loaded);
+        }
     }
 
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        _profiles.IsEnabled = !busy;
+        _profiles.SetBusy(busy);
         foreach (var page in _pages.Values)
         {
             page.SetBusy(busy);
@@ -460,6 +561,9 @@ public partial class NativeWindow : Window
         var item = (RadioButton)sender;
         _page = item.Name["Nav".Length..].ToLowerInvariant();
         PageTitle.Text = item == NavBattery ? "Battery and graphics" : item.Name["Nav".Length..];
+        NavPill.MoveTo(item == NavAbout ? null : item);
+        _entering = true;
+        _profiles?.Open(false);
         Scroller.ScrollToTop();
         ShowPage();
         UpdateLive();
@@ -468,8 +572,6 @@ public partial class NativeWindow : Window
             _ = _appsPoll.NowAsync();
         }
     }
-
-    private void OnEditProfiles(object sender, RoutedEventArgs e) => OpenSettings("profiles");
 
     private void OnOpenGames(object sender, RoutedEventArgs e) => Open("games");
 
@@ -486,11 +588,15 @@ public partial class NativeWindow : Window
 
     private void OnWindowsPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
     {
-        // Dark or light, the accent colour, and a contrast theme switched on, off or changed.
+        // Whether Windows shows animations; dark or light, the accent colour, and a contrast theme switched on, off or changed.
         if (e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Color
             or Microsoft.Win32.UserPreferenceCategory.Accessibility or Microsoft.Win32.UserPreferenceCategory.VisualStyle)
         {
-            Dispatcher.BeginInvoke(PaintTheme);
+            Dispatcher.BeginInvoke(() =>
+            {
+                PaintTheme();
+                Move();
+            });
         }
     }
 }

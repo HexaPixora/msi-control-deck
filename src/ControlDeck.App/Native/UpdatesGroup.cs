@@ -23,7 +23,7 @@ internal sealed class UpdatesGroup : SettingsGroup
     {
         var updates = deck.Updates;
         _button = Ui.Button("Check", () => _ = updates.Available ? updates.InstallAsync() : updates.CheckAsync(byHand: true));
-        _row = new Row($"Control Deck {Updates.Current}", "", _button);
+        _row = new Row($"Version {Updates.Current}", "", _button);
         _row.Extra.Children.Add(_bar);
         AutomationProperties.SetLiveSetting(_row.Hint, AutomationLiveSetting.Polite);
         _noteBlock = Ui.Block(_note, 8);
@@ -106,7 +106,7 @@ internal sealed class WhatsNewCard : Border
         }
 
         var content = new DockPanel();
-        content.Children.Add(Ui.Stack(title, Ui.Note("Control Deck was updated.").Placed(top: 2, bottom: 16)).Docked(Dock.Top));
+        content.Children.Add(Ui.Stack(title, Ui.Note($"{Updater.AppName} was updated.").Placed(top: 2, bottom: 16)).Docked(Dock.Top));
         content.Children.Add(buttons.Docked(Dock.Bottom).Placed(top: 20));
         content.Children.Add(new ScrollViewer { Content = changes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         var card = new Border
@@ -117,7 +117,7 @@ internal sealed class WhatsNewCard : Border
             Padding = new Thickness(24, 20, 24, 20),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
-        }.Styled("CardBox").Named("What's new");
+        }.Styled("PanelBox").Named("What's new");
         Child = card;
         Loaded += (_, _) => close.Focus();
         KeyDown += (_, e) =>
